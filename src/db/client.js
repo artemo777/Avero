@@ -1,10 +1,13 @@
 import { createHash } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { createRequire } from "node:module";
+import { PrismaClient as PostgresPrismaClient } from "@prisma/client";
 
+const require = createRequire(import.meta.url);
 let prisma;
+let prismaProvider;
 let loggedDatabaseFingerprint = false;
 
-// Deliberately excludes username, password, query credentials and the full URL.
+// Deliberately excludes credentials and never logs the database URL or local path.
 export function getDatabaseTargetFingerprint(databaseUrl) {
   if (typeof databaseUrl !== "string" || !databaseUrl.trim()) {
     throw new TypeError("A database URL is required to identify the persistence target.");
@@ -13,26 +16,58 @@ export function getDatabaseTargetFingerprint(databaseUrl) {
   try {
     parsed = new URL(databaseUrl);
   } catch {
-    throw new TypeError("DATABASE_URL must be a valid URL.");
+    throw new TypeError("Database URL must be a valid URL.");
   }
-  const identity = [
-    parsed.hostname.toLowerCase(),
-    parsed.port || "5432",
-    parsed.pathname,
-    parsed.searchParams.get("schema") || "public"
-  ].join("|");
-  return createHash("sha256").update(identity).digest("hex").slice(0, 12);
+
+  let identity;
+  if (parsed.protocol === "file:") {
+    identity = ["sqlite", parsed.pathname];
+  } else if (parsed.protocol === "postgres:" || parsed.protocol === "postgresql:") {
+    identity = [
+      parsed.hostname.toLowerCase(),
+      parsed.port || "5432",
+      parsed.pathname,
+      parsed.searchParams.get("schema") || "public"
+    ];
+  } else {
+    throw new TypeError("Unsupported database URL protocol.");
+  }
+  return createHash("sha256").update(identity.join("|")).digest("hex").slice(0, 12);
 }
 
 export function getPrismaClient(env = process.env) {
-  if (!env.DATABASE_URL?.trim()) {
-    throw new Error("DATABASE_URL is required to use Avero persistence.");
+  const provider = (env.AVERO_DB_PROVIDER || "postgresql").trim().toLowerCase();
+  if (provider !== "postgresql" && provider !== "sqlite") {
+    throw new Error("AVERO_DB_PROVIDER must be either postgresql or sqlite.");
+  }
+
+  const databaseUrl = (provider === "sqlite" ? env.SQLITE_DATABASE_URL : env.DATABASE_URL)?.trim();
+  if (!databaseUrl) {
+    throw new Error(provider === "sqlite"
+      ? "SQLITE_DATABASE_URL is required when AVERO_DB_PROVIDER=sqlite."
+      : "DATABASE_URL is required to use Avero PostgreSQL persistence.");
+  }
+
+  if (prisma && prismaProvider !== provider) {
+    throw new Error("Avero's database provider cannot be changed after the Prisma client has been initialized.");
   }
 
   if (!prisma) {
-    prisma = new PrismaClient();
+    if (provider === "sqlite") {
+      let SqlitePrismaClient;
+      try {
+        ({ PrismaClient: SqlitePrismaClient } = require("../../generated/sqlite-client"));
+      } catch {
+        throw new Error("The SQLite Prisma client is missing. Run npm run db:generate:sqlite before starting Avero.");
+      }
+      prisma = new SqlitePrismaClient({ datasources: { db: { url: databaseUrl } } });
+    } else {
+      prisma = new PostgresPrismaClient({ datasources: { db: { url: databaseUrl } } });
+    }
+    prismaProvider = provider;
+
     if (!loggedDatabaseFingerprint) {
-      console.info("[Avero DB] persistence target fingerprint: " + getDatabaseTargetFingerprint(env.DATABASE_URL));
+      console.info("[Avero DB] provider:", provider, "| persistence target fingerprint:", getDatabaseTargetFingerprint(databaseUrl));
       loggedDatabaseFingerprint = true;
     }
   }
@@ -45,5 +80,6 @@ export async function disconnectPrismaClient() {
 
   const current = prisma;
   prisma = undefined;
+  prismaProvider = undefined;
   await current.$disconnect();
 }
