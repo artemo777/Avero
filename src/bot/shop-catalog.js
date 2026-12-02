@@ -50,6 +50,9 @@ export const SHOP_ITEMS = Object.freeze([
   Object.freeze({ id: "starlight_frame", name: "Starlight Frame", category: "cosmetics", price: 950, currency: "coins", icon: "🌠", rarity: "EPIC", effect: "profile_frame", description: "A constellation orbit around your avatar." }),
   Object.freeze({ id: "professor_badge", name: "Professor's Assistant", category: "badges", price: 180, currency: "coins", icon: "🎓", rarity: "UNCOMMON", description: "An official-looking assistant badge. The Professor approves." }),
   Object.freeze({ id: "night_owl_badge", name: "Night Owl", category: "badges", price: 260, currency: "coins", icon: "🦉", rarity: "UNCOMMON", description: "For the ones who keep the late-night lights on." }),
+  Object.freeze({ id: "solar_flare_frame", name: "Solar Flare Frame", category: "cosmetics", price: 1100, currency: "coins", icon: "☀️", rarity: "EPIC", effect: "profile_frame", description: "A warm solar rim with animated sparks that travel around your profile card." }),
+  Object.freeze({ id: "deep_space_frame", name: "Deep Space Frame", category: "cosmetics", price: 14, currency: "gems", icon: "🌌", rarity: "LEGENDARY", effect: "profile_frame", description: "A midnight-blue orbit with drifting starlight around your profile card." }),
+  Object.freeze({ id: "roseglass_frame", name: "Roseglass Frame", category: "cosmetics", price: 14, currency: "gems", icon: "🌹", rarity: "LEGENDARY", effect: "profile_frame", description: "A rose-tinted glass border with a soft moving shimmer." }),
 ]);
 
 
