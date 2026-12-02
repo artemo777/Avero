@@ -18,7 +18,7 @@ const BANNERS = Object.freeze({
   cobalt: ["#0b1d38", "#174a7a", "#101a32"],
   rose: ["#321d30", "#653a59", "#211b32"],
   ember: ["#351c19", "#75402b", "#211b25"],
-  frost: ["#172a3b", "#46677d", "#202a3b"]
+  frost: ["#172a3b", "#46677d", "#202a3b"],\n  amethyst: ["#180f2e", "#633b83", "#241b42"],\n  lagoon: ["#062f38", "#087e8b", "#153b56"],\n  volcanic: ["#2b1017", "#a33b2d", "#321b27"],\n  royal: ["#17152f", "#59447b", "#211d3c"],\n  jade: ["#0b2b25", "#28745a", "#122f34"],\n  twilight: ["#171b3b", "#554b85", "#29203f"],\n  glacier: ["#102b40", "#5a9bb5", "#20334c"],\n  champagne: ["#30231d", "#9a7951", "#3b2b35"]
 });
 
 function colorHex(value) {
@@ -207,20 +207,38 @@ export async function renderProfileCard({
           ctx.fillRect(avatarX + side * (106 + i * 12), avatarY - 26 + i * 28, 12, 12);
         }
       }
+    } else {
+      const seed = [...String(avatarDecoration)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 4;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(avatarX, avatarY - 2, 116 + seed % 13, 118 + seed % 9, (seed % 30) * Math.PI / 180, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const angle = (Math.PI / 2) * i + (seed % 17) * Math.PI / 180;
+        const x = avatarX + Math.cos(angle) * (120 + (seed % 9));
+        const y = avatarY + Math.sin(angle) * (120 + (seed % 7));
+        ctx.beginPath();
+        if (seed % 3 === 0) { ctx.moveTo(x, y - 10); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 8, y); ctx.closePath(); }
+        else { ctx.arc(x, y, 6 + seed % 4, 0, Math.PI * 2); }
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
 
   const textX = 330;
-  ctx.fillStyle = "#f7f8fc";
-  const safeName = String(username).slice(0, 48);
-  ctx.font = "700 " + fitText(ctx, safeName, 760, 58) + "px sans-serif";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillText(safeName, textX, 220, 760);
-
-  ctx.fillStyle = "rgba(255,255,255,0.72)";
-  ctx.font = "500 23px sans-serif";
-  ctx.fillText(title ? String(title).slice(0, 46) : "No title equipped", textX + 2, 264);
+  if (showIdentity) {
+    ctx.fillStyle = "#f7f8fc";
+    const safeName = String(username).slice(0, 48);
+    ctx.font = "700 " + fitText(ctx, safeName, 760, 58) + "px sans-serif";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(safeName, textX, 220, 760);
+    ctx.fillStyle = "rgba(255,255,255,0.72)";
+    ctx.font = "500 23px sans-serif";
+    ctx.fillText(title ? String(title).slice(0, 46) : "No title equipped", textX + 2, 264);
+  }
 
 
   if (bio) {
