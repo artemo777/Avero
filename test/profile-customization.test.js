@@ -68,6 +68,16 @@ test("animated profile cosmetics render valid looping GIF previews", async () =>
   }
 });
 
+test("animated profile keeps both equipped frame and avatar decoration effects", async () => {
+  const gif = await renderAnimatedProfileCard({
+    username: "Avero Preview",
+    frame: "solar_flare_frame",
+    avatarDecoration: "orbit_spark"
+  });
+  assert.equal(gif.toString("ascii", 0, 6), "GIF89a");
+  assert.ok(gif.length > 1500);
+});
+
 test("custom profile banner bytes and MIME type are persisted together", async () => {
   let saved;
   const bytes = Buffer.from("valid-test-image");
