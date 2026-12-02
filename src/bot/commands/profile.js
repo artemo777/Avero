@@ -108,7 +108,7 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
   const container = new ContainerBuilder().setAccentColor(accent);
   const equippedBadge = ownedBadges.find((item) => item.id === profile?.equippedBadgeItemId);
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "-# AVERO / MEMBER PROFILE\n## " + (target.globalName ?? target.username) + (equippedBadge ? "  " + (equippedBadge.icon ?? "✦") + " **" + equippedBadge.name + "**" : "") + "\nA customizable snapshot of your Avero identity."
+    "-# AVERO / MEMBER PROFILE\n## <@" + target.id + ">" + (equippedTitle ? "\n**✦ 𝑬𝑿𝑪𝑳𝑼𝑺𝑰𝑽𝑬 · " + equippedTitle.name + " ✦**" : "\n-# No title equipped") + (badges.length ? "\n" + badges.slice(0, 5).map((item) => item.icon ?? "🏅").join("  ") : "") + "\n-# A customizable snapshot of your Avero identity."
   ));
   container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL("attachment://" + cardFilename).setDescription("Avero member profile card")
