@@ -100,8 +100,9 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     gamesPlayed: stats.gamesPlayed,
     dailyStreak: account?.dailyStreak ?? 0
   };
-  const card = equippedFrame ? await renderAnimatedProfileCard(cardOptions) : await renderProfileCard(cardOptions);
-  const cardFilename = equippedFrame ? "profile-card.gif" : "profile-card.png";
+  const hasAnimatedCosmetic = Boolean(equippedFrame || equippedDecoration);
+  const card = hasAnimatedCosmetic ? await renderAnimatedProfileCard(cardOptions) : await renderProfileCard(cardOptions);
+  const cardFilename = hasAnimatedCosmetic ? "profile-card.gif" : "profile-card.png";
   const container = new ContainerBuilder().setAccentColor(accent);
   const equippedBadge = ownedBadges.find((item) => item.id === profile?.equippedBadgeItemId);
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
