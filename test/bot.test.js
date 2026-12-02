@@ -446,7 +446,8 @@ test("profile editor selections persist and refresh accent, banner, frame, decor
     }, { prisma });
     assert.equal(handled, true);
     verify();
-    assert.equal(response.files[0].name, "profile-card.png");
+    const hasEquippedCosmetic = Boolean(profile.equippedFrameItemId || profile.equippedAvatarDecorationId);
+    assert.equal(response.files[0].name, hasEquippedCosmetic ? "profile-card.gif" : "profile-card.png");
     assert.deepEqual(response.attachments, []);
   }
 });

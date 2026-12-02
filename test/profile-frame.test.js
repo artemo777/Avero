@@ -8,7 +8,7 @@ test("profile frame equip requires ownership and persists the global selection",
   let upsertArgs;
   const prisma = {
     $transaction: async (callback) => callback(prisma),
-    currencyPurchase: { findUnique: async ({ where }) => ["aurora_frame", "chibi_frame"].includes(where.guildId_userId_itemId.itemId) ? { itemId: where.guildId_userId_itemId.itemId } : null },
+    currencyPurchase: { findUnique: async ({ where }) => ["aurora_frame", "chibi_frame", "solar_flare_frame", "rose_gold_frame"].includes(where.guildId_userId_itemId.itemId) ? { itemId: where.guildId_userId_itemId.itemId } : null },
     memberProfile: { upsert: async (args) => { upsertArgs = args; return { ...args.create, ...args.update }; } }
   };
   assert.deepEqual(await equipProfileFrame(prisma, "guild-1", "user-1", "nebula_cape"), { equipped: false, reason: "not_owned" });
@@ -16,6 +16,9 @@ test("profile frame equip requires ownership and persists the global selection",
   assert.equal(result.equipped, true);
   assert.equal(result.profile.equippedFrameItemId, "aurora_frame");
   assert.equal(upsertArgs.update.equippedFrameItemId, "aurora_frame");
+  const solar = await equipProfileFrame(prisma, "guild-1", "user-1", "solar_flare_frame");
+  assert.equal(solar.equipped, true);
+  assert.equal(solar.profile.equippedFrameItemId, "solar_flare_frame");
   const chibi = await equipProfileFrame(prisma, "guild-1", "user-1", "chibi_frame");
   assert.equal(chibi.equipped, true);
   assert.equal(chibi.profile.equippedFrameItemId, "chibi_frame");

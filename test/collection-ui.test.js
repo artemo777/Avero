@@ -137,7 +137,7 @@ test("shop stays within Discord container limits across paginated item cards", a
   assert.ok(categoryRow, "shop must show a category selection menu");
   assert.equal(categoryRow.components[0].placeholder, "Browse shop categories");
   assert.deepEqual(categoryRow.components[0].options.map((option) => option.value), ["all", "featured", "cosmetics", "badges", "tools", "coins", "gems"]);
-  assert.ok(response.files.every((file) => file.name.startsWith("avero-collectible-") && file.name.endsWith(".png")));
+  assert.deepEqual(response.files.map((file, index) => file.name.endsWith(".gif") ? "gif" : "png"), SHOP_ITEMS.slice(0, 3).map((item) => item.category === "cosmetics" ? "gif" : "png"));
   assert.ok(buttons(json).some((entry) => entry.custom_id === "avero|user-1|item|vault_badge:0:shop"));
   assert.ok(buttons(json).find((entry) => entry.custom_id === "avero|user-1|buy|neon_badge").disabled);
   assert.equal(new Set(componentIds).size, componentIds.length, "shop must never send duplicate component custom IDs");
@@ -155,6 +155,18 @@ test("shop stays within Discord container limits across paginated item cards", a
   const detail = panel(await renderItemDetails(fakePrisma([]), "guild-1", "user-1", "vault_badge", 0, "shop"));
   assert.ok(buttons(detail).some((entry) => entry.custom_id === "avero|user-1|shop"));
   assert.ok(!detail.components.some((component) => component.type === 12));
+});
+
+test("cosmetics shop category serves animated GIF previews before purchase", async () => {
+  const response = await renderShop(fakePrisma([]), "guild-1", "user-1", 0, "cosmetics");
+  assert.equal(response.files.length, 3);
+  assert.ok(response.files.every((file) => file.name.endsWith(".gif")));
+  const detail = await renderItemDetails(fakePrisma([]), "guild-1", "user-1", "prism_crown", 0, "shop");
+  assert.equal(detail.files.length, 1);
+  assert.equal(detail.files[0].name, "avero-item-preview.gif");
+  const detailPanel = panel(detail);
+  const previewSection = detailPanel.components.find((component) => component.type === 9);
+  assert.equal(previewSection?.accessory?.media?.url, "attachment://avero-item-preview.gif");
 });
 
 test("inventory displays catalog values and compact separators", async () => {
