@@ -96,11 +96,11 @@ test("shop paginates compact category sections and keeps controls within Discord
   assert.ok(componentIds.includes("avero|user-1|shop_page|all:1"));
   const sections = panel.components.filter((component) => component.type === 9);
   for (const [index, section] of sections.slice(0, firstPageItems.length).entries()) {
-    assert.equal(section.accessory?.media?.url, "attachment://avero-collectible-" + index + ".png");
+    assert.equal(section.accessory?.media?.url, "attachment://avero-collectible-" + index + (firstPageItems[index].category === "cosmetics" ? ".gif" : ".png"));
     assert.equal(panel.components[panel.components.indexOf(section) + 1]?.type, 1, "item controls immediately follow its thumbnail listing");
   }
   assert.equal(sections.length, firstPageItems.length);
-  assert.ok(response.files.every((file) => file.name.startsWith("avero-collectible-")));
+  assert.ok(response.files.every((file) => file.name.startsWith("avero-collectible-")));\n  for (const [index, item] of firstPageItems.entries()) {\n    const file = response.files.find((entry) => entry.name === "avero-collectible-" + index + (item.category === "cosmetics" ? ".gif" : ".png"));\n    assert.ok(file, item.id + " has a correctly typed shop preview attachment");\n  }
 
   const secondResponse = await renderShop(createFakePrisma(500), "guild-1", "user-1", 1);
   const secondPanel = secondResponse.components[0].toJSON();
