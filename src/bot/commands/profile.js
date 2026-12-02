@@ -102,7 +102,7 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     dailyStreak: account?.dailyStreak ?? 0,
     showIdentity: false
   };
-  const hasAnimatedCosmetic = Boolean(equippedFrame?.animated || equippedDecoration?.animated);
+  const hasAnimatedCosmetic = Boolean((equippedFrame && equippedFrame.animated !== false) || (equippedDecoration && equippedDecoration.animated !== false));
   const card = hasAnimatedCosmetic ? await renderAnimatedProfileCard(cardOptions) : await renderProfileCard(cardOptions);
   const cardFilename = hasAnimatedCosmetic ? "profile-card.gif" : "profile-card.png";
   const container = new ContainerBuilder().setAccentColor(accent);
