@@ -346,7 +346,7 @@ test("profile command combines wallet and collection data", async () => {
   assert.match(text, /Ada/);
   assert.doesNotMatch(text, /Title|Frame/);
   assert.equal(response.files.length, 1);
-  assert.deepEqual(response.files.map((file) => file.name), ["profile-card.png"]);
+  assert.deepEqual(response.files.map((file) => file.name), ["profile-card.gif"]);
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   const selectorRows = response.components[0].toJSON().components.filter((component) => component.type === 1);
   assert.equal(selectorRows.length, 0);
