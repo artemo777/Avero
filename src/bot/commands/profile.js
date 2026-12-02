@@ -13,28 +13,35 @@ import { SHOP_ITEMS } from "../shop-catalog.js";
 import { TITLE_CATALOG } from "../title-catalog.js";
 
 export const PROFILE_ACCENTS = Object.freeze([
-  0x8b7cff, 0x42d6c5, 0x65a9ff, 0xff9b70, 0xf078a8, 0xe5c45d, 0x9ba5b4, 0xffffff
+  0x8b7cff, 0x42d6c5, 0x65a9ff, 0xff9b70, 0xf078a8, 0xe5c45d, 0x9ba5b4, 0xffffff,
+  0x9b5de5, 0x00bbf9, 0x00f5d4, 0xf15bb5, 0xfee440, 0x70e000, 0xff6b6b, 0x4d96ff,
+  0xc77dff, 0xff8fab, 0x80ed99, 0xffb703, 0x3a86ff, 0xe0aaff, 0x90e0ef, 0xd4a373
 ]);
-export const PROFILE_DECORATIONS = Object.freeze(["halo_ring", "orbit_spark", "pixel_wings"]);
+export const PROFILE_DECORATIONS = Object.freeze(["halo_ring", "orbit_spark", "pixel_wings", "aurora_wings", "crystal_horns", "orbiting_moons", "flame_crown", "leaf_circlet", "starlit_veil", "mecha_halo", "butterfly_aura", "royal_aigrette", "frost_antlers", "solar_circlet", "void_orbit", "ribbon_bloom", "comet_horns", "seraph_feathers", "pixel_aureole", "tide_spirits", "amethyst_tiara", "ember_foxfire", "ivy_crown", "diamond_drift", "celestial_rings", "rose_petals", "thunder_aura", "ancient_relic"]);
 export const PROFILE_FRAME_IDS = Object.freeze([
   "aurora_frame", "nebula_cape", "moonlit_token", "prism_crown", "pixel_cape",
   "cloud_specs", "comet_trail", "mossy_mug", "paper_crown", "blueprint_frame",
   "mono_frame", "chibi_frame", "cobalt_frame", "frost_frame", "ember_frame", "starlight_frame",
-  "solar_flare_frame", "deepsea_frame", "circuit_pulse_frame", "rose_gold_frame"
+  "solar_flare_frame", "deepsea_frame", "circuit_pulse_frame", "rose_gold_frame",
+  "obsidian_arch_frame", "auric_sigil_frame", "velvet_noir_frame", "celestial_gate_frame", "glacier_crown_frame", "verdant_relic_frame", "phantom_edge_frame", "ruby_dynasty_frame", "holographic_arc_frame", "titanium_crest_frame", "eclipse_circuit_frame", "opal_lattice_frame", "dragon_scale_frame", "stardust_reactor_frame", "royal_baroque_frame", "sapphire_vow_frame", "chrono_rift_frame", "mystic_bloom_frame", "voltage_crown_frame", "onyx_helix_frame", "copper_phoenix_frame", "moonstone_arch_frame", "crimson_oath_frame", "prismatic_tide_frame", "infinity_reign_frame"
 ]);
 const ACCENT_LABELS = new Map([
   [0x8b7cff, "Violet"], [0x42d6c5, "Mint"], [0x65a9ff, "Sky"],
   [0xff9b70, "Coral"], [0xf078a8, "Rose"], [0xe5c45d, "Gold"],
-  [0x9ba5b4, "Silver"], [0xffffff, "White"]
+  [0x9ba5b4, "Silver"], [0xffffff, "White"],
+  [0x9b5de5, "Amethyst"], [0x00bbf9, "Glacier"], [0x00f5d4, "Lagoon"], [0xf15bb5, "Orchid"],
+  [0xfee440, "Citron"], [0x70e000, "Verdant"], [0xff6b6b, "Ruby"], [0x4d96ff, "Sapphire"],
+  [0xc77dff, "Lilac"], [0xff8fab, "Blush"], [0x80ed99, "Jade"], [0xffb703, "Amber"],
+  [0x3a86ff, "Azure"], [0xe0aaff, "Wisteria"], [0x90e0ef, "Ice"], [0xd4a373, "Bronze"]
 ]);
 const PROFILE_ACCENT_EMOJIS = new Map([
   [0x8b7cff, "🟣"], [0x42d6c5, "🟢"], [0x65a9ff, "🔵"],
   [0xff9b70, "🟠"], [0xf078a8, "🩷"], [0xe5c45d, "🟡"],
-  [0x9ba5b4, "⚪"], [0xffffff, "⬜"]
+  [0x9ba5b4, "⚪"], [0xffffff, "⬜"], [0x9b5de5, "🟣"], [0x00bbf9, "🩵"], [0x00f5d4, "🟢"], [0xf15bb5, "🩷"],
+  [0xfee440, "🟡"], [0x70e000, "🟩"], [0xff6b6b, "🔴"], [0x4d96ff, "🔵"], [0xc77dff, "🟪"], [0xff8fab, "🌸"],
+  [0x80ed99, "🍃"], [0xffb703, "🟠"], [0x3a86ff, "🔷"], [0xe0aaff, "💜"], [0x90e0ef, "❄️"], [0xd4a373, "🟤"]
 ]);
-const PROFILE_DECORATION_NAMES = new Map([
-  ["halo_ring", "Halo Ring"], ["orbit_spark", "Orbit Sparks"], ["pixel_wings", "Pixel Wings"]
-]);
+const PROFILE_DECORATION_NAMES = new Map(PROFILE_DECORATIONS.map((id) => [id, SHOP_ITEMS.find((item) => item.id === id)?.name ?? id]));
 export const PROFILE_FRAME_NAMES = new Map(
   PROFILE_FRAME_IDS.map((id) => [id, SHOP_ITEMS.find((item) => item.id === id)?.name ?? id])
 );
@@ -64,7 +71,7 @@ function ownedBadgeOptions(ownedBadges, selectedIds) {
   }));
 }
 
-export async function renderProfilePayload(prisma, guildId, target, viewerId = target.id, editable = target.id === viewerId) {
+export async function renderProfilePayload(prisma, guildId, target, viewerId = target.id, editable = target.id === viewerId, stylePage = 0) {
   const [account, purchases, profile, stats, memberTitles] = await Promise.all([
     getCurrencyAccount(prisma, guildId, target.id),
     getCurrencyPurchases(prisma, guildId, target.id),
@@ -98,15 +105,17 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     coins: account?.balance ?? 0,
     collectionCount: ownedItems.length,
     gamesPlayed: stats.gamesPlayed,
-    dailyStreak: account?.dailyStreak ?? 0
+    dailyStreak: account?.dailyStreak ?? 0,
+    showIdentity: false,
+    showBadges: false
   };
-  const hasAnimatedCosmetic = Boolean(equippedFrame || equippedDecoration);
+  const hasAnimatedCosmetic = Boolean((equippedFrame && equippedFrame.animated !== false) || (equippedDecoration && equippedDecoration.animated !== false));
   const card = hasAnimatedCosmetic ? await renderAnimatedProfileCard(cardOptions) : await renderProfileCard(cardOptions);
   const cardFilename = hasAnimatedCosmetic ? "profile-card.gif" : "profile-card.png";
   const container = new ContainerBuilder().setAccentColor(accent);
-  const equippedBadge = ownedBadges.find((item) => item.id === profile?.equippedBadgeItemId);
+  const badgeMedalIcons = { COMMON: "🥉", UNCOMMON: "🥈", RARE: "🥈", EPIC: "🥇", LEGENDARY: "🏅", MYTHIC: "🏆" };
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "-# AVERO / MEMBER PROFILE\n## " + (target.globalName ?? target.username) + (equippedBadge ? "  " + (equippedBadge.icon ?? "✦") + " **" + equippedBadge.name + "**" : "") + "\nA customizable snapshot of your Avero identity."
+    "-# AVERO / MEMBER PROFILE\n## <@" + target.id + ">" + (equippedTitle ? "\n**✦ 𝑬𝑿𝑪𝑳𝑼𝑺𝑰𝑽𝑬 · " + equippedTitle.name + " ✦**" : "\n-# No title equipped") + (badges.length ? "\n**Showcased badges** · " + badges.slice(0, 5).map((item) => (badgeMedalIcons[item.rarity] ?? "🏅") + (item.icon ?? "✦") + " " + item.name).join("  ") : "") + "\n-# A customizable snapshot of your Avero identity."
   ));
   container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL("attachment://" + cardFilename).setDescription("Avero member profile card")
@@ -134,15 +143,24 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
       description: name === "midnight" ? "Avero's original dark theme." : "Use the " + name + " gradient.",
       default: !profile?.profileBannerImage && name === banner
     }));
+    const ownedStyles = [
+      ...PROFILE_FRAME_IDS.filter((id) => owned.has(id)).map((id) => ({ id, kind: "frame", name: PROFILE_FRAME_NAMES.get(id) })),
+      ...PROFILE_DECORATIONS.filter((id) => owned.has(id)).map((id) => ({ id, kind: "deco", name: PROFILE_DECORATION_NAMES.get(id) }))
+    ];
+    const stylePageSize = 21;
+    const stylePageCount = Math.max(1, Math.ceil(ownedStyles.length / stylePageSize));
+    const currentStylePage = Math.min(stylePageCount - 1, Math.max(0, Number.isInteger(stylePage) ? stylePage : 0));
+    const pageStyles = ownedStyles.slice(currentStylePage * stylePageSize, (currentStylePage + 1) * stylePageSize);
     const styleOptions = [
       { label: "Remove frame", value: "frame:none", description: "Use the default accent outline." },
-      ...PROFILE_FRAME_IDS.filter((id) => owned.has(id)).map((id) => ({
-        label: PROFILE_FRAME_NAMES.get(id), value: "frame:" + id, description: "Equip this owned profile frame."
-      })),
       { label: "Remove avatar decoration", value: "deco:none", description: "Remove the decoration around your avatar." },
-      ...PROFILE_DECORATIONS.filter((id) => owned.has(id)).map((id) => ({
-        label: PROFILE_DECORATION_NAMES.get(id), value: "deco:" + id, description: "Equip this owned avatar decoration."
-      }))
+      ...(currentStylePage > 0 ? [{ label: "← Previous style page", value: "page:" + (currentStylePage - 1), description: "Browse the previous group of cosmetics." }] : []),
+      ...pageStyles.map((item) => ({
+        label: String(item.name).slice(0, 100),
+        value: item.kind + ":" + item.id,
+        description: item.kind === "frame" ? "Equip this owned profile frame." : "Equip this owned avatar decoration."
+      })),
+      ...(currentStylePage < stylePageCount - 1 ? [{ label: "More styles →", value: "page:" + (currentStylePage + 1), description: "Browse more frames and avatar decorations." }] : [])
     ];
     const titleOptions = [
       { label: "No title", value: "none", description: "Remove the title from your profile card.", default: !equippedTitle },
@@ -155,7 +173,7 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     container.addActionRowComponents(
       profileSelect(viewerId, "profile_accent_select", "Choose your accent color", accentOptions),
       profileSelect(viewerId, "profile_banner_select", profile?.profileBannerImage ? "Custom banner active · choose a preset" : "Choose a banner style", bannerOptions),
-      profileSelect(viewerId, "profile_style_select", "Frame: " + (equippedFrame?.name ?? "Default") + " · Deco: " + (equippedDecoration?.name ?? "None"), styleOptions),
+      profileSelect(viewerId, "profile_style_select", "Styles " + (currentStylePage + 1) + "/" + stylePageCount + " · Frame: " + (equippedFrame?.name ?? "Default") + " · Deco: " + (equippedDecoration?.name ?? "None"), styleOptions),
       profileSelect(viewerId, "profile_title_select", "Choose an unlocked title", titleOptions),
       profileSelect(viewerId, "profile_badges_select", "Choose up to 5 showcased badges", badgeOptions,
         ownedBadges.length ? { minValues: 0, maxValues: Math.min(5, ownedBadges.length) } : { minValues: 1, maxValues: 1, disabled: true })

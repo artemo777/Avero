@@ -343,7 +343,7 @@ test("profile command combines wallet and collection data", async () => {
 
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const text = panelText(response);
-  assert.match(text, /Ada/);
+  assert.match(text, /<@22345678901234567>/);
   assert.doesNotMatch(text, /Title|Frame/);
   assert.equal(response.files.length, 1);
   assert.deepEqual(response.files.map((file) => file.name), ["profile-card.png"]);
@@ -354,7 +354,7 @@ test("profile command combines wallet and collection data", async () => {
 });
 
 
-test("profile lists all owned badges but displays only the selected badge beside the username", async () => {
+test("profile lists all owned badges but displays only the selected medal beside the external identity header", async () => {
   let response;
   const prisma = {
     currencyAccount: { findUnique: async () => ({ balance: 250 }) },
@@ -377,7 +377,7 @@ test("profile lists all owned badges but displays only the selected badge beside
   assert.match(panelText(response), /Archive Key/);
 });
 
-test("profile shows the actual equipped collectible artwork beside the username", async () => {
+test("profile shows the equipped collectible medal beside the external identity header", async () => {
   let response;
   const prisma = {
     currencyAccount: { findUnique: async () => ({ balance: 250 }) },
@@ -399,7 +399,7 @@ test("profile shows the actual equipped collectible artwork beside the username"
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   assert.equal(response.files.length, 1);
   assert.equal(response.files[0].name, "profile-card.png");
-  assert.match(panelText(response), /Ada/);
+  assert.match(panelText(response), /Avero Enamel Pin/);
 });
 
 test("profile editor selections persist and refresh accent, banner, frame, decoration, title, and badges", async () => {
