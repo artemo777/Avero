@@ -73,7 +73,8 @@ export async function renderProfileCard({
   collectionCount = 0,
   gamesPlayed = 0,
   dailyStreak = 0,
-  showIdentity = true
+  showIdentity = true,
+  showBadges = true
 } = {}) {
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext("2d");
@@ -303,32 +304,34 @@ export async function renderProfileCard({
     ctx.fillText(item.value, x + 16, statY + 54, 152);
   });
 
-  ctx.textAlign = "left";
-  ctx.fillStyle = "rgba(255,255,255,0.72)";
-  ctx.font = "700 15px sans-serif";
-  ctx.fillText("BADGE SHOWCASE", 68, 505);
-  ctx.fillStyle = "rgba(255,255,255,0.16)";
-  ctx.fillRect(68, 514, WIDTH - 136, 1);
-  const visibleBadges = badges.slice(0, 5);
-  if (!visibleBadges.length) {
-    ctx.fillStyle = "rgba(255,255,255,0.48)";
-    ctx.font = "500 17px sans-serif";
-    ctx.fillText("No badges showcased yet", 68, 548);
-  } else {
-    visibleBadges.forEach((badge, index) => {
-      const x = 68 + index * 214;
-      rounded(ctx, x, 526, 198, 52, 14);
-      ctx.fillStyle = "rgba(255,255,255,0.08)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.13)";
-      ctx.stroke();
-      ctx.font = "600 16px sans-serif";
-      ctx.fillStyle = accent;
-      ctx.textBaseline = "middle";
-      ctx.fillText(String(badge.icon ?? "✦"), x + 14, 552);
-      ctx.fillStyle = "#f5f6fa";
-      ctx.fillText(String(badge.name).slice(0, 18), x + 42, 552, 140);
-    });
+  if (showBadges) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(255,255,255,0.72)";
+    ctx.font = "700 15px sans-serif";
+    ctx.fillText("BADGE SHOWCASE", 68, 505);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(68, 514, WIDTH - 136, 1);
+    const visibleBadges = badges.slice(0, 5);
+    if (!visibleBadges.length) {
+      ctx.fillStyle = "rgba(255,255,255,0.48)";
+      ctx.font = "500 17px sans-serif";
+      ctx.fillText("No badges showcased yet", 68, 548);
+    } else {
+      visibleBadges.forEach((badge, index) => {
+        const x = 68 + index * 214;
+        rounded(ctx, x, 526, 198, 52, 14);
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.13)";
+        ctx.stroke();
+        ctx.font = "600 16px sans-serif";
+        ctx.fillStyle = accent;
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(badge.icon ?? "✦"), x + 14, 552);
+        ctx.fillStyle = "#f5f6fa";
+        ctx.fillText(String(badge.name).slice(0, 18), x + 42, 552, 140);
+      });
+    }
   }
 
   // Profile frames now wrap the full card, not the avatar ring.
