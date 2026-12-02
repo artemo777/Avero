@@ -449,6 +449,34 @@ export async function renderAnimatedProfileCard(options = {}) {
         else { ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill(); }
       }
     }
+    if (options.frame && options.avatarDecoration) {
+      const decorationColor = colorHex(options.accentColor);
+      ctx.save();
+      ctx.strokeStyle = decorationColor;
+      ctx.fillStyle = decorationColor;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.8;
+      if (options.avatarDecoration === "halo_ring") {
+        ctx.beginPath();
+        ctx.ellipse(86, 75, 38 + Math.sin(phase) * 3, 10, -0.12, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (options.avatarDecoration === "orbit_spark") {
+        for (let i = 0; i < 6; i++) {
+          const angle = phase + i * Math.PI / 3;
+          ctx.beginPath();
+          ctx.arc(86 + Math.cos(angle) * 52, 155 + Math.sin(angle) * 42, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (options.avatarDecoration === "pixel_wings") {
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 3; i++) {
+            ctx.globalAlpha = 0.9 - i * 0.2;
+            ctx.fillRect(86 + side * (46 + i * 9), 128 + i * 17 + Math.sin(phase + i) * 3, 5, 5);
+          }
+        }
+      }
+      ctx.restore();
+    }
     for (let i = 0; i < 6; i++) {
       const t = (i / 6 + frameIndex / frames) % 1;
       let x, y;
