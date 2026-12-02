@@ -68,7 +68,8 @@ const PROFILE_FRAME_ITEM_IDS = new Set([
   "aurora_frame", "nebula_cape", "moonlit_token", "prism_crown", "pixel_cape",
   "cloud_specs", "comet_trail", "mossy_mug", "paper_crown", "blueprint_frame",
   "mono_frame", "chibi_frame", "cobalt_frame", "frost_frame", "ember_frame", "starlight_frame",
-  "solar_flare_frame", "deepsea_frame", "circuit_pulse_frame", "rose_gold_frame"
+  "solar_flare_frame", "deepsea_frame", "circuit_pulse_frame", "rose_gold_frame",
+  "obsidian_arch_frame", "auric_sigil_frame", "velvet_noir_frame", "celestial_gate_frame", "glacier_crown_frame", "verdant_relic_frame", "phantom_edge_frame", "ruby_dynasty_frame", "holographic_arc_frame", "titanium_crest_frame", "eclipse_circuit_frame", "opal_lattice_frame", "dragon_scale_frame", "stardust_reactor_frame", "royal_baroque_frame", "sapphire_vow_frame", "chrono_rift_frame", "mystic_bloom_frame", "voltage_crown_frame", "onyx_helix_frame", "copper_phoenix_frame", "moonstone_arch_frame", "crimson_oath_frame", "prismatic_tide_frame", "infinity_reign_frame"
 ]);
 
 export async function equipProfileFrame(prisma, guildId, userId, itemId) {
@@ -122,7 +123,7 @@ export async function unequipProfileBadge(prisma, guildId, userId, itemId = null
 
 const PROFILE_ACCENT_COLORS = new Set([0x8b7cff, 0x42d6c5, 0x65a9ff, 0xff9b70, 0xf078a8, 0xe5c45d, 0x9ba5b4, 0xffffff]);
 const PROFILE_BANNERS = new Set(["midnight", "aurora", "sunset", "forest", "ocean", "graphite", "cobalt", "rose", "ember", "frost"]);
-const AVATAR_DECORATIONS = new Set(["halo_ring", "orbit_spark", "pixel_wings"]);
+const AVATAR_DECORATIONS = new Set(["halo_ring", "orbit_spark", "pixel_wings", "aurora_wings", "crystal_horns", "orbiting_moons", "flame_crown", "leaf_circlet", "starlit_veil", "mecha_halo", "butterfly_aura", "royal_aigrette", "frost_antlers", "solar_circlet", "void_orbit", "ribbon_bloom", "comet_horns", "seraph_feathers", "pixel_aureole", "tide_spirits", "amethyst_tiara", "ember_foxfire", "ivy_crown", "diamond_drift", "celestial_rings", "rose_petals", "thunder_aura", "ancient_relic"]);
 const SHOWCASE_BADGES = new Set(["neon_badge", "vault_badge", "starlight_badge", "avero_relic", "star_pin", "tiny_trophy", "crystal_badge", "golden_owl", "starter_badge", "paper_star", "sleepy_cloud", "professor_badge", "night_owl_badge"]);
 
 export async function updateProfileCustomization(prisma, guildId, userId, changes) {
