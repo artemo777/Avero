@@ -106,7 +106,8 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     collectionCount: ownedItems.length,
     gamesPlayed: stats.gamesPlayed,
     dailyStreak: account?.dailyStreak ?? 0,
-    showIdentity: false
+    showIdentity: false,
+    showBadges: false
   };
   const hasAnimatedCosmetic = Boolean((equippedFrame && equippedFrame.animated !== false) || (equippedDecoration && equippedDecoration.animated !== false));
   const card = hasAnimatedCosmetic ? await renderAnimatedProfileCard(cardOptions) : await renderProfileCard(cardOptions);
