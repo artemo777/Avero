@@ -22,7 +22,8 @@ export const PROFILE_FRAME_IDS = Object.freeze([
   "aurora_frame", "nebula_cape", "moonlit_token", "prism_crown", "pixel_cape",
   "cloud_specs", "comet_trail", "mossy_mug", "paper_crown", "blueprint_frame",
   "mono_frame", "chibi_frame", "cobalt_frame", "frost_frame", "ember_frame", "starlight_frame",
-  "solar_flare_frame", "deepsea_frame", "circuit_pulse_frame", "rose_gold_frame"
+  "solar_flare_frame", "deepsea_frame", "circuit_pulse_frame", "rose_gold_frame",
+  "obsidian_arch_frame", "auric_sigil_frame", "velvet_noir_frame", "celestial_gate_frame", "glacier_crown_frame", "verdant_relic_frame", "phantom_edge_frame", "ruby_dynasty_frame", "holographic_arc_frame", "titanium_crest_frame", "eclipse_circuit_frame", "opal_lattice_frame", "dragon_scale_frame", "stardust_reactor_frame", "royal_baroque_frame", "sapphire_vow_frame", "chrono_rift_frame", "mystic_bloom_frame", "voltage_crown_frame", "onyx_helix_frame", "copper_phoenix_frame", "moonstone_arch_frame", "crimson_oath_frame", "prismatic_tide_frame", "infinity_reign_frame"
 ]);
 const ACCENT_LABELS = new Map([
   [0x8b7cff, "Violet"], [0x42d6c5, "Mint"], [0x65a9ff, "Sky"],
@@ -34,9 +35,7 @@ const PROFILE_ACCENT_EMOJIS = new Map([
   [0xff9b70, "🟠"], [0xf078a8, "🩷"], [0xe5c45d, "🟡"],
   [0x9ba5b4, "⚪"], [0xffffff, "⬜"], [0x9b5de5, "🟣"], [0x00bbf9, "🩵"], [0x00f5d4, "🟢"], [0xf15bb5, "🩷"],\n  [0xfee440, "🟡"], [0x70e000, "🟩"], [0xff6b6b, "🔴"], [0x4d96ff, "🔵"], [0xc77dff, "🟪"], [0xff8fab, "🌸"],\n  [0x80ed99, "🍃"], [0xffb703, "🟠"], [0x3a86ff, "🔷"], [0xe0aaff, "💜"], [0x90e0ef, "❄️"], [0xd4a373, "🟤"]
 ]);
-const PROFILE_DECORATION_NAMES = new Map([
-  ["halo_ring", "Halo Ring"], ["orbit_spark", "Orbit Sparks"], ["pixel_wings", "Pixel Wings"]
-]);
+const PROFILE_DECORATION_NAMES = new Map(PROFILE_DECORATIONS.map((id) => [id, SHOP_ITEMS.find((item) => item.id === id)?.name ?? id]));
 export const PROFILE_FRAME_NAMES = new Map(
   PROFILE_FRAME_IDS.map((id) => [id, SHOP_ITEMS.find((item) => item.id === id)?.name ?? id])
 );
@@ -100,7 +99,8 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     coins: account?.balance ?? 0,
     collectionCount: ownedItems.length,
     gamesPlayed: stats.gamesPlayed,
-    dailyStreak: account?.dailyStreak ?? 0
+    dailyStreak: account?.dailyStreak ?? 0,
+    showIdentity: false
   };
   const hasAnimatedCosmetic = Boolean(equippedFrame?.animated || equippedDecoration?.animated);
   const card = hasAnimatedCosmetic ? await renderAnimatedProfileCard(cardOptions) : await renderProfileCard(cardOptions);
