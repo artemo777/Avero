@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { updateProfileCustomization } from "../src/db/member-repository.js";
-import { renderProfileCard, PROFILE_BANNERS } from "../averoui/profile-card.js";
+import { renderProfileCard, renderAnimatedProfileCard, PROFILE_BANNERS } from "../averoui/profile-card.js";
 import { downloadProfileBanner, renderProfilePayload } from "../src/bot/commands/profile.js";
 
 test("profile canvas customization persists the supported visual settings", async () => {
@@ -54,6 +54,18 @@ test("profile card renderer returns a PNG and exposes the supported banner prese
   assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a");
   assert.ok(png.length > 1000);
   assert.deepEqual(PROFILE_BANNERS, ["midnight", "aurora", "sunset", "forest", "ocean", "graphite", "cobalt", "rose", "ember", "frost"]);
+});
+
+test("animated profile cosmetics render valid looping GIF previews", async () => {
+  for (const frame of ["aurora_frame", "prism_crown", "nebula_cape", "blueprint_frame", "ember_frame", "starlight_frame", "halo_ring"]) {
+    const gif = await renderAnimatedProfileCard({
+      username: "Avero Preview",
+      frame: frame === "halo_ring" ? null : frame,
+      avatarDecoration: frame === "halo_ring" ? frame : null
+    });
+    assert.equal(gif.toString("ascii", 0, 6), "GIF89a", frame + " should render as an animated GIF");
+    assert.ok(gif.length > 1500, frame + " preview should contain rendered frames");
+  }
 });
 
 test("custom profile banner bytes and MIME type are persisted together", async () => {
