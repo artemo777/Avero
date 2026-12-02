@@ -132,8 +132,8 @@ const COLLECTIBLE_ASSETS = Object.freeze({
   professor_badge: "collectible-professor-badge",
   night_owl_badge: "collectible-night-owl-badge",
   solar_flare_frame: "collectible-solar-flare-frame",
-  deep_space_frame "collectible-deep-space-frame",
-  roseglass_frame "collectible-roseglass-frame"
+  deep_space_frame: "collectible-deep-space-frame",
+  roseglass_frame: "collectible-roseglass-frame"
 });
 
 const CATEGORY_ASSETS = Object.freeze({
