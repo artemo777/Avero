@@ -54,11 +54,11 @@ jobs:
       - name: Validate isolated SQLite schema
         run: npm run db:validate:sqlite
         env:
-          DATABASE_URL: file:./ci-validation.sqlite
+          SQLITE_DATABASE_URL: file:./ci-validation.sqlite
       - name: Generate isolated SQLite client
         run: npm run db:generate:sqlite
         env:
-          DATABASE_URL: file:./ci-validation.sqlite
+          SQLITE_DATABASE_URL: file:./ci-validation.sqlite
       - name: Create isolated SQLite validation database
         run: npx prisma db push --schema prisma/schema.sqlite.prisma --skip-generate
         env:
