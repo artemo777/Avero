@@ -319,7 +319,7 @@ export async function renderAnimatedProfileCard(options = {}) {
   const colorMap = { aurora_frame: "#70e4d0", nebula_cape: "#bd9cff", cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff", solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf", blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff", pixel_cape: "#a8b7ff", paper_crown: "#e8d7a6", comet_trail: "#ffad82", mossy_mug: "#9bd29c", cloud_specs: "#d5e8ff", moonlit_token: "#9bd5ff", prism_crown: "#f3d477" };
   const accent = colorMap[frameId] ?? colorHex(options.accentColor);
   const encoder = GIFEncoder();
-  const frames = 8;
+  const frames = Number.isSafeInteger(options.previewFrames) ? Math.min(8, Math.max(2, options.previewFrames)) : 8;
   const gifWidth = 600, gifHeight = 310;
   const renderScale = Number.isFinite(options.renderScale) ? Math.min(1, Math.max(0.35, options.renderScale)) : 1;
   const outputWidth = Math.round(gifWidth * renderScale);
