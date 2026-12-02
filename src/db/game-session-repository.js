@@ -6,6 +6,22 @@ const validGameId = (id) => typeof id === "string" && /^[a-z][a-z0-9_]{0,39}$/.t
 function required(value, name) { if (typeof value !== "string" || !value.trim()) throw new TypeError(name + " is required."); return value.trim(); }
 function validDate(now) { if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new TypeError("Invalid now."); }
 
+const creationLocks = new Map();
+
+async function withCreationLock(key, operation) {
+  const previous = creationLocks.get(key) ?? Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => { release = resolve; });
+  creationLocks.set(key, current);
+  await previous;
+  try {
+    return await operation();
+  } finally {
+    release();
+    if (creationLocks.get(key) === current) creationLocks.delete(key);
+  }
+}
+
 export async function createGameSession(prisma, guildId, userId, gameId, payload, { now = new Date(), expiresInMs = SESSION_MAX_AGE_MS } = {}) {
   guildId = required(guildId, "guildId"); userId = required(userId, "userId");
   if (!validGameId(gameId)) throw new TypeError("Invalid gameId.");
@@ -14,22 +30,24 @@ export async function createGameSession(prisma, guildId, userId, gameId, payload
   const expiresAt = new Date(now.getTime() + expiresInMs);
   if (Number.isNaN(expiresAt.getTime())) throw new TypeError("Session expiry is out of range.");
   const data = { id: randomUUID(), guildId, userId, gameId, status: "active", payload, createdAt: now, expiresAt };
-  if (typeof prisma.$transaction === "function") {
-    return prisma.$transaction(async (tx) => {
-      // Serialize creation for this owner/game pair so concurrent launches cannot
-      // race past the supersede step and leave multiple active sessions.
-      if (typeof tx.$queryRaw === "function") {
-        const lockKey = guildId + ":" + userId + ":" + gameId;
-        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text AS lock_result`;
-      }
-      await tx.gameSession.updateMany({ where: { status: "active", expiresAt: { lte: now } }, data: { status: "expired" } });
-      await tx.gameSession.updateMany({ where: { guildId, userId, gameId, status: "active" }, data: { status: "superseded" } });
-      return tx.gameSession.create({ data });
-    });
-  }
-  await prisma.gameSession.updateMany({ where: { status: "active", expiresAt: { lte: now } }, data: { status: "expired" } });
-  await prisma.gameSession.updateMany({ where: { guildId, userId, gameId, status: "active" }, data: { status: "superseded" } });
-  return prisma.gameSession.create({ data });
+  const lockKey = JSON.stringify([guildId, userId, gameId]);
+  return withCreationLock(lockKey, async () => {
+    if (typeof prisma.$transaction === "function") {
+      return prisma.$transaction(async (tx) => {
+        // PostgreSQL advisory locks protect across processes. SQLite uses the
+        // in-process keyed lock above and its serialized write transactions.
+        if (process.env.AVERO_DB_PROVIDER !== "sqlite" && typeof tx.$queryRaw === "function") {
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))::text AS lock_result`;
+        }
+        await tx.gameSession.updateMany({ where: { status: "active", expiresAt: { lte: now } }, data: { status: "expired" } });
+        await tx.gameSession.updateMany({ where: { guildId, userId, gameId, status: "active" }, data: { status: "superseded" } });
+        return tx.gameSession.create({ data });
+      });
+    }
+    await prisma.gameSession.updateMany({ where: { status: "active", expiresAt: { lte: now } }, data: { status: "expired" } });
+    await prisma.gameSession.updateMany({ where: { guildId, userId, gameId, status: "active" }, data: { status: "superseded" } });
+    return prisma.gameSession.create({ data });
+  });
 }
 
 export async function getActiveGameSession(prisma, guildId, userId, sessionId, now = new Date()) {
