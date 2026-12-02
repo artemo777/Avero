@@ -471,7 +471,7 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
     title: collectibleIcon(item) + " " + item.name,
     eyebrow: "ITEM DETAILS",
     sections: previewFile ? ["**Live item preview**\nA sample profile card showing this collectible style."] : [],
-    sectionThumbnails: previewFile ? ["avero-item-preview.png"] : [],
+    sectionThumbnails: previewFile ? [item.category === "cosmetics" ? "avero-item-preview.gif" : "avero-item-preview.png"] : [],
     description: "### " + item.rarity + " COLLECTIBLE\n" + item.description + "\n\n" +
       (owned ? "✓ **In your collection**" : "◇ **Not collected yet**") + (equipped ? "\n✦ **Equipped badge**" : "") + (frameEquipped ? "\n▧ **Equipped profile frame**" : "") + (avatarDecorationEquipped ? "\n✧ **Equipped avatar decoration**" : "") +
       "\nCatalog price: **" + item.price.toLocaleString("en-US") + " " + (item.currency === "gems" ? "gems" : "coins") + "**" +
