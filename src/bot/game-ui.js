@@ -286,23 +286,7 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const currentPage = Math.min(Math.max(Number.isInteger(page) ? page : 0, 0), pageCount - 1);
   const pageItems = filteredItems.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-  const artworkEntries = await Promise.all(pageItems.map(async (item, index) => {
-    const isCosmetic = item.category === "cosmetics";
-    const filename = isCosmetic ? "avero-shop-preview-" + index + ".gif" : "avero-collectible-" + index + ".png";
-    const buffer = isCosmetic ? await renderAnimatedProfileCard({
-      username: "Avero Preview",
-      title: item.name,
-      accentColor: 0x8b7cff,
-      frame: AVATAR_DECORATION_IDS.has(item.id) ? null : item.id,
-      avatarDecoration: AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
-      coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
-    }) : await renderRegisteredAsset(getCollectibleAssetId(item.id, item.category), 88);
-    return { filename, file: new AttachmentBuilder(buffer, { name: filename }) };
-  }));
-  const artwork = {
-    filenames: artworkEntries.map((entry) => entry.filename),
-    files: artworkEntries.map((entry) => entry.file)
-  };
+  const artwork = await collectibleArtwork(pageItems, 88);
   const sections = pageItems.map((item) => {
     const status = owned.has(item.id) ? "✓ Owned" : "Available";
     const unit = item.currency === "gems" ? "gems" : "coins";
