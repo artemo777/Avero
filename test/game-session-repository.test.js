@@ -166,7 +166,43 @@ test("session creation acquires a transaction advisory lock for its owner/game",
   $transaction:async(fn)=>fn({$queryRaw:async(strings,...values)=>{calls.push(["lock",strings.join("?"),values]);return [];},gameSession:{updateMany:async(args)=>calls.push(["updateMany",args]),create:async(args)=>{calls.push(["create",args]);return args.data;}}})};
  await createGameSession(p,"guild","user","mining",{},{now:new Date("2026-11-20T12:00:00Z")});
  assert.equal(calls[0][0],"lock");
- assert.deepEqual(calls[0][2],["guild:user:mining"]);
+ assert.deepEqual(calls[0][2],[JSON.stringify(["guild","user","mining"])]);
  assert.equal(calls.filter(x=>x[0]==="updateMany").length,2);
  assert.equal(calls.at(-1)[0],"create");
+});
+
+test("SQLite mode skips PostgreSQL advisory SQL while serializing session creation locally",async()=>{
+ const previous=process.env.AVERO_DB_PROVIDER;
+ process.env.AVERO_DB_PROVIDER="sqlite";
+ const calls=[];
+ const p={$transaction:async(fn)=>fn({
+  $queryRaw:async()=>{throw new Error("PostgreSQL-only SQL must not run in SQLite mode");},
+  gameSession:{
+   updateMany:async(args)=>{calls.push(["updateMany",args]);return {count:1};},
+   create:async(args)=>{calls.push(["create",args]);return args.data;}
+  }
+ })};
+ try {
+  await createGameSession(p,"guild","user","mining",{},{now:new Date("2026-11-20T12:00:00Z")});
+  assert.equal(calls.filter((entry)=>entry[0]==="updateMany").length,2);
+  assert.equal(calls.at(-1)[0],"create");
+ } finally {
+  if(previous===undefined) delete process.env.AVERO_DB_PROVIDER;
+  else process.env.AVERO_DB_PROVIDER=previous;
+ }
+});
+
+test("concurrent same-game session creation is serialized within one bot process",async()=>{
+ let active=0,maximum=0;
+ const p={$transaction:async(fn)=>fn({
+  gameSession:{
+   updateMany:async()=>{active++;maximum=Math.max(maximum,active);await new Promise((resolve)=>setTimeout(resolve,5));active--;return {count:1};},
+   create:async(args)=>args.data
+  }
+ })};
+ await Promise.all([
+  createGameSession(p,"guild-lock","user-lock","mining",{first:true}),
+  createGameSession(p,"guild-lock","user-lock","mining",{second:true})
+ ]);
+ assert.equal(maximum,1);
 });

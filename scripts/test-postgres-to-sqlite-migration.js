@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { mkdtemp, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { PrismaClient as PostgresClient } from "@prisma/client";
+import { PrismaClient as SqliteClient } from "../generated/sqlite-client/index.js";
+
+const sourceUrl = process.env.DATABASE_URL?.trim();
+if (!sourceUrl?.startsWith("postgres")) throw new Error("CI migration test requires a disposable PostgreSQL DATABASE_URL.");
+
+const tempDir = await mkdtemp(path.join(os.tmpdir(), "avero-sqlite-migration-"));
+const sqliteUrl = "file:" + path.join(tempDir, "avero.sqlite");
+const postgres = new PostgresClient({ datasources: { db: { url: sourceUrl } } });
+let sqlite;
+
+try {
+  await postgres.$connect();
+  const suffix = randomUUID();
+  const guildId = "migration-" + suffix;
+  const userId = "migration-user-" + suffix;
+  const now = new Date("2026-12-02T12:34:56.789Z");
+  const binary = Buffer.from([0, 1, 2, 127, 128, 255]);
+  const payload = { round: 3, choices: [1, 2, 3], nested: { ok: true } };
+
+  const [profile, account, transaction, reaction, rule, session] = await postgres.$transaction([
+    postgres.memberProfile.create({
+      data: {
+        guildId, userId, profileBannerImage: binary, profileBannerImageType: "image/png",
+        profileShowcaseBadgeIds: ["badge-one", "badge-two"], createdAt: now
+      }
+    }),
+    postgres.currencyAccount.create({
+      data: { guildId, userId, balance: 12345, gemBalance: 17, createdAt: now, updatedAt: now }
+    }),
+    postgres.currencyTransaction.create({
+      data: { guildId, userId, amount: 25, type: "migration_fixture", createdAt: now }
+    }),
+    postgres.autoReactionSetting.create({
+      data: { guildId, enabled: true, ignoredChannelIds: ["channel-one", "channel-two"], createdAt: now, updatedAt: now }
+    }),
+    postgres.autoResponseRule.create({
+      data: {
+        guildId, name: "Migration fixture", trigger: "fixture", responseContent: "copied",
+        randomResponses: ["first", "second"], allowedChannelIds: ["channel-one"],
+        ignoredRoleIds: ["role-one"], createdAt: now, updatedAt: now
+      }
+    }),
+    postgres.gameSession.create({
+      data: { id: randomUUID(), guildId, userId, gameId: "migration_test", status: "active", payload, expiresAt: new Date(now.getTime() + 60_000), createdAt: now }
+    })
+  ]);
+
+  const copy = spawnSync(process.execPath, ["scripts/migrate-postgres-to-sqlite.js", "--confirm"], {
+    env: { ...process.env, SQLITE_DATABASE_URL: sqliteUrl },
+    stdio: "inherit"
+  });
+  if (copy.error) throw copy.error;
+  assert.equal(copy.status, 0, "PostgreSQL-to-SQLite copy utility must succeed");
+
+  sqlite = new SqliteClient({ datasources: { db: { url: sqliteUrl } } });
+  await sqlite.$connect();
+
+  const [copiedProfile, copiedAccount, copiedTransaction, copiedReaction, copiedRule, copiedSession] = await Promise.all([
+    sqlite.memberProfile.findUnique({ where: { guildId_userId: { guildId, userId } } }),
+    sqlite.currencyAccount.findUnique({ where: { guildId_userId: { guildId, userId } } }),
+    sqlite.currencyTransaction.findFirst({ where: { id: transaction.id } }),
+    sqlite.autoReactionSetting.findUnique({ where: { guildId } }),
+    sqlite.autoResponseRule.findUnique({ where: { id: rule.id } }),
+    sqlite.gameSession.findUnique({ where: { id: session.id } })
+  ]);
+
+  assert.deepEqual(copiedProfile.profileShowcaseBadgeIds, ["badge-one", "badge-two"]);
+  assert.deepEqual(Buffer.from(copiedProfile.profileBannerImage), binary);
+  assert.equal(copiedProfile.profileBannerImageType, "image/png");
+  assert.equal(copiedProfile.createdAt.getTime(), now.getTime());
+  assert.equal(copiedAccount.balance, 12345);
+  assert.equal(copiedAccount.gemBalance, 17);
+  assert.equal(copiedTransaction.amount, 25);
+  assert.deepEqual(copiedReaction.ignoredChannelIds, ["channel-one", "channel-two"]);
+  assert.deepEqual(copiedRule.randomResponses, ["first", "second"]);
+  assert.deepEqual(copiedRule.allowedChannelIds, ["channel-one"]);
+  assert.deepEqual(copiedRule.ignoredRoleIds, ["role-one"]);
+  assert.deepEqual(copiedSession.payload, payload);
+  assert.equal(copiedSession.expiresAt.getTime(), now.getTime() + 60_000);
+
+  console.info("[SQLite migration test] Binary data, JSON arrays, JSON payloads, timestamps, balances and ledger records round-tripped successfully.");
+} finally {
+  await Promise.allSettled([postgres.$disconnect(), sqlite?.$disconnect()]);
+  await rm(tempDir, { recursive: true, force: true });
+}
