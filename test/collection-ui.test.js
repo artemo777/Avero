@@ -157,6 +157,15 @@ test("shop stays within Discord container limits across paginated item cards", a
   assert.ok(!detail.components.some((component) => component.type === 12));
 });
 
+test("cosmetics shop category serves animated GIF previews before purchase", async () => {
+  const response = await renderShop(fakePrisma([]), "guild-1", "user-1", 0, "cosmetics");
+  assert.equal(response.files.length, 3);
+  assert.ok(response.files.every((file) => file.name.endsWith(".gif")));
+  const detail = await renderItemDetails(fakePrisma([]), "guild-1", "user-1", "prism_crown", 0, "shop");
+  assert.equal(detail.files.length, 1);
+  assert.equal(detail.files[0].name, "avero-item-preview.gif");
+});
+
 test("inventory displays catalog values and compact separators", async () => {
   const response = await renderInventory(fakePrisma(["neon_badge", "vault_badge"]), "guild-1", "user-1");
   const json = panel(response);
