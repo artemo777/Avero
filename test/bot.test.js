@@ -346,7 +346,7 @@ test("profile command combines wallet and collection data", async () => {
   assert.match(text, /Ada/);
   assert.doesNotMatch(text, /Title|Frame/);
   assert.equal(response.files.length, 1);
-  assert.deepEqual(response.files.map((file) => file.name), ["profile-card.gif"]);
+  assert.deepEqual(response.files.map((file) => file.name), ["profile-card.png"]);
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   const selectorRows = response.components[0].toJSON().components.filter((component) => component.type === 1);
   assert.equal(selectorRows.length, 0);
@@ -446,7 +446,7 @@ test("profile editor selections persist and refresh accent, banner, frame, decor
     }, { prisma });
     assert.equal(handled, true);
     verify();
-    assert.equal(response.files[0].name, "profile-card.png");
+    assert.equal(response.files[0].name, "profile-card.gif");
     assert.deepEqual(response.attachments, []);
   }
 });
