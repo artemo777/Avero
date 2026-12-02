@@ -27,6 +27,16 @@ These tools have been committed but still require CI validation and a disposable
 8. Configure the host's persistent-volume path and backups before any cutover. SQLite must not be stored in a temporary/container filesystem.
 9. Cut over only after a verified backup and import, and with a tested rollback path. Keep PostgreSQL and its backup intact until the new deployment is verified.
 
+## Runtime provider selection
+The bot remains PostgreSQL-backed by default. The opt-in SQLite runtime client is selected only when:
+- `AVERO_DB_PROVIDER=sqlite`
+- `SQLITE_DATABASE_URL=file:/absolute/path/on/persistent-volume/avero.sqlite`
+- The separate SQLite Prisma client has been generated with `npm run db:generate:sqlite`.
+
+When `AVERO_DB_PROVIDER` is absent, Avero continues using the existing `DATABASE_URL` PostgreSQL client. Do not set the provider to SQLite until the destination has been populated and verified. Both the bot and health-server processes must receive the same provider and SQLite URL, and both must have access to the same persistent file volume.
+
+The game-session repository skips PostgreSQL advisory-lock SQL only in explicit SQLite mode. It serializes same-process session creation with a keyed lock; this assumes the documented single-bot-instance deployment. Do not run multiple bot instances against this SQLite file.
+
 ## Cutover checklist
 - [ ] Separate SQLite schema/client generated and tested
 - [ ] Adapter/serialization code tested
