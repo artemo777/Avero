@@ -128,8 +128,26 @@ async function main() {
       }
     }
 
+    const aggregateChecks = [
+      ["currencyAccount", { _sum: { balance: true, gemBalance: true } }],
+      ["currencyTransaction", { _sum: { amount: true } }],
+      ["currencyPurchase", { _count: { _all: true } }],
+      ["memberProfile", { _count: { _all: true } }],
+      ["gameSession", { _count: { _all: true } }]
+    ];
+    const aggregates = {};
+    for (const [model, selection] of aggregateChecks) {
+      const sourceValue = await source[model].aggregate(selection);
+      const destinationValue = await destination[model].aggregate(selection);
+      const normalize = (value) => JSON.stringify(value, (_key, item) => typeof item === "bigint" ? item.toString() : item);
+      if (normalize(sourceValue) !== normalize(destinationValue)) {
+        throw new Error("Aggregate validation mismatch for " + model + "; destination must not be used.");
+      }
+      aggregates[model] = sourceValue;
+    }
+
     console.info("[SQLite migration] All model row counts match.");
-    console.info(JSON.stringify(report, null, 2));
+    console.info(JSON.stringify({ tables: report, validatedAggregates: aggregates }, null, 2));
     console.info("[SQLite migration] Source PostgreSQL database was only read. Keep it and its backups until cutover is verified.");
   } finally {
     await Promise.allSettled([source.$disconnect(), destination.$disconnect()]);
