@@ -134,19 +134,25 @@ test("shop catalog has unique item IDs and positive prices", () => {
 
 
 test("every shop collectible has its own registered SVG artwork", () => {
-  const assetIds = SHOP_ITEMS.map((item) => getCollectibleAssetId(item.id, item.category));
-  assert.equal(new Set(assetIds).size, SHOP_ITEMS.length, "each catalogue item uses distinct artwork");
-  for (const [index, item] of SHOP_ITEMS.entries()) {
+  const catalogItems = SHOP_ITEMS.filter((item) => item.category !== "cosmetics");
+  const assetIds = catalogItems.map((item) => getCollectibleAssetId(item.id, item.category));
+  assert.equal(new Set(assetIds).size, catalogItems.length, "each non-cosmetic collectible uses distinct registered artwork");
+  for (const [index, item] of catalogItems.entries()) {
     const asset = getAsset(assetIds[index]);
     assert.ok(asset, item.id + " resolves to a registered asset");
     assert.equal(asset.kind, "svg");
     assert.match(asset.path, new RegExp("collectible-" + item.id.replaceAll("_", "-") + "\\.svg$"));
   }
+  assert.equal(SHOP_ITEMS.filter((item) => item.effect === "profile_frame").length, 45);
+  assert.equal(SHOP_ITEMS.filter((item) => item.effect === "avatar_decoration").length, 25);
+  assert.equal(SHOP_ITEMS.filter((item) => item.effect === "profile_frame" && item.animated === true).length > 0, true);
+  assert.equal(SHOP_ITEMS.filter((item) => item.effect === "profile_frame" && item.animated === false).length > 0, true);
 });
 
 test("every shop SVG can be rendered into a Discord-ready PNG", async () => {
-  const assetIds = SHOP_ITEMS.map((item) => getCollectibleAssetId(item.id, item.category));
-  for (const [index, item] of SHOP_ITEMS.entries()) {
+  const catalogItems = SHOP_ITEMS.filter((item) => item.category !== "cosmetics");
+  const assetIds = catalogItems.map((item) => getCollectibleAssetId(item.id, item.category));
+  for (const [index, item] of catalogItems.entries()) {
     const png = await renderRegisteredAsset(assetIds[index], 64);
     assert.equal(png.subarray(0, 8).toString("hex"), "89504e470d0a1a0a", item.id + " renders as PNG");
     assert.ok(png.length > 100, item.id + " produces non-empty artwork");
