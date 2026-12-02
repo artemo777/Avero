@@ -14,7 +14,7 @@ The current Prisma schema uses PostgreSQL-specific array columns (`String[]`), P
 - The copy utility preserves dates and byte arrays, checks row counts for every model, and compares wallet balance/gem totals, transaction amount totals, profile counts and game-session counts. A mismatch stops the process. A failed/incomplete destination is left in place for inspection and is never automatically treated as usable.
 - `npm run db:migrate:sqlite` generates both clients and invokes the guarded copy utility. It is an operator-run staging command, not part of bot startup or deployment.
 
-These tools have been committed but still require CI validation and a disposable-database rehearsal. The exporter currently validates row counts and selected aggregates; a full per-record checksum and representative feature-level round-trip test remain required before cutover.
+These tools have been committed but still require CI validation and a disposable-database rehearsal. The exporter now verifies every copied batch with canonical SHA-256 record checksums, in addition to table counts and selected aggregates. CI also runs an end-to-end fixture covering binary profile data, JSON arrays, game payloads, timestamps, wallet balances and ledger records. Live-host backup, persistent-volume and rollback rehearsals remain required before cutover.
 
 ## Required conversion work
 1. Keep the current PostgreSQL schema/client as a read-only source for export.
