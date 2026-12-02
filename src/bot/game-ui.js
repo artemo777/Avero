@@ -288,7 +288,6 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
   const pageItems = filteredItems.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   const artworkEntries = await Promise.all(pageItems.map(async (item, index) => {
     const isCosmetic = item.category === "cosmetics";
-    const extension = isCosmetic ? "gif" : "png";
     const filename = isCosmetic ? "avero-shop-preview-" + index + ".gif" : "avero-collectible-" + index + ".png";
     const buffer = isCosmetic ? await renderAnimatedProfileCard({
       username: "Avero Preview",
