@@ -67,6 +67,8 @@ jobs:
         run: npm run db:migrate:deploy
       - name: Verify migration state
         run: npx prisma migrate status
+      - name: Test PostgreSQL to SQLite data migration
+        run: node scripts/test-postgres-to-sqlite-migration.js
       - name: Check JavaScript syntax
         run: npm run check
       - name: Run test suite
