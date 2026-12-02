@@ -18,7 +18,8 @@
     "check": "node scripts/check-syntax.js",
     "verify": "npm run check && npm test",
     "db:validate:sqlite": "prisma validate --schema prisma/schema.sqlite.prisma",
-    "db:generate:sqlite": "prisma generate --schema prisma/schema.sqlite.prisma"
+    "db:generate:sqlite": "prisma generate --schema prisma/schema.sqlite.prisma",
+    "db:migrate:sqlite": "npm run db:generate && npm run db:generate:sqlite && node scripts/migrate-postgres-to-sqlite.js --confirm"
   },
   "dependencies": {
     "@prisma/client": "6.19.0",
