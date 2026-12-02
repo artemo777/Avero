@@ -340,32 +340,40 @@ export async function renderAnimatedProfileCard(options = {}) {
     ctx.lineWidth = 2;
     ctx.globalAlpha = 0.9;
     if (frameId === "solar_flare_frame") {
-      ctx.save(); ctx.translate(300, 155); ctx.rotate(phase);
       for (let ray = 0; ray < 16; ray++) {
-        ctx.globalAlpha = 0.3 + (ray % 2) * 0.2;
-        ctx.fillRect(0, -2, 245, 4);
-        ctx.rotate(Math.PI / 8);
+        const point = (ray + frameIndex * 2) % 16;
+        const edge = Math.floor(point / 4);
+        const offset = point % 4;
+        let x, y, dx, dy;
+        if (edge === 0) { x = 55 + offset * 163; y = 22; dx = 0; dy = -1; }
+        else if (edge === 1) { x = 578; y = 48 + offset * 71; dx = 1; dy = 0; }
+        else if (edge === 2) { x = 545 - offset * 163; y = 288; dx = 0; dy = 1; }
+        else { x = 22; y = 262 - offset * 71; dx = -1; dy = 0; }
+        ctx.globalAlpha = 0.35 + (ray % 2) * 0.25;
+        ctx.beginPath(); ctx.moveTo(x - dx * 2, y - dy * 2); ctx.lineTo(x + dx * 9, y + dy * 9); ctx.stroke();
       }
-      ctx.restore();
-      ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(300, 155, 9 + Math.sin(phase) * 2, 0, Math.PI * 2); ctx.fill();
     } else if (frameId === "deepsea_frame") {
       for (let wave = 0; wave < 3; wave++) {
         ctx.globalAlpha = 0.25 + wave * 0.14;
-        ctx.beginPath(); ctx.ellipse(300, 155, 190 + wave * 34 + Math.sin(phase + wave) * 8, 92 + wave * 15, 0, 0, Math.PI * 2); ctx.stroke();
+        rounded(ctx, 18 + wave * 5, 18 + wave * 5, gifWidth - 36 - wave * 10, gifHeight - 36 - wave * 10, 18 + wave * 2);
+        ctx.stroke();
       }
       for (let bubble = 0; bubble < 9; bubble++) {
-        const x = 35 + bubble * 64;
-        const y = 250 - ((frameIndex * 12 + bubble * 27) % 205);
+        const x = bubble % 2 ? 25 : gifWidth - 25;
+        const y = 38 + ((frameIndex * 12 + bubble * 27) % 234);
         ctx.globalAlpha = 0.35 + (bubble % 3) * 0.18;
         ctx.beginPath(); ctx.arc(x, y, 2 + bubble % 3, 0, Math.PI * 2); ctx.stroke();
       }
     } else if (frameId === "circuit_pulse_frame") {
       ctx.globalAlpha = 0.85;
       for (let lane = 0; lane < 4; lane++) {
-        const y = 42 + lane * 72;
-        ctx.beginPath(); ctx.moveTo(20, y); ctx.lineTo(72, y); ctx.lineTo(88, y + 14); ctx.lineTo(142, y + 14); ctx.stroke();
-        const pulseX = 20 + ((frameIndex * 54 + lane * 97) % 520);
-        ctx.beginPath(); ctx.arc(pulseX, y, 4, 0, Math.PI * 2); ctx.fill();
+        const topY = 22 + lane * 8;
+        const bottomY = gifHeight - 22 - lane * 8;
+        ctx.beginPath(); ctx.moveTo(20, topY); ctx.lineTo(72, topY); ctx.lineTo(88, topY + 8); ctx.lineTo(142, topY + 8); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gifWidth - 20, bottomY); ctx.lineTo(gifWidth - 72, bottomY); ctx.lineTo(gifWidth - 88, bottomY - 8); ctx.lineTo(gifWidth - 142, bottomY - 8); ctx.stroke();
+        const pulseX = 20 + ((frameIndex * 54 + lane * 97) % 160);
+        ctx.beginPath(); ctx.arc(pulseX, topY, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(gifWidth - pulseX, bottomY, 4, 0, Math.PI * 2); ctx.fill();
       }
     } else if (frameId === "rose_gold_frame") {
       ctx.globalAlpha = 0.9;
