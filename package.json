@@ -16,7 +16,9 @@
     "db:migrate:deploy": "prisma migrate deploy",
     "test": "node --test",
     "check": "node scripts/check-syntax.js",
-    "verify": "npm run check && npm test"
+    "verify": "npm run check && npm test",
+    "db:validate:sqlite": "prisma validate --schema prisma/schema.sqlite.prisma",
+    "db:generate:sqlite": "prisma generate --schema prisma/schema.sqlite.prisma"
   },
   "dependencies": {
     "@prisma/client": "6.19.0",
