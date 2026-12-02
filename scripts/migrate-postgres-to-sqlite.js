@@ -28,7 +28,8 @@ const MODELS = [
   "gameSession"
 ];
 
-const BATCH_SIZE = 100;
+const BATCH_SIZE = 20;
+const ORDER_BY = { guildSettings: { guildId: "asc" }, autoReactionSetting: { guildId: "asc" } };
 const args = new Set(process.argv.slice(2));
 const hasConfirm = args.has("--confirm");
 
@@ -97,54 +98,57 @@ async function main() {
     await destination.$connect();
     await source.$connect();
 
-    for (const model of MODELS) {
-      const from = source[model];
-      const to = destination[model];
-      if (!from || !to) throw new Error("Missing Prisma model delegate: " + model);
+    // One PostgreSQL RepeatableRead snapshot prevents concurrent bot writes from
+    // producing a mixed-time export or false count mismatches.
+    const aggregates = await source.$transaction(async (snapshot) => {
+      for (const model of MODELS) {
+        const from = snapshot[model];
+        const to = destination[model];
+        if (!from || !to) throw new Error("Missing Prisma model delegate: " + model);
 
-      const sourceCount = await from.count();
-      let copied = 0;
-      for (let skip = 0; skip < sourceCount; skip += BATCH_SIZE) {
-        const rows = await from.findMany({ skip, take: BATCH_SIZE, orderBy: { id: "asc" } }).catch(async (error) => {
-          // Models with a non-id primary key use an unordered stable batch fallback.
-          if (model === "guildSettings" || model === "autoReactionSetting") {
-            return from.findMany({ skip, take: BATCH_SIZE });
+        const sourceCount = await from.count();
+        let copied = 0;
+        for (let skip = 0; skip < sourceCount; skip += BATCH_SIZE) {
+          const rows = await from.findMany({
+            skip,
+            take: BATCH_SIZE,
+            orderBy: ORDER_BY[model] || { id: "asc" }
+          });
+          if (rows.length) {
+            const data = rows.map((row) => decode(encode(row)));
+            await to.createMany({ data });
+            copied += data.length;
           }
-          throw error;
-        });
-        if (rows.length) {
-          const data = rows.map((row) => decode(encode(row)));
-          await to.createMany({ data });
-          copied += data.length;
+        }
+
+        const destinationCount = await to.count();
+        report[model] = { source: sourceCount, copied, destination: destinationCount };
+        console.info("[SQLite migration] " + model + ": " + copied + "/" + sourceCount);
+
+        if (copied !== sourceCount || destinationCount !== sourceCount) {
+          throw new Error("Row-count mismatch for " + model + "; destination is incomplete and must not be used.");
         }
       }
 
-      const destinationCount = await to.count();
-      report[model] = { source: sourceCount, copied, destination: destinationCount };
-      console.info("[SQLite migration] " + model + ": " + copied + "/" + sourceCount);
-
-      if (copied !== sourceCount || destinationCount !== sourceCount) {
-        throw new Error("Row-count mismatch for " + model + "; destination is incomplete and must not be used.");
+      const aggregateChecks = [
+        ["currencyAccount", { _sum: { balance: true, gemBalance: true } }],
+        ["currencyTransaction", { _sum: { amount: true } }],
+        ["currencyPurchase", { _count: { _all: true } }],
+        ["memberProfile", { _count: { _all: true } }],
+        ["gameSession", { _count: { _all: true } }]
+      ];
+      const validated = {};
+      for (const [model, selection] of aggregateChecks) {
+        const sourceValue = await snapshot[model].aggregate(selection);
+        const destinationValue = await destination[model].aggregate(selection);
+        const normalize = (value) => JSON.stringify(value, (_key, item) => typeof item === "bigint" ? item.toString() : item);
+        if (normalize(sourceValue) !== normalize(destinationValue)) {
+          throw new Error("Aggregate validation mismatch for " + model + "; destination must not be used.");
+        }
+        validated[model] = sourceValue;
       }
-    }
-
-    const aggregateChecks = [
-      ["currencyAccount", { _sum: { balance: true, gemBalance: true } }],
-      ["currencyTransaction", { _sum: { amount: true } }],
-      ["currencyPurchase", { _count: { _all: true } }],
-      ["memberProfile", { _count: { _all: true } }],
-      ["gameSession", { _count: { _all: true } }]
-    ];
-    const aggregates = {};
-    for (const [model, selection] of aggregateChecks) {
-      const sourceValue = await source[model].aggregate(selection);
-      const destinationValue = await destination[model].aggregate(selection);
-      const normalize = (value) => JSON.stringify(value, (_key, item) => typeof item === "bigint" ? item.toString() : item);
-      if (normalize(sourceValue) !== normalize(destinationValue)) {
-        throw new Error("Aggregate validation mismatch for " + model + "; destination must not be used.");
-      }
-      aggregates[model] = sourceValue;
-    }
+      return validated;
+    }, { isolationLevel: "RepeatableRead", maxWait: 10000, timeout: 1800000 });
 
     console.info("[SQLite migration] All model row counts match.");
     console.info(JSON.stringify({ tables: report, validatedAggregates: aggregates }, null, 2));
