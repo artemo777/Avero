@@ -53,8 +53,12 @@ jobs:
         run: npm run db:generate
       - name: Validate isolated SQLite schema
         run: npm run db:validate:sqlite
+        env:
+          DATABASE_URL: file:./ci-validation.sqlite
       - name: Generate isolated SQLite client
         run: npm run db:generate:sqlite
+        env:
+          DATABASE_URL: file:./ci-validation.sqlite
       - name: Apply database migrations
         run: npm run db:migrate:deploy
       - name: Verify migration state
