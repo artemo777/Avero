@@ -57,7 +57,7 @@ test("profile card renderer returns a PNG and exposes the supported banner prese
 });
 
 test("animated profile cosmetics render valid looping GIF previews", async () => {
-  for (const frame of ["aurora_frame", "prism_crown", "nebula_cape", "blueprint_frame", "ember_frame", "starlight_frame", "halo_ring"]) {
+  for (const frame of ["aurora_frame", "prism_crown", "nebula_cape", "blueprint_frame", "ember_frame", "starlight_frame", "solar_flare_frame", "deepsea_frame", "circuit_pulse_frame", "rose_gold_frame", "halo_ring"]) {
     const gif = await renderAnimatedProfileCard({
       username: "Avero Preview",
       frame: frame === "halo_ring" ? null : frame,
