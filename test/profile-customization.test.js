@@ -152,3 +152,23 @@ test("profile rendering keeps a legacy equipped badge when the showcase array is
     .map((component) => component.content).join("\\n");
   assert.match(content, /Showcased badges.*Avero Enamel Pin/);
 });
+
+
+test("profile rendering serves an animated GIF when only an avatar decoration is equipped", async () => {
+  const prisma = {
+    currencyAccount: { findUnique: async () => ({ balance: 0, gemBalance: 0, dailyStreak: 0 }) },
+    currencyPurchase: { findMany: async () => [{ itemId: "halo_ring" }] },
+    memberProfile: { findUnique: async () => ({ equippedAvatarDecorationId: "halo_ring" }) },
+    currencyTransaction: { groupBy: async () => [] },
+    memberTitle: { findMany: async () => [] }
+  };
+  const target = {
+    id: "user-1",
+    username: "Tester",
+    globalName: "Tester",
+    displayAvatarURL: () => null
+  };
+  const response = await renderProfilePayload(prisma, "guild-1", target, "user-1");
+  assert.equal(response.files[0].name, "profile-card.gif");
+  assert.equal(response.files[0].attachment.toString("ascii", 0, 6), "GIF89a");
+});
