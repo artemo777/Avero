@@ -210,3 +210,24 @@ test("static profile frames remain PNGs and keep the member identity outside the
   assert.match(header, /<@user-1>/);
   assert.doesNotMatch(header, /Tester/);
 });
+
+
+test("profile style selector paginates all owned cosmetics within Discord's 25-option limit", async () => {
+  const { SHOP_ITEMS } = await import("../src/bot/shop-catalog.js");
+  const purchases = SHOP_ITEMS.filter((item) => item.effect === "profile_frame" || item.effect === "avatar_decoration")
+    .map((item) => ({ itemId: item.id }));
+  const prisma = {
+    currencyAccount: { findUnique: async () => ({ balance: 0, gemBalance: 0, dailyStreak: 0 }) },
+    currencyPurchase: { findMany: async () => purchases },
+    memberProfile: { findUnique: async () => ({}) },
+    currencyTransaction: { groupBy: async () => [] },
+    memberTitle: { findMany: async () => [] }
+  };
+  const target = { id: "user-1", username: "Tester", globalName: "Tester", displayAvatarURL: () => null };
+  const response = await renderProfilePayload(prisma, "guild-1", target);
+  const rows = response.components[0].toJSON().components.filter((component) => component.type === 1);
+  const styleMenu = rows.flatMap((row) => row.components).find((component) => component.custom_id === "avero|user-1|profile_style_select");
+  assert.ok(styleMenu);
+  assert.ok(styleMenu.options.length <= 25);
+  assert.ok(styleMenu.options.some((option) => option.value === "page:1"));
+});
