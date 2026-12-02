@@ -164,7 +164,8 @@ async function collectibleArtwork(items, size = 192) {
     const image = isCosmetic
       ? await renderAnimatedProfileCard({
         username: "Avero Preview",
-        renderScale: 0.5,
+        renderScale: 0.35,
+        previewFrames: 4,
         title: item.name,
         banner: "midnight",
         frame: AVATAR_DECORATION_IDS.has(item.id) ? null : item.id,
@@ -453,7 +454,8 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       const isCosmetic = item.category === "cosmetics";
       const previewBuffer = isCosmetic ? await renderAnimatedProfileCard({
         username: "Avero Preview",
-        renderScale: 0.5,
+        renderScale: 0.35,
+        previewFrames: 4,
         title: item.name,
         accentColor: 0x8b7cff,
         frame: AVATAR_DECORATION_IDS.has(item.id) ? null : item.id,
