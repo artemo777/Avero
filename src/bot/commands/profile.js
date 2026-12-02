@@ -71,7 +71,7 @@ function ownedBadgeOptions(ownedBadges, selectedIds) {
   }));
 }
 
-export async function renderProfilePayload(prisma, guildId, target, viewerId = target.id, editable = target.id === viewerId) {
+export async function renderProfilePayload(prisma, guildId, target, viewerId = target.id, editable = target.id === viewerId, stylePage = 0) {
   const [account, purchases, profile, stats, memberTitles] = await Promise.all([
     getCurrencyAccount(prisma, guildId, target.id),
     getCurrencyPurchases(prisma, guildId, target.id),
@@ -143,15 +143,24 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
       description: name === "midnight" ? "Avero's original dark theme." : "Use the " + name + " gradient.",
       default: !profile?.profileBannerImage && name === banner
     }));
+    const ownedStyles = [
+      ...PROFILE_FRAME_IDS.filter((id) => owned.has(id)).map((id) => ({ id, kind: "frame", name: PROFILE_FRAME_NAMES.get(id) })),
+      ...PROFILE_DECORATIONS.filter((id) => owned.has(id)).map((id) => ({ id, kind: "deco", name: PROFILE_DECORATION_NAMES.get(id) }))
+    ];
+    const stylePageSize = 21;
+    const stylePageCount = Math.max(1, Math.ceil(ownedStyles.length / stylePageSize));
+    const currentStylePage = Math.min(stylePageCount - 1, Math.max(0, Number.isInteger(stylePage) ? stylePage : 0));
+    const pageStyles = ownedStyles.slice(currentStylePage * stylePageSize, (currentStylePage + 1) * stylePageSize);
     const styleOptions = [
       { label: "Remove frame", value: "frame:none", description: "Use the default accent outline." },
-      ...PROFILE_FRAME_IDS.filter((id) => owned.has(id)).map((id) => ({
-        label: PROFILE_FRAME_NAMES.get(id), value: "frame:" + id, description: "Equip this owned profile frame."
-      })),
       { label: "Remove avatar decoration", value: "deco:none", description: "Remove the decoration around your avatar." },
-      ...PROFILE_DECORATIONS.filter((id) => owned.has(id)).map((id) => ({
-        label: PROFILE_DECORATION_NAMES.get(id), value: "deco:" + id, description: "Equip this owned avatar decoration."
-      }))
+      ...(currentStylePage > 0 ? [{ label: "← Previous style page", value: "page:" + (currentStylePage - 1), description: "Browse the previous group of cosmetics." }] : []),
+      ...pageStyles.map((item) => ({
+        label: String(item.name).slice(0, 100),
+        value: item.kind + ":" + item.id,
+        description: item.kind === "frame" ? "Equip this owned profile frame." : "Equip this owned avatar decoration."
+      })),
+      ...(currentStylePage < stylePageCount - 1 ? [{ label: "More styles →", value: "page:" + (currentStylePage + 1), description: "Browse more frames and avatar decorations." }] : [])
     ];
     const titleOptions = [
       { label: "No title", value: "none", description: "Remove the title from your profile card.", default: !equippedTitle },
@@ -164,7 +173,7 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     container.addActionRowComponents(
       profileSelect(viewerId, "profile_accent_select", "Choose your accent color", accentOptions),
       profileSelect(viewerId, "profile_banner_select", profile?.profileBannerImage ? "Custom banner active · choose a preset" : "Choose a banner style", bannerOptions),
-      profileSelect(viewerId, "profile_style_select", "Frame: " + (equippedFrame?.name ?? "Default") + " · Deco: " + (equippedDecoration?.name ?? "None"), styleOptions),
+      profileSelect(viewerId, "profile_style_select", "Styles " + (currentStylePage + 1) + "/" + stylePageCount + " · Frame: " + (equippedFrame?.name ?? "Default") + " · Deco: " + (equippedDecoration?.name ?? "None"), styleOptions),
       profileSelect(viewerId, "profile_title_select", "Choose an unlocked title", titleOptions),
       profileSelect(viewerId, "profile_badges_select", "Choose up to 5 showcased badges", badgeOptions,
         ownedBadges.length ? { minValues: 0, maxValues: Math.min(5, ownedBadges.length) } : { minValues: 1, maxValues: 1, disabled: true })
