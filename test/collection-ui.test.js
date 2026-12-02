@@ -164,6 +164,9 @@ test("cosmetics shop category serves animated GIF previews before purchase", asy
   const detail = await renderItemDetails(fakePrisma([]), "guild-1", "user-1", "prism_crown", 0, "shop");
   assert.equal(detail.files.length, 1);
   assert.equal(detail.files[0].name, "avero-item-preview.gif");
+  const detailPanel = panel(detail);
+  const previewSection = detailPanel.components.find((component) => component.type === 9);
+  assert.equal(previewSection?.accessory?.media?.url, "attachment://avero-item-preview.gif");
 });
 
 test("inventory displays catalog values and compact separators", async () => {
