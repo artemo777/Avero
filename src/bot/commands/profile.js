@@ -19,7 +19,8 @@ export const PROFILE_DECORATIONS = Object.freeze(["halo_ring", "orbit_spark", "p
 export const PROFILE_FRAME_IDS = Object.freeze([
   "aurora_frame", "nebula_cape", "moonlit_token", "prism_crown", "pixel_cape",
   "cloud_specs", "comet_trail", "mossy_mug", "paper_crown", "blueprint_frame",
-  "mono_frame", "chibi_frame", "cobalt_frame", "frost_frame", "ember_frame", "starlight_frame"
+  "mono_frame", "chibi_frame", "cobalt_frame", "frost_frame", "ember_frame", "starlight_frame",
+  "solar_flare_frame", "deepsea_frame", "circuit_pulse_frame", "rose_gold_frame"
 ]);
 const ACCENT_LABELS = new Map([
   [0x8b7cff, "Violet"], [0x42d6c5, "Mint"], [0x65a9ff, "Sky"],
