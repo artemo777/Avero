@@ -321,9 +321,13 @@ export async function renderAnimatedProfileCard(options = {}) {
   const encoder = GIFEncoder();
   const frames = 8;
   const gifWidth = 600, gifHeight = 310;
+  const renderScale = Number.isFinite(options.renderScale) ? Math.min(1, Math.max(0.35, options.renderScale)) : 1;
+  const outputWidth = Math.round(gifWidth * renderScale);
+  const outputHeight = Math.round(gifHeight * renderScale);
   for (let frameIndex = 0; frameIndex < frames; frameIndex++) {
-    const canvas = createCanvas(gifWidth, gifHeight);
+    const canvas = createCanvas(outputWidth, outputHeight);
     const ctx = canvas.getContext("2d");
+    ctx.scale(renderScale, renderScale);
     ctx.drawImage(image, 0, 0, gifWidth, gifHeight);
     const phase = frameIndex / frames * Math.PI * 2;
     ctx.save();
@@ -496,10 +500,10 @@ export async function renderAnimatedProfileCard(options = {}) {
       ctx.beginPath(); ctx.arc(x, y, 2 + (i % 2), 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    const pixels = ctx.getImageData(0, 0, gifWidth, gifHeight).data;
+    const pixels = ctx.getImageData(0, 0, outputWidth, outputHeight).data;
     const palette = quantize(pixels, 128);
     const indexed = applyPalette(pixels, palette);
-    encoder.writeFrame(indexed, gifWidth, gifHeight, { palette, delay: 125, repeat: 0 });
+    encoder.writeFrame(indexed, outputWidth, outputHeight, { palette, delay: 125, repeat: 0 });
   }
   encoder.finish();
   return Buffer.from(encoder.bytes());
