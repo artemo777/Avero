@@ -353,10 +353,10 @@ export async function renderAnimatedProfileCard(options = {}) {
       ctx.globalAlpha = 0.95;
       ctx.beginPath(); ctx.arc(300, crownY + 12, 5 + Math.sin(phase) * 1.5, 0, Math.PI * 2); ctx.fill();
     } else if (frameId === "moonlit_token") {
-      ctx.beginPath(); ctx.arc(548, 58, 18, 0, Math.PI * 2); ctx.fill();
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.beginPath(); ctx.arc(557, 51, 17, 0, Math.PI * 2); ctx.fill();
-      ctx.globalCompositeOperation = "source-over";
+      ctx.beginPath();
+      ctx.arc(548, 58, 18, -Math.PI / 2, Math.PI / 2);
+      ctx.quadraticCurveTo(534, 58, 548, 40);
+      ctx.fill();
       for (let i = 0; i < 5; i++) { ctx.globalAlpha = 0.35 + Math.abs(Math.sin(phase + i)) * 0.6; ctx.fillRect(480 + i * 18, 35 + (i % 2) * 12, 3, 3); }
     } else if (frameId === "nebula_cape" || frameId === "cobalt_frame" || frameId === "starlight_frame" || frameId === "frost_frame") {
       ctx.globalAlpha = 0.8;
