@@ -1,5 +1,6 @@
 import { open, stat } from "node:fs/promises";
 import path from "node:path";
+import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { PrismaClient as PostgresClient } from "@prisma/client";
 import { PrismaClient as SqliteClient } from "../generated/sqlite-client/index.js";
@@ -39,26 +40,27 @@ function fail(message) {
   process.exitCode = 1;
 }
 
-function encode(value) {
-  if (value instanceof Date) return { $averoDate: value.toISOString() };
-  if (value instanceof Uint8Array) return { $averoBytes: Buffer.from(value).toString("base64") };
-  if (Array.isArray(value)) return value.map(encode);
+function canonicalize(value) {
+  if (value instanceof Date) return { $type: "Date", value: value.toISOString() };
+  if (value instanceof Uint8Array) return { $type: "Bytes", value: Buffer.from(value).toString("base64") };
+  if (typeof value === "bigint") return { $type: "BigInt", value: value.toString() };
+  if (Array.isArray(value)) return value.map(canonicalize);
   if (value && typeof value === "object") {
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, encode(item)]));
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonicalize(value[key])]));
   }
   return value;
 }
 
-function decode(value) {
-  if (Array.isArray(value)) return value.map(decode);
-  if (value && typeof value === "object") {
-    const keys = Object.keys(value);
-    if (keys.length === 1 && typeof value.$averoDate === "string") return new Date(value.$averoDate);
-    if (keys.length === 1 && typeof value.$averoBytes === "string") return new Uint8Array(Buffer.from(value.$averoBytes, "base64"));
-    return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, decode(item)]));
-  }
-  return value;
+function recordDigest(rows) {
+  const hash = createHash("sha256");
+  for (const row of rows) hash.update(JSON.stringify(canonicalize(row)) + "\n");
+  return hash.digest("hex");
 }
+
+const PRIMARY_KEYS = {
+  guildSettings: "guildId",
+  autoReactionSetting: "guildId"
+};
 
 function sqliteFilePath(databaseUrl) {
   if (typeof databaseUrl !== "string" || !databaseUrl.startsWith("file:")) {
@@ -129,9 +131,19 @@ async function main() {
             orderBy: ORDER_BY[model] || { id: "asc" }
           });
           if (rows.length) {
-            const data = rows.map((row) => decode(encode(row)));
-            await to.createMany({ data });
-            copied += data.length;
+            // Compare each copied batch, not just table counts, so a conversion
+            // mismatch in JSON, arrays, dates or binary profile data stops the copy.
+            const primaryKey = PRIMARY_KEYS[model] || "id";
+            const keys = rows.map((row) => row[primaryKey]);
+            await to.createMany({ data: rows });
+            const copiedRows = await to.findMany({
+              where: { [primaryKey]: { in: keys } },
+              orderBy: { [primaryKey]: "asc" }
+            });
+            if (copiedRows.length !== rows.length || recordDigest(rows) !== recordDigest(copiedRows)) {
+              throw new Error("Record checksum mismatch for " + model + "; destination is incomplete and must not be used.");
+            }
+            copied += rows.length;
           }
         }
 
