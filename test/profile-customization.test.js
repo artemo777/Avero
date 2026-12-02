@@ -185,3 +185,28 @@ test("profile rendering serves an animated GIF when only an avatar decoration is
   assert.equal(response.files[0].name, "profile-card.gif");
   assert.equal(response.files[0].attachment.toString("ascii", 0, 6), "GIF89a");
 });
+
+
+test("static profile frames remain PNGs and keep the member identity outside the card", async () => {
+  const prisma = {
+    currencyAccount: { findUnique: async () => ({ balance: 0, gemBalance: 0, dailyStreak: 0 }) },
+    currencyPurchase: { findMany: async () => [{ itemId: "auric_sigil_frame" }] },
+    memberProfile: { findUnique: async () => ({ equippedFrameItemId: "auric_sigil_frame" }) },
+    currencyTransaction: { groupBy: async () => [] },
+    memberTitle: { findMany: async () => [] }
+  };
+  const target = {
+    id: "user-1",
+    username: "Tester",
+    globalName: "Tester",
+    displayAvatarURL: () => null
+  };
+  const response = await renderProfilePayload(prisma, "guild-1", target, "user-1");
+  assert.equal(response.files[0].name, "profile-card.png");
+  assert.equal(response.files[0].attachment.toString("hex", 0, 8), "89504e470d0a1a0a");
+  const header = response.components[0].toJSON().components
+    .filter((component) => component.type === 10)
+    .map((component) => component.content).join("\\n");
+  assert.match(header, /<@user-1>/);
+  assert.doesNotMatch(header, /Tester/);
+});
