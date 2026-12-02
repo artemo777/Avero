@@ -61,7 +61,10 @@ export const ASSETS = Object.freeze({
   collectible_ember_frame: Object.freeze({ id: "collectible-ember-frame", kind: "svg", path: "icons/collectible-ember-frame.svg", description: "Original Ember Frame shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
   collectible_starlight_frame: Object.freeze({ id: "collectible-starlight-frame", kind: "svg", path: "icons/collectible-starlight-frame.svg", description: "Original Starlight Frame shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
   collectible_professor_badge: Object.freeze({ id: "collectible-professor-badge", kind: "svg", path: "icons/collectible-professor-badge.svg", description: "Original Professor's Assistant shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
-  collectible_night_owl_badge: Object.freeze({ id: "collectible-night-owl-badge", kind: "svg", path: "icons/collectible-night-owl-badge.svg", description: "Original Night Owl shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),\n  collectible_solar_flare_frame: Object.freeze({ id: "collectible-solar-flare-frame", kind: "svg", path: "icons/collectible-solar-flare-frame.svg", description: "Original Solar Flare profile frame artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),\n  collectible_deep_space_frame: Object.freeze({ id: "collectible-deep-space-frame", kind: "svg", path: "icons/collectible-deep-space-frame.svg", description: "Original Deep Space profile frame artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),\n  collectible_roseglass_frame: Object.freeze({ id: "collectible-roseglass-frame", kind: "svg", path: "icons/collectible-roseglass-frame.svg", description: "Original Roseglass profile frame artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
+  collectible_night_owl_badge: Object.freeze({ id: "collectible-night-owl-badge", kind: "svg", path: "icons/collectible-night-owl-badge.svg", description: "Original Night Owl shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
+  collectible_solar_flare_frame: Object.freeze({ id: "collectible-solar-flare-frame", kind: "svg", path: "icons/collectible-solar-flare-frame.svg", description: "Original Solar Flare profile frame artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
+  collectible_deep_space_frame: Object.freeze({ id: "collectible-deep-space-frame", kind: "svg", path: "icons/collectible-deep-space-frame.svg", description: "Original Deep Space profile frame artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
+  collectible_roseglass_frame: Object.freeze({ id: "collectible-roseglass-frame", kind: "svg", path: "icons/collectible-roseglass-frame.svg", description: "Original Roseglass profile frame artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
   mascotProfessor: Object.freeze({ id: "mascot-professor", kind: "svg", path: "icons/mascot-professor.svg", description: "Original Avero chibi professor mascot", uses: Object.freeze(["welcome", "help", "profile", "loading"]) }),
   gamesHero: Object.freeze({ id: "games-hero", kind: "canvas", renderer: "renderAveroCanvas", description: "Generated Avero games and coins hero artwork", uses: Object.freeze(["games"]) })
 });
@@ -127,7 +130,10 @@ const COLLECTIBLE_ASSETS = Object.freeze({
   ember_frame: "collectible-ember-frame",
   starlight_frame: "collectible-starlight-frame",
   professor_badge: "collectible-professor-badge",
-  night_owl_badge: "collectible-night-owl-badge",\n  solar_flare_frame: "collectible-solar-flare-frame",\n  deep_space_frame: "collectible-deep-space-frame",\n  roseglass_frame: "collectible-roseglass-frame"
+  night_owl_badge: "collectible-night-owl-badge",
+  solar_flare_frame: "collectible-solar-flare-frame",
+  deep_space_frame "collectible-deep-space-frame",
+  roseglass_frame "collectible-roseglass-frame"
 });
 
 const CATEGORY_ASSETS = Object.freeze({
