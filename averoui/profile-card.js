@@ -139,7 +139,8 @@ export async function renderProfileCard({
     prism_crown: "#f3d477", pixel_cape: "#a8b7ff", cloud_specs: "#d5e8ff",
     comet_trail: "#ffad82", mossy_mug: "#9bd29c", paper_crown: "#e8d7a6",
     blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff",
-    cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff"
+    cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff",
+    solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf"
   };
   ctx.strokeStyle = frame ? (frameColors[frame] ?? accent) : accent;
   ctx.lineWidth = frame ? 13 : 7;
@@ -315,7 +316,7 @@ export async function renderAnimatedProfileCard(options = {}) {
   const base = await renderProfileCard(options);
   const image = await loadImage(base);
   const frameId = options.frame ?? options.avatarDecoration ?? "starlight_frame";
-  const colorMap = { aurora_frame: "#70e4d0", nebula_cape: "#bd9cff", cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff", blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff", pixel_cape: "#a8b7ff", paper_crown: "#e8d7a6", comet_trail: "#ffad82", mossy_mug: "#9bd29c", cloud_specs: "#d5e8ff", moonlit_token: "#9bd5ff", prism_crown: "#f3d477" };
+  const colorMap = { aurora_frame: "#70e4d0", nebula_cape: "#bd9cff", cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff", solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf", blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff", pixel_cape: "#a8b7ff", paper_crown: "#e8d7a6", comet_trail: "#ffad82", mossy_mug: "#9bd29c", cloud_specs: "#d5e8ff", moonlit_token: "#9bd5ff", prism_crown: "#f3d477" };
   const accent = colorMap[frameId] ?? colorHex(options.accentColor);
   const encoder = GIFEncoder();
   const frames = 8;
@@ -338,7 +339,48 @@ export async function renderAnimatedProfileCard(options = {}) {
     ctx.strokeStyle = accent;
     ctx.lineWidth = 2;
     ctx.globalAlpha = 0.9;
-    if (frameId === "aurora_frame") {
+    if (frameId === "solar_flare_frame") {
+      ctx.save(); ctx.translate(300, 155); ctx.rotate(phase);
+      for (let ray = 0; ray < 16; ray++) {
+        ctx.globalAlpha = 0.3 + (ray % 2) * 0.2;
+        ctx.fillRect(0, -2, 245, 4);
+        ctx.rotate(Math.PI / 8);
+      }
+      ctx.restore();
+      ctx.globalAlpha = 0.9; ctx.beginPath(); ctx.arc(300, 155, 9 + Math.sin(phase) * 2, 0, Math.PI * 2); ctx.fill();
+    } else if (frameId === "deepsea_frame") {
+      for (let wave = 0; wave < 3; wave++) {
+        ctx.globalAlpha = 0.25 + wave * 0.14;
+        ctx.beginPath(); ctx.ellipse(300, 155, 190 + wave * 34 + Math.sin(phase + wave) * 8, 92 + wave * 15, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      for (let bubble = 0; bubble < 9; bubble++) {
+        const x = 35 + bubble * 64;
+        const y = 250 - ((frameIndex * 12 + bubble * 27) % 205);
+        ctx.globalAlpha = 0.35 + (bubble % 3) * 0.18;
+        ctx.beginPath(); ctx.arc(x, y, 2 + bubble % 3, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (frameId === "circuit_pulse_frame") {
+      ctx.globalAlpha = 0.85;
+      for (let lane = 0; lane < 4; lane++) {
+        const y = 42 + lane * 72;
+        ctx.beginPath(); ctx.moveTo(20, y); ctx.lineTo(72, y); ctx.lineTo(88, y + 14); ctx.lineTo(142, y + 14); ctx.stroke();
+        const pulseX = 20 + ((frameIndex * 54 + lane * 97) % 520);
+        ctx.beginPath(); ctx.arc(pulseX, y, 4, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (frameId === "rose_gold_frame") {
+      ctx.globalAlpha = 0.9;
+      rounded(ctx, 17, 17, gifWidth - 34, gifHeight - 34, 19);
+      ctx.stroke();
+      ctx.globalAlpha = 0.45;
+      rounded(ctx, 23, 23, gifWidth - 46, gifHeight - 46, 15);
+      ctx.stroke();
+      for (let sparkle = 0; sparkle < 8; sparkle++) {
+        const x = 22 + ((sparkle * 73 + frameIndex * 19) % (gifWidth - 44));
+        const y = sparkle % 2 ? 22 : gifHeight - 22;
+        ctx.globalAlpha = 0.3 + Math.abs(Math.sin(phase + sparkle)) * 0.7;
+        ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke();
+      }
+    } else if (frameId === "aurora_frame") {
       for (let band = 0; band < 4; band++) {
         const x = ((frameIndex * 42 + band * 145) % (gifWidth + 100)) - 50;
         ctx.globalAlpha = 0.16 + band * 0.045;
