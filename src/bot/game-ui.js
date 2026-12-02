@@ -160,19 +160,16 @@ async function collectibleArtwork(items, size = 192) {
   const filenames = [];
   for (const [index, item] of items.entries()) {
     const isCosmetic = item.category === "cosmetics";
-    const filename = "avero-collectible-" + index + (isCosmetic ? ".gif" : ".png");
+    const isAnimated = isCosmetic && item.animated !== false;
+    const filename = "avero-collectible-" + index + (isAnimated ? ".gif" : ".png");
+    const previewOptions = {
+      username: "Avero Preview", renderScale: 0.35, previewFrames: 4,
+      title: item.name, banner: "midnight", frame: AVATAR_DECORATION_IDS.has(item.id) ? null : item.id,
+      avatarDecoration: AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
+      accentColor: 0x8b7cff, coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
+    };
     const image = isCosmetic
-      ? await renderAnimatedProfileCard({
-        username: "Avero Preview",
-        renderScale: 0.35,
-        previewFrames: 4,
-        title: item.name,
-        banner: "midnight",
-        frame: AVATAR_DECORATION_IDS.has(item.id) ? null : item.id,
-        avatarDecoration: AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
-        accentColor: 0x8b7cff,
-        coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
-      })
+      ? (isAnimated ? await renderAnimatedProfileCard(previewOptions) : await renderProfileCard(previewOptions))
       : await renderRegisteredAsset(getCollectibleAssetId(item.id, item.category), size);
     filenames.push(filename);
     files.push(new AttachmentBuilder(image, { name: filename }));
@@ -452,30 +449,26 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
   if (item.category === "cosmetics" || item.category === "badges") {
     try {
       const isCosmetic = item.category === "cosmetics";
-      const previewBuffer = isCosmetic ? await renderAnimatedProfileCard({
-        username: "Avero Preview",
-        renderScale: 0.35,
-        previewFrames: 4,
-        title: item.name,
-        accentColor: 0x8b7cff,
-        frame: AVATAR_DECORATION_IDS.has(item.id) ? null : item.id,
-        avatarDecoration: AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
-        coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
-      }) : await renderProfileCard({
-        username: "Avero Preview",
-        title: item.name,
-        accentColor: 0x8b7cff,
+      const isAnimated = isCosmetic && item.animated !== false;
+      const previewOptions = {
+        username: "Avero Preview", renderScale: 0.35, previewFrames: 4,
+        title: item.name, accentColor: 0x8b7cff,
+        frame: isCosmetic && !AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
+        avatarDecoration: isCosmetic && AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
         badges: item.category === "badges" ? [{ name: item.name, icon: item.icon }] : [],
         coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
-      });
-      previewFile = new AttachmentBuilder(previewBuffer, { name: isCosmetic ? "avero-item-preview.gif" : "avero-item-preview.png" });
+      };
+      const previewBuffer = isCosmetic
+        ? (isAnimated ? await renderAnimatedProfileCard(previewOptions) : await renderProfileCard(previewOptions))
+        : await renderProfileCard(previewOptions);
+      previewFile = new AttachmentBuilder(previewBuffer, { name: isAnimated ? "avero-item-preview.gif" : "avero-item-preview.png" });
     } catch { previewFile = null; }
   }
   const panel = createGamePanel({
     title: collectibleIcon(item) + " " + item.name,
     eyebrow: "ITEM DETAILS",
     sections: previewFile ? ["**Live item preview**\nA sample profile card showing this collectible style."] : [],
-    sectionThumbnails: previewFile ? [item.category === "cosmetics" ? "avero-item-preview.gif" : "avero-item-preview.png"] : [],
+    sectionThumbnails: previewFile ? [item.category === "cosmetics" && item.animated !== false ? "avero-item-preview.gif" : "avero-item-preview.png"] : [],
     description: "### " + item.rarity + " COLLECTIBLE\n" + item.description + "\n\n" +
       (owned ? "✓ **In your collection**" : "◇ **Not collected yet**") + (equipped ? "\n✦ **Equipped badge**" : "") + (frameEquipped ? "\n▧ **Equipped profile frame**" : "") + (avatarDecorationEquipped ? "\n✧ **Equipped avatar decoration**" : "") +
       "\nCatalog price: **" + item.price.toLocaleString("en-US") + " " + (item.currency === "gems" ? "gems" : "coins") + "**" +
