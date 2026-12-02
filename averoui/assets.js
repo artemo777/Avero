@@ -60,6 +60,10 @@ export const ASSETS = Object.freeze({
   collectible_frost_frame: Object.freeze({ id: "collectible-frost-frame", kind: "svg", path: "icons/collectible-frost-frame.svg", description: "Original Frostline Frame shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
   collectible_ember_frame: Object.freeze({ id: "collectible-ember-frame", kind: "svg", path: "icons/collectible-ember-frame.svg", description: "Original Ember Frame shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
   collectible_starlight_frame: Object.freeze({ id: "collectible-starlight-frame", kind: "svg", path: "icons/collectible-starlight-frame.svg", description: "Original Starlight Frame shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
+  collectible_solar_flare_frame: Object.freeze({ id: "collectible-solar-flare-frame", kind: "svg", path: "icons/collectible-solar-flare-frame.svg", description: "Original Solar Flare Frame shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
+  collectible_deepsea_frame: Object.freeze({ id: "collectible-deepsea-frame", kind: "svg", path: "icons/collectible-deepsea-frame.svg", description: "Original Deepsea Frame shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
+  collectible_circuit_pulse_frame: Object.freeze({ id: "collectible-circuit-pulse-frame", kind: "svg", path: "icons/collectible-circuit-pulse-frame.svg", description: "Original Circuit Pulse Frame shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
+  collectible_rose_gold_frame: Object.freeze({ id: "collectible-rose-gold-frame", kind: "svg", path: "icons/collectible-rose-gold-frame.svg", description: "Original Rose Gold Frame shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
   collectible_professor_badge: Object.freeze({ id: "collectible-professor-badge", kind: "svg", path: "icons/collectible-professor-badge.svg", description: "Original Professor's Assistant shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
   collectible_night_owl_badge: Object.freeze({ id: "collectible-night-owl-badge", kind: "svg", path: "icons/collectible-night-owl-badge.svg", description: "Original Night Owl shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
   mascotProfessor: Object.freeze({ id: "mascot-professor", kind: "svg", path: "icons/mascot-professor.svg", description: "Original Avero chibi professor mascot", uses: Object.freeze(["welcome", "help", "profile", "loading"]) }),
@@ -126,6 +130,10 @@ const COLLECTIBLE_ASSETS = Object.freeze({
   frost_frame: "collectible-frost-frame",
   ember_frame: "collectible-ember-frame",
   starlight_frame: "collectible-starlight-frame",
+  solar_flare_frame: "collectible-solar-flare-frame",
+  deepsea_frame: "collectible-deepsea-frame",
+  circuit_pulse_frame: "collectible-circuit-pulse-frame",
+  rose_gold_frame: "collectible-rose-gold-frame",
   professor_badge: "collectible-professor-badge",
   night_owl_badge: "collectible-night-owl-badge"
 });
