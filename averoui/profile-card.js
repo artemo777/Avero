@@ -479,6 +479,22 @@ export async function renderAnimatedProfileCard(options = {}) {
         if (frameId === "pixel_wings") ctx.fillRect(x, y, 5, 5);
         else { ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill(); }
       }
+    } else {
+      const seed = [...String(frameId)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+      ctx.globalAlpha = 0.55 + Math.abs(Math.sin(phase + seed)) * 0.35;
+      ctx.lineWidth = 2 + (seed % 3);
+      for (let i = 0; i < 8; i++) {
+        const t = phase + i * Math.PI / 4 + seed;
+        const x = 300 + Math.cos(t) * (220 + (seed % 17));
+        const y = 155 + Math.sin(t) * (112 + (seed % 11));
+        ctx.beginPath();
+        if (seed % 2) {
+          ctx.moveTo(x - 5, y); ctx.lineTo(x, y - 7); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 7); ctx.closePath();
+        } else {
+          ctx.arc(x, y, 3 + (seed % 4), 0, Math.PI * 2);
+        }
+        ctx.stroke();
+      }
     }
     if (options.frame && options.avatarDecoration) {
       const decorationColor = colorHex(options.accentColor);
@@ -504,6 +520,15 @@ export async function renderAnimatedProfileCard(options = {}) {
             ctx.globalAlpha = 0.9 - i * 0.2;
             ctx.fillRect(86 + side * (46 + i * 9), 128 + i * 17 + Math.sin(phase + i) * 3, 5, 5);
           }
+        }
+      } else {
+        const seed = [...String(options.avatarDecoration)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+        for (let i = 0; i < 6; i++) {
+          const angle = phase + i * Math.PI / 3 + seed;
+          const x = 86 + Math.cos(angle) * (48 + seed % 9);
+          const y = 155 + Math.sin(angle) * (40 + seed % 7);
+          ctx.globalAlpha = 0.35 + Math.abs(Math.sin(phase + i + seed)) * 0.6;
+          ctx.beginPath(); ctx.arc(x, y, 3 + seed % 3, 0, Math.PI * 2); ctx.stroke();
         }
       }
       ctx.restore();
