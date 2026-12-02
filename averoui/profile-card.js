@@ -18,7 +18,15 @@ const BANNERS = Object.freeze({
   cobalt: ["#0b1d38", "#174a7a", "#101a32"],
   rose: ["#321d30", "#653a59", "#211b32"],
   ember: ["#351c19", "#75402b", "#211b25"],
-  frost: ["#172a3b", "#46677d", "#202a3b"],\n  amethyst: ["#180f2e", "#633b83", "#241b42"],\n  lagoon: ["#062f38", "#087e8b", "#153b56"],\n  volcanic: ["#2b1017", "#a33b2d", "#321b27"],\n  royal: ["#17152f", "#59447b", "#211d3c"],\n  jade: ["#0b2b25", "#28745a", "#122f34"],\n  twilight: ["#171b3b", "#554b85", "#29203f"],\n  glacier: ["#102b40", "#5a9bb5", "#20334c"],\n  champagne: ["#30231d", "#9a7951", "#3b2b35"]
+  frost: ["#172a3b", "#46677d", "#202a3b"],
+  amethyst: ["#180f2e", "#633b83", "#241b42"],
+  lagoon: ["#062f38", "#087e8b", "#153b56"],
+  volcanic: ["#2b1017", "#a33b2d", "#321b27"],
+  royal: ["#17152f", "#59447b", "#211d3c"],
+  jade: ["#0b2b25", "#28745a", "#122f34"],
+  twilight: ["#171b3b", "#554b85", "#29203f"],
+  glacier: ["#102b40", "#5a9bb5", "#20334c"],
+  champagne: ["#30231d", "#9a7951", "#3b2b35"]
 });
 
 function colorHex(value) {
