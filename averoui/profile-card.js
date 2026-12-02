@@ -169,6 +169,23 @@ export async function renderProfileCard({
       for (const [dx, dy] of [[-120, -72], [120, -72], [-120, 72], [120, 72]]) {
         ctx.beginPath(); ctx.arc(avatarX + dx, avatarY + dy, frame === "chibi_frame" ? 7 : 5, 0, Math.PI * 2); ctx.fill();
       }
+    } else {
+      const seed = [...String(frame)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+      ctx.fillStyle = frameColors[frame] ?? accent;
+      ctx.strokeStyle = frameColors[frame] ?? accent;
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        const angle = i * Math.PI / 2 + (seed % 19) * Math.PI / 180;
+        const x = avatarX + Math.cos(angle) * 124;
+        const y = avatarY + Math.sin(angle) * 124;
+        ctx.beginPath();
+        if (seed % 2) {
+          ctx.moveTo(x, y - 10); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 9, y); ctx.closePath();
+        } else {
+          ctx.arc(x, y, 5 + seed % 4, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
     }
   }
 
