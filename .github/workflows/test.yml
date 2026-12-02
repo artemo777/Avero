@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, "feat/**", "feature/**", "fix/**", "improve/**", "skatesum/**"]
   push:
-    branches: [main]
+    branches: [main, "migration/**"]
   workflow_dispatch:
 
 concurrency:
