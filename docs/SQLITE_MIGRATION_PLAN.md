@@ -6,6 +6,16 @@ This branch is migration-only. The live `main` branch and current PostgreSQL dep
 ## Why a direct provider switch is unsafe
 The current Prisma schema uses PostgreSQL-specific array columns (`String[]`), PostgreSQL `VarChar` annotations, and a `Json` session payload. The game-session repository also issues a PostgreSQL advisory-lock SQL query. SQLite does not support that query or Prisma's PostgreSQL array column type. A new SQLite file would be a separate database and could contain none of the existing economy/profile records.
 
+## Implemented staging tools (not yet production-approved)
+- `prisma/schema.sqlite.prisma` is a separate SQLite schema/client target. It maps PostgreSQL string arrays to JSON fields and retains game-session JSON and profile binary data.
+- `npm run db:validate:sqlite` validates that schema.
+- `npm run db:generate:sqlite` generates its isolated client.
+- `scripts/migrate-postgres-to-sqlite.js` copies all 22 current Prisma models from PostgreSQL into a brand-new SQLite file. It requires `--confirm`, requires an absolute persistent-volume file path, reserves the destination with exclusive file creation, and refuses to overwrite an existing destination.
+- The copy utility preserves dates and byte arrays, checks row counts for every model, and compares wallet balance/gem totals, transaction amount totals, profile counts and game-session counts. A mismatch stops the process. A failed/incomplete destination is left in place for inspection and is never automatically treated as usable.
+- `npm run db:migrate:sqlite` generates both clients and invokes the guarded copy utility. It is an operator-run staging command, not part of bot startup or deployment.
+
+These tools have been committed but still require CI validation and a disposable-database rehearsal. The exporter currently validates row counts and selected aggregates; a full per-record checksum and representative feature-level round-trip test remain required before cutover.
+
 ## Required conversion work
 1. Keep the current PostgreSQL schema/client as a read-only source for export.
 2. Create a separate SQLite schema/client, with arrays represented in a documented JSON-string encoding and game payload serialized consistently. Do not change the live client until adapter code and tests pass.
