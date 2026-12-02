@@ -106,9 +106,9 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
   const card = hasAnimatedCosmetic ? await renderAnimatedProfileCard(cardOptions) : await renderProfileCard(cardOptions);
   const cardFilename = hasAnimatedCosmetic ? "profile-card.gif" : "profile-card.png";
   const container = new ContainerBuilder().setAccentColor(accent);
-  const equippedBadge = ownedBadges.find((item) => item.id === profile?.equippedBadgeItemId);
+  const badgeMedalIcons = { COMMON: "🥉", UNCOMMON: "🥈", RARE: "🥈", EPIC: "🥇", LEGENDARY: "🏅", MYTHIC: "🏆" };
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "-# AVERO / MEMBER PROFILE\n## <@" + target.id + ">" + (equippedTitle ? "\n**✦ 𝑬𝑿𝑪𝑳𝑼𝑺𝑰𝑽𝑬 · " + equippedTitle.name + " ✦**" : "\n-# No title equipped") + (badges.length ? "\n" + badges.slice(0, 5).map((item) => item.icon ?? "🏅").join("  ") : "") + "\n-# A customizable snapshot of your Avero identity."
+    "-# AVERO / MEMBER PROFILE\n## <@" + target.id + ">" + (equippedTitle ? "\n**✦ 𝑬𝑿𝑪𝑳𝑼𝑺𝑰𝑽𝑬 · " + equippedTitle.name + " ✦**" : "\n-# No title equipped") + (badges.length ? "\n" + badges.slice(0, 5).map((item) => (badgeMedalIcons[item.rarity] ?? "🏅") + (item.icon ?? "✦")).join("  ") : "") + "\n-# A customizable snapshot of your Avero identity."
   ));
   container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL("attachment://" + cardFilename).setDescription("Avero member profile card")
