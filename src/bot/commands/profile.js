@@ -13,9 +13,11 @@ import { SHOP_ITEMS } from "../shop-catalog.js";
 import { TITLE_CATALOG } from "../title-catalog.js";
 
 export const PROFILE_ACCENTS = Object.freeze([
-  0x8b7cff, 0x42d6c5, 0x65a9ff, 0xff9b70, 0xf078a8, 0xe5c45d, 0x9ba5b4, 0xffffff
+  0x8b7cff, 0x42d6c5, 0x65a9ff, 0xff9b70, 0xf078a8, 0xe5c45d, 0x9ba5b4, 0xffffff,
+  0x9b5de5, 0x00bbf9, 0x00f5d4, 0xf15bb5, 0xfee440, 0x70e000, 0xff6b6b, 0x4d96ff,
+  0xc77dff, 0xff8fab, 0x80ed99, 0xffb703, 0x3a86ff, 0xe0aaff, 0x90e0ef, 0xd4a373
 ]);
-export const PROFILE_DECORATIONS = Object.freeze(["halo_ring", "orbit_spark", "pixel_wings"]);
+export const PROFILE_DECORATIONS = Object.freeze(["halo_ring", "orbit_spark", "pixel_wings", "aurora_wings", "crystal_horns", "orbiting_moons", "flame_crown", "leaf_circlet", "starlit_veil", "mecha_halo", "butterfly_aura", "royal_aigrette", "frost_antlers", "solar_circlet", "void_orbit", "ribbon_bloom", "comet_horns", "seraph_feathers", "pixel_aureole", "tide_spirits", "amethyst_tiara", "ember_foxfire", "ivy_crown", "diamond_drift", "celestial_rings", "rose_petals", "thunder_aura", "ancient_relic"]);
 export const PROFILE_FRAME_IDS = Object.freeze([
   "aurora_frame", "nebula_cape", "moonlit_token", "prism_crown", "pixel_cape",
   "cloud_specs", "comet_trail", "mossy_mug", "paper_crown", "blueprint_frame",
@@ -25,12 +27,12 @@ export const PROFILE_FRAME_IDS = Object.freeze([
 const ACCENT_LABELS = new Map([
   [0x8b7cff, "Violet"], [0x42d6c5, "Mint"], [0x65a9ff, "Sky"],
   [0xff9b70, "Coral"], [0xf078a8, "Rose"], [0xe5c45d, "Gold"],
-  [0x9ba5b4, "Silver"], [0xffffff, "White"]
+  [0x9ba5b4, "Silver"], [0xffffff, "White"],\n  [0x9b5de5, "Amethyst"], [0x00bbf9, "Glacier"], [0x00f5d4, "Lagoon"], [0xf15bb5, "Orchid"],\n  [0xfee440, "Citron"], [0x70e000, "Verdant"], [0xff6b6b, "Ruby"], [0x4d96ff, "Sapphire"],\n  [0xc77dff, "Lilac"], [0xff8fab, "Blush"], [0x80ed99, "Jade"], [0xffb703, "Amber"],\n  [0x3a86ff, "Azure"], [0xe0aaff, "Wisteria"], [0x90e0ef, "Ice"], [0xd4a373, "Bronze"]
 ]);
 const PROFILE_ACCENT_EMOJIS = new Map([
   [0x8b7cff, "🟣"], [0x42d6c5, "🟢"], [0x65a9ff, "🔵"],
   [0xff9b70, "🟠"], [0xf078a8, "🩷"], [0xe5c45d, "🟡"],
-  [0x9ba5b4, "⚪"], [0xffffff, "⬜"]
+  [0x9ba5b4, "⚪"], [0xffffff, "⬜"], [0x9b5de5, "🟣"], [0x00bbf9, "🩵"], [0x00f5d4, "🟢"], [0xf15bb5, "🩷"],\n  [0xfee440, "🟡"], [0x70e000, "🟩"], [0xff6b6b, "🔴"], [0x4d96ff, "🔵"], [0xc77dff, "🟪"], [0xff8fab, "🌸"],\n  [0x80ed99, "🍃"], [0xffb703, "🟠"], [0x3a86ff, "🔷"], [0xe0aaff, "💜"], [0x90e0ef, "❄️"], [0xd4a373, "🟤"]
 ]);
 const PROFILE_DECORATION_NAMES = new Map([
   ["halo_ring", "Halo Ring"], ["orbit_spark", "Orbit Sparks"], ["pixel_wings", "Pixel Wings"]
@@ -100,7 +102,7 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     gamesPlayed: stats.gamesPlayed,
     dailyStreak: account?.dailyStreak ?? 0
   };
-  const hasAnimatedCosmetic = Boolean(equippedFrame || equippedDecoration);
+  const hasAnimatedCosmetic = Boolean(equippedFrame?.animated || equippedDecoration?.animated);
   const card = hasAnimatedCosmetic ? await renderAnimatedProfileCard(cardOptions) : await renderProfileCard(cardOptions);
   const cardFilename = hasAnimatedCosmetic ? "profile-card.gif" : "profile-card.png";
   const container = new ContainerBuilder().setAccentColor(accent);
