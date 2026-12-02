@@ -902,6 +902,12 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     case "profile_style_select": {
       if (!interaction.isStringSelectMenu()) return unavailable();
       const [kind, itemId] = String(interaction.values[0] ?? "").split(":");
+      if (kind === "page") {
+        const nextPage = Number(itemId);
+        if (!Number.isSafeInteger(nextPage) || nextPage < 0) return unavailable();
+        payload = await renderProfilePayload(prisma, interaction.guildId, interaction.user, interaction.user.id, true, nextPage);
+        break;
+      }
       if (kind === "frame") {
         const result = itemId === "none"
           ? (await unequipProfileFrame(prisma, interaction.guildId, interaction.user.id), { equipped: true })
