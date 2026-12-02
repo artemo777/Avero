@@ -32,6 +32,10 @@ const BANNERS = Object.freeze({
 function colorHex(value) {
   return "#" + Math.max(0, Math.min(0xffffff, Number(value) || 0x8b7cff)).toString(16).padStart(6, "0");
 }
+function cosmeticColor(id, fallback) {
+  const hash = [...String(id ?? "")].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
+  return "hsl(" + (hash % 360) + " 76% 68%)";
+}
 function rounded(ctx, x, y, width, height, radius) {
   ctx.beginPath();
   ctx.roundRect(x, y, width, height, radius);
@@ -152,7 +156,7 @@ export async function renderProfileCard({
     cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff",
     solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf"
   };
-  ctx.strokeStyle = frame ? (frameColors[frame] ?? accent) : accent;
+  ctx.strokeStyle = frame ? (frameColors[frame] ?? cosmeticColor(frame, accent)) : accent;
   ctx.lineWidth = frame ? 13 : 7;
   ctx.beginPath(); ctx.arc(avatarX, avatarY, avatarR + 8, 0, Math.PI * 2); ctx.stroke();
   if (frame) {
@@ -180,8 +184,8 @@ export async function renderProfileCard({
       }
     } else {
       const seed = [...String(frame)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-      ctx.fillStyle = frameColors[frame] ?? accent;
-      ctx.strokeStyle = frameColors[frame] ?? accent;
+      ctx.fillStyle = frameColors[frame] ?? cosmeticColor(frame, accent);
+      ctx.strokeStyle = frameColors[frame] ?? cosmeticColor(frame, accent);
       ctx.lineWidth = 3;
       for (let i = 0; i < 4; i++) {
         const angle = i * Math.PI / 2 + (seed % 19) * Math.PI / 180;
@@ -218,8 +222,8 @@ export async function renderProfileCard({
 
   if (avatarDecoration) {
     ctx.save();
-    ctx.strokeStyle = accent;
-    ctx.fillStyle = accent;
+    ctx.strokeStyle = cosmeticColor(avatarDecoration, accent);
+    ctx.fillStyle = cosmeticColor(avatarDecoration, accent);
     ctx.lineWidth = 5;
     if (avatarDecoration === "halo_ring") {
       ctx.beginPath(); ctx.ellipse(avatarX, avatarY - 112, 58, 16, -0.12, 0, Math.PI * 2); ctx.stroke();
@@ -364,7 +368,7 @@ export async function renderAnimatedProfileCard(options = {}) {
   const image = await loadImage(base);
   const frameId = options.frame ?? options.avatarDecoration ?? "starlight_frame";
   const colorMap = { aurora_frame: "#70e4d0", nebula_cape: "#bd9cff", cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff", solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf", blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff", pixel_cape: "#a8b7ff", paper_crown: "#e8d7a6", comet_trail: "#ffad82", mossy_mug: "#9bd29c", cloud_specs: "#d5e8ff", moonlit_token: "#9bd5ff", prism_crown: "#f3d477" };
-  const accent = colorMap[frameId] ?? colorHex(options.accentColor);
+  const accent = colorMap[frameId] ?? cosmeticColor(frameId, colorHex(options.accentColor));
   const encoder = GIFEncoder();
   const frames = Number.isSafeInteger(options.previewFrames) ? Math.min(8, Math.max(2, options.previewFrames)) : 8;
   const gifWidth = 600, gifHeight = 310;
@@ -525,7 +529,7 @@ export async function renderAnimatedProfileCard(options = {}) {
       }
     }
     if (options.frame && options.avatarDecoration) {
-      const decorationColor = colorHex(options.accentColor);
+      const decorationColor = cosmeticColor(options.avatarDecoration, colorHex(options.accentColor));
       ctx.save();
       ctx.strokeStyle = decorationColor;
       ctx.fillStyle = decorationColor;
