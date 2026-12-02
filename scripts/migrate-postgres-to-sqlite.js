@@ -1,5 +1,6 @@
 import { open, stat } from "node:fs/promises";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 import { PrismaClient as PostgresClient } from "@prisma/client";
 import { PrismaClient as SqliteClient } from "../generated/sqlite-client/index.js";
 
@@ -89,6 +90,19 @@ async function main() {
   // Exclusive creation closes the race between the existence check and another process.
   const reservation = await open(targetPath, "wx");
   await reservation.close();
+
+  // Initialize tables only in the newly reserved SQLite destination. Override
+  // DATABASE_URL for this child process so the PostgreSQL source URL is never used.
+  const schemaPush = spawnSync("npx", [
+    "prisma", "db", "push", "--schema", "prisma/schema.sqlite.prisma", "--skip-generate"
+  ], {
+    env: { ...process.env, DATABASE_URL: targetUrl },
+    stdio: "inherit"
+  });
+  if (schemaPush.error) throw schemaPush.error;
+  if (schemaPush.status !== 0) {
+    throw new Error("SQLite schema initialization failed; the reserved destination was left untouched for inspection.");
+  }
 
   const source = new PostgresClient({ datasources: { db: { url: sourceUrl } } });
   const destination = new SqliteClient({ datasources: { db: { url: targetUrl } } });
