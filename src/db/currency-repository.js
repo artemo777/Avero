@@ -88,9 +88,14 @@ export async function claimDailyReward(
     });
     const streakGems = dailyStreak > 0 && dailyStreak % 7 === 0 ? 1 : 0;
     const gemsAwarded = streakGems + gemBonus;
-    if (gemsAwarded) {
+    if (streakGems) {
       await tx.currencyTransaction.create({
-        data: { ...key, amount: gemsAwarded, currency: "gems", type: streakGems ? "weekly_streak_gem" : "role_bonus_gems", createdAt: now }
+        data: { ...key, amount: streakGems, currency: "gems", type: "weekly_streak_gem", createdAt: now }
+      });
+    }
+    if (gemBonus) {
+      await tx.currencyTransaction.create({
+        data: { ...key, amount: gemBonus, currency: "gems", type: "role_bonus_gems", createdAt: now }
       });
     }
     const finalAccount = gemsAwarded
