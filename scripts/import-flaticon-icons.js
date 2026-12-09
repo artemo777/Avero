@@ -30,7 +30,7 @@ try {
     if (!item) continue;
     const sourcePath = path.join(temp, archiveName);
     const fileSize = (await stat(sourcePath)).size;
-    if (fileSize > 256 * 1024) {
+    if (fileSize > 256000) {
       throw new Error(path.basename(archiveName) + " is " + fileSize + " bytes; animated server emoji files must be optimized to 256 KiB or less before import.");
     }
     await copyFile(sourcePath, path.join(destination, item.filename));
