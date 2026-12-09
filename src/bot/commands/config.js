@@ -210,7 +210,6 @@ export function buildConfigPanel(settings, guildName) {
   const themeLabel = THEME_LABELS[settings.profileTheme] || "Mono";
   const profileName = settings.profileName || "Avero";
   const profileBio = settings.profileBio || "No bio set.";
-  const roleStatus = (id) => id ? "Configured" : "Not set";
   const themeButtons = GUILD_PROFILE_THEMES.map((name) => ({
     customId: "avero-config|theme|" + name,
     label: (settings.profileTheme === name ? "✓ " : "") + THEME_LABELS[name],
