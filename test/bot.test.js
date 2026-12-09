@@ -338,7 +338,8 @@ test("profile command combines wallet and collection data", async () => {
     guild: { name: "Test Server" },
     user: { id: "22345678901234567", username: "Ada", displayAvatarURL: () => null },
     options: { getUser: () => null },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+    editReply: async (payload) => { response = payload; }
   }, { prisma });
 
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
@@ -368,7 +369,8 @@ test("profile lists all owned badges but displays only the selected medal beside
     guild: { name: "Test Server" },
     user: { id: "22345678901234567", username: "Ada", displayAvatarURL: () => null },
     options: { getUser: () => null },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+    editReply: async (payload) => { response = payload; }
   }, { prisma });
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
@@ -392,7 +394,8 @@ test("profile shows the equipped collectible medal beside the external identity 
     guild: { name: "Test Server" },
     user: { id: "22345678901234567", username: "Ada", displayAvatarURL: () => null },
     options: { getUser: () => null },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+    editReply: async (payload) => { response = payload; }
   }, { prisma });
 
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
