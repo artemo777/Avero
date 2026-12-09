@@ -101,7 +101,7 @@ export async function claimDailyReward(
     const finalAccount = gemsAwarded
       ? await tx.currencyAccount.findUnique({ where: { guildId_userId: key } })
       : account;
-    return { claimed: true, amount: totalReward, baseAmount: amount, streakBonus, account: finalAccount, dailyStreak, gemsAwarded };
+    return { claimed: true, amount: totalReward, baseAmount: amount, streakBonus, account: finalAccount, dailyStreak, gemsAwarded, streakGems, roleBonusGems: gemBonus };
   });
 }
 
