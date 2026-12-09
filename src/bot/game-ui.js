@@ -572,7 +572,12 @@ export async function runWork(prisma, guildId, userId) {
   return renderWork(result, userId);
 }
 export function renderDaily(result, userId, { reward = DAILY_REWARD, perk = null } = {}) {
-  const perkLine = perk?.dailyBonus ? "\n\n" + perk.flair + " perk: **+" + perk.dailyBonus + " coins**." : "";
+  const hasRoleBonus = Boolean(perk?.dailyBonus || perk?.gemBonus);
+  const perkLabel = perk?.flair ?? (perk?.label ? perk.label + " role" : "Role");
+  const perkLine = hasRoleBonus
+    ? "\n\n" + perkLabel + " bonus: " + (perk.dailyBonus ? "**+" + perk.dailyBonus + " coins**" : "") +
+      (perk.dailyBonus && perk.gemBonus ? " + " : "") + (perk.gemBonus ? "**+" + perk.gemBonus + " gems**" : "") + "."
+    : "";
   if (!result.claimed) {
     const nextClaim = new Date(result.account.lastDailyAt.getTime() + DAILY_COOLDOWN_MS);
     return gamePayload(createGamePanel({
@@ -588,7 +593,8 @@ export function renderDaily(result, userId, { reward = DAILY_REWARD, perk = null
     title: "Daily claimed.",
     description: "## " + uiEmoji("win", "✨") + " +" + (result.amount ?? reward) + " coins" + (result.streakBonus ? " · +" + result.streakBonus + " streak bonus" : "") + "\nWallet: **" + result.account.balance.toLocaleString("en-US") + " coins**" +
       "\n🔥 Streak: **" + (result.dailyStreak ?? result.account.dailyStreak ?? 1) + " days**." +
-      (result.gemsAwarded ? "\n" + uiEmoji("gem-currency", "◆") + " **+" + result.gemsAwarded + " gem** · 7-day streak reward." : "") + perkLine +
+      (result.streakGems ? "\n" + uiEmoji("gem-currency", "◆") + " **+" + result.streakGems + " gem** · 7-day streak reward." : "") +
+      (result.roleBonusGems ? "\n" + uiEmoji("gem-currency", "◆") + " **+" + result.roleBonusGems + " bonus gems** · role reward." : "") + perkLine +
       "\n\nSee you tomorrow.",
     eyebrow: "DAILY DROP", color: THEME.colors.success,
     footer: uiEmoji("success", "✓") + " REWARD ADDED TO YOUR GLOBAL WALLET", buttons: navButtons(userId)
