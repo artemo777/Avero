@@ -106,22 +106,24 @@ export function createGamePanel({ title, description, sections = [], sectionButt
   if (separators && (sections.length || buttons.length)) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
   for (const [index, section] of sections.entries()) {
     const thumbnail = sectionThumbnails[index];
-    if (thumbnail) {
-      container.addSectionComponents(new SectionBuilder()
-        .addTextDisplayComponents(new TextDisplayBuilder().setContent(section))
-        .setThumbnailAccessory(new ThumbnailBuilder().setURL("attachment://" + thumbnail)));
+    const sectionButton = sectionButtons[index];
+    const makeButton = (entry) => {
+      const builder = new ButtonBuilder().setCustomId(entry.customId).setLabel(entry.label).setStyle(entry.style ?? ButtonStyle.Secondary);
+      const emoji = safeComponentEmoji(entry.emoji);
+      if (emoji) builder.setEmoji(emoji);
+      if (entry.disabled) builder.setDisabled(true);
+      return builder;
+    };
+    if (thumbnail || (sectionButton && !Array.isArray(sectionButton))) {
+      const sectionBuilder = new SectionBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
+      if (thumbnail) sectionBuilder.setThumbnailAccessory(new ThumbnailBuilder().setURL("attachment://" + thumbnail));
+      if (sectionButton && !Array.isArray(sectionButton)) sectionBuilder.setButtonAccessory(makeButton(sectionButton));
+      container.addSectionComponents(sectionBuilder);
     } else {
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
     }
-    const sectionRow = sectionButtons[index];
-    if (sectionRow?.length) {
-      const row = new ActionRowBuilder().addComponents(sectionRow.map((entry) => {
-        const builder = new ButtonBuilder().setCustomId(entry.customId).setLabel(entry.label).setStyle(ButtonStyle.Secondary);
-        const emoji = safeComponentEmoji(entry.emoji);
-        if (emoji) builder.setEmoji(emoji);
-        if (entry.disabled) builder.setDisabled(true);
-        return builder;
-      }));
+    if (Array.isArray(sectionButton) && sectionButton.length) {
+      const row = new ActionRowBuilder().addComponents(sectionButton.map(makeButton));
       container.addActionRowComponents(row);
     }
   }
@@ -363,8 +365,8 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
   const totalMarketValue = marketValue(items);
   const pageMarketValue = marketValue(pageItems);
   const collection = pageItems.length
-    ? pageItems.map((item) => collectibleIcon(item) + " **" + item.name + "** · " + item.rarity).join("\n")
-    : "No collectibles yet. Browse the shop to get your first one.";
+    ? pageItems.map((item) => collectibleIcon(item) + " **" + item.name + "** · " + item.rarity)
+    : ["No collectibles yet. Browse the shop to get your first one."];
   const progress = Math.round((items.length / SHOP_ITEMS.length) * 100);
   const completedSets = buildCollectionSetProgress(items.map((item) => item.id)).filter((set) => set.complete).length;
   const pageButtons = [
@@ -379,9 +381,13 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
     title: "Your inventory",
     eyebrow: "COLLECTION",
     description: "**Total Market Value:** " + totalMarketValue.coins.toLocaleString("en-US") + " coins · " + totalMarketValue.gems.toLocaleString("en-US") + " gems\n**Page Market Value:** " + pageMarketValue.coins.toLocaleString("en-US") + " coins · " + pageMarketValue.gems.toLocaleString("en-US") + " gems",
-    sections: [collection, "**Collection progress:** " + items.length + "/" + SHOP_ITEMS.length + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3"],
+    sections: [...collection, "**Collection progress:** " + items.length + "/" + SHOP_ITEMS.length + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3"],
+    sectionButtons: [
+      ...pageItems.map((item) => button(userId, "item", "Details", item.id + ":" + currentPage + ":inventory", ButtonStyle.Secondary, collectibleButtonEmoji(item.id))),
+      ...(pageItems.length ? [null] : [])
+    ],
     color: items.length === SHOP_ITEMS.length ? THEME.colors.success : THEME.colors.primary,
-    buttons: [...itemButtons, ...pageButtons, button(userId, "collections", "Set atlas", "", ButtonStyle.Secondary, uiEmoji("collections", "🗺️")), button(userId, "shop", "Shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))],
+    buttons: [...pageButtons, button(userId, "collections", "Set atlas", "", ButtonStyle.Secondary, uiEmoji("collections", "🗺️")), button(userId, "shop", "Shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))],
     footer: "PAGE " + (currentPage + 1) + " OF " + pageCount,
     separators: true
   }));
