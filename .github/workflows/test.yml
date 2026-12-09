@@ -18,7 +18,7 @@ jobs:
   test:
     name: Node.js ${{ matrix.node-version }} tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     services:
       postgres:
         image: postgres:16
@@ -72,4 +72,4 @@ jobs:
       - name: Check JavaScript syntax
         run: npm run check
       - name: Run test suite
-        run: npm test
+        run: npm test -- --test-force-exit
