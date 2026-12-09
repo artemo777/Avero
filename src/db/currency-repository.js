@@ -29,10 +29,11 @@ export async function claimDailyReward(
   prisma,
   guildId,
   userId,
-  { amount = 100, cooldownMs = 86_400_000, now = new Date() } = {}
+  { amount = 100, gemBonus = 0, cooldownMs = 86_400_000, now = new Date() } = {}
 ) {
   const key = currencyKey(guildId, userId);
   requirePositiveInteger(amount, "Daily reward amount");
+  if (!Number.isSafeInteger(gemBonus) || gemBonus < 0 || gemBonus > 100000) throw new TypeError("Daily gem bonus must be between 0 and 100000.");
   if (!Number.isSafeInteger(cooldownMs) || cooldownMs < 1) {
     throw new TypeError("Daily cooldown must be a positive safe integer.");
   }
@@ -69,7 +70,7 @@ export async function claimDailyReward(
       },
       data: {
         balance: { increment: totalReward },
-        ...(dailyStreak % 7 === 0 ? { gemBalance: { increment: 1 } } : {}),
+        ...((dailyStreak % 7 === 0 || gemBonus > 0) ? { gemBalance: { increment: (dailyStreak % 7 === 0 ? 1 : 0) + gemBonus } } : {}),
         lastDailyAt: now,
         dailyStreak
       }
@@ -85,10 +86,11 @@ export async function claimDailyReward(
     await tx.currencyTransaction.create({
       data: { ...key, amount: totalReward, currency: "coins", type: "daily", createdAt: now }
     });
-    const gemsAwarded = dailyStreak > 0 && dailyStreak % 7 === 0 ? 1 : 0;
+    const streakGems = dailyStreak > 0 && dailyStreak % 7 === 0 ? 1 : 0;
+    const gemsAwarded = streakGems + gemBonus;
     if (gemsAwarded) {
       await tx.currencyTransaction.create({
-        data: { ...key, amount: gemsAwarded, currency: "gems", type: "weekly_streak_gem", createdAt: now }
+        data: { ...key, amount: gemsAwarded, currency: "gems", type: streakGems ? "weekly_streak_gem" : "role_bonus_gems", createdAt: now }
       });
     }
     const finalAccount = gemsAwarded
