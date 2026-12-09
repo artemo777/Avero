@@ -4,13 +4,13 @@ Avero's maintainer supplied a ZIP containing 65 numeric GIF files from Flaticon.
 
 ## Import locally
 
-Place the ZIP on the bot host, then run:
+The original ZIP has GIFs too large for Discord's emoji upload limit. Use the optimized archive prepared for Avero (128×128, 12 fps, 48-color palette; each GIF is below 256 KiB). Upload that ZIP to the bot host, then run:
 
 ```bash
-npm run assets:import-flaticon -- /path/to/icons.zip
+npm run assets:import-flaticon -- /path/to/avero-flaticon-discord-optimized.zip
 ```
 
-This writes the GIFs to `assets/flaticon/`, which is deliberately git-ignored. The binary assets therefore stay on the operator's deployment disk rather than being redistributed in Avero's public source repository. The import script validates the expected 65 source IDs and gives each file a stable descriptive name.
+This writes the GIFs to `assets/flaticon/`, which is deliberately git-ignored. The binary assets therefore stay on the operator's deployment disk rather than being redistributed in Avero's public source repository. The import script validates the expected 65 source IDs and rejects files above 256 KiB.
 
 ## Discord display limitations
 
@@ -21,3 +21,8 @@ The 65 GIFs are 640x640 source files totaling about 30.1 MB before any optional 
 ## Attribution gate
 
 The supplied ZIP contains numeric filenames only and no author names or per-icon source URLs. Flaticon's free licence requires attribution to each author. The collection page identifies the collection but does not identify the individual creators of these 65 files. Before a public release that includes or uses these assets, populate a private attribution register with each creator's exact name and the matching Flaticon asset page. Do not treat the generic collection URL as a substitute for creator attribution.
+
+
+## Install as server emojis
+
+After importing the optimized ZIP and deploying the branch, use `/admin emojis action:Status` to inspect the server, then `/admin emojis action:Sync missing emojis` to upload the missing ones. The command requires the operator's Manage Server permission and the bot's Manage Expressions permission. It uploads only missing `avero_*` names, stops if Discord rejects an upload (for example, because the server has no remaining animated emoji slots), and never deletes existing emojis. The command can be run again after server capacity is increased.
