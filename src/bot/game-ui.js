@@ -572,7 +572,6 @@ export async function runWork(prisma, guildId, userId) {
   return renderWork(result, userId);
 }
 export function renderDaily(result, userId, { reward = DAILY_REWARD, perk = null } = {}) {
-  const hasRoleBonus = Boolean(perk?.dailyBonus || perk?.gemBonus);
   const perkLabel = perk?.flair ?? (perk?.label ? perk.label + " role" : "Role");
   const perkLine = perk?.dailyBonus
     ? "\n\n" + perkLabel + " bonus: **+" + perk.dailyBonus + " coins**."
