@@ -237,12 +237,10 @@ export function buildConfigPanel(settings, guildName) {
         { customId: "avero-config|role-bonuses", label: "Configure role bonuses" },
         { customId: "avero-config|reaction-perks", label: "Reaction perks" }
       ],
-      [
-        { customId: "avero-config|profile", label: "Edit server identity" },
-        ...themeButtons
-      ]
+      themeButtons
     ],
     buttons: [
+      { customId: "avero-config|profile", label: "Edit server identity" },
       { customId: "avero-config|autoresponder", label: "Autoresponder" },
       { customId: "avero-config|diagnostics", label: "Diagnostics" }
     ],
