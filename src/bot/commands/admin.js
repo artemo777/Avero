@@ -129,9 +129,9 @@ export const adminCommand = Object.freeze({
         const expected = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
         const installed = expected.filter((name) => emojis.some((emoji) => emoji.name === name));
         await interaction.editReply(response(
-          "**Avero animated emoji status**\\n" +
-          "Installed: **" + installed.length + "/" + expected.length + "**\\n" +
-          "Missing: **" + (expected.length - installed.length) + "**\\n" +
+          "**Avero animated emoji status**\n" +
+          "Installed: **" + installed.length + "/" + expected.length + "**\n" +
+          "Missing: **" + (expected.length - installed.length) + "**\n" +
           "Existing server emojis are left untouched."
         ));
         return;
@@ -139,12 +139,12 @@ export const adminCommand = Object.freeze({
       const result = await syncFlaticonEmojis(guild);
       const failure = result.failures[0];
       await interaction.editReply(response(
-        "**Avero animated emoji sync**\\n" +
-        "Already installed: **" + result.existing + "**\\n" +
-        "Uploaded now: **" + result.created.length + "**\\n" +
+        "**Avero animated emoji sync**\n" +
+        "Already installed: **" + result.existing + "**\n" +
+        "Uploaded now: **" + result.created.length + "**\n" +
         "Still missing: **" + result.remaining + "**" +
-        (failure ? "\\nStopped at **" + failure.name + "**: " + failure.message : "") +
-        (result.remaining === 0 ? "\\nAll Avero animated emojis are installed." : "\\nNo existing emojis were deleted.")
+        (failure ? "\nStopped at **" + failure.name + "**: " + failure.message : "") +
+        (result.remaining === 0 ? "\nAll Avero animated emojis are installed." : "\nNo existing emojis were deleted.")
       ));
       return;
     }
