@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, copyFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, copyFile, rm, writeFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +28,12 @@ try {
   for (const archiveName of allowed) {
     const item = bySourceId.get(path.basename(archiveName));
     if (!item) continue;
-    await copyFile(path.join(temp, archiveName), path.join(destination, item.filename));
+    const sourcePath = path.join(temp, archiveName);
+    const fileSize = (await stat(sourcePath)).size;
+    if (fileSize > 256 * 1024) {
+      throw new Error(path.basename(archiveName) + " is " + fileSize + " bytes; animated server emoji files must be optimized to 256 KiB or less before import.");
+    }
+    await copyFile(sourcePath, path.join(destination, item.filename));
     imported += 1;
   }
   if (imported !== Object.keys(FLATICON_ICONS).length) {
