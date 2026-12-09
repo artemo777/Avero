@@ -36,7 +36,7 @@ function validateSettings(input) {
       if (!Array.isArray(value) || value.length > 50) throw new TypeError("roleBonusRules must be an array of up to 50 role bonuses.");
       const seen = new Set();
       data[field] = value.map((rule) => {
-        if (!rule || typeof rule !== "object" || !/^\d{17,20}$/.test(rule.roleId || "") || seen.has(rule.roleId)) throw new TypeError("Each role bonus needs a unique valid Discord role ID.");
+        if (!rule || typeof rule !== "object" || typeof rule.roleId !== "string" || !/^\d{17,20}$/.test(rule.roleId) || seen.has(rule.roleId)) throw new TypeError("Each role bonus needs a unique valid Discord role ID.");
         seen.add(rule.roleId);
         for (const currency of ["coins", "gems"]) if (!Number.isSafeInteger(rule[currency]) || rule[currency] < 0 || rule[currency] > 100000) throw new RangeError("Role bonuses must be between 0 and 100000.");
         if (rule.coins === 0 && rule.gems === 0) throw new TypeError("A role bonus must award coins, gems, or both.");
