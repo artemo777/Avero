@@ -26,7 +26,7 @@ test("emoji sync uploads only missing icons with stable Avero names", async () =
   assert.equal(result.existing, 1);
   assert.equal(result.created.length, 64);
   assert.equal(result.remaining, 0);
-  assert.equal(created[0].payload.name, "avero_gem_donation");
+  assert.equal(created[0].payload.name, "avero_countdown_10");
 });
 
 test("emoji sync stops safely when Discord rejects an upload", async () => {
