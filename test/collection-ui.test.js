@@ -55,10 +55,12 @@ test("inventory uses the compact Components V2 layout and exposes item details",
   assert.match(allText(json), /Page Market Value/);
   assert.match(allText(json), /2\/95/);
   assert.equal(json.components.filter((component) => component.type === 14).length, 2);
-  const itemButtons = buttons(json).filter((entry) => entry.custom_id.startsWith("avero|user-1|item|"));
-  assert.equal(itemButtons.length, 2);
-  assert.ok(itemButtons.some((entry) => entry.custom_id.includes("neon_badge:0")));
-  const ids = buttons(json).map((entry) => entry.custom_id);
+  const itemSections = json.components.filter((entry) => entry.type === 9 && entry.accessory?.custom_id?.startsWith("avero|user-1|item|"));
+  assert.equal(itemSections.length, 2);
+  assert.ok(itemSections.some((entry) => entry.accessory.custom_id.includes("neon_badge:0")));
+  assert.ok(itemSections.every((entry) => entry.components.some((part) => part.type === 10 && /·/.test(part.content))), "each Details action sits beside its item text");
+  const itemButtons = itemSections.map((entry) => entry.accessory);
+  const ids = [...buttons(json), ...json.components.filter((entry) => entry.type === 9 && entry.accessory).map((entry) => entry.accessory)].map((entry) => entry.custom_id);
   assert.equal(new Set(ids).size, ids.length, "inventory must never send duplicate component custom IDs");
 });
 
@@ -67,7 +69,7 @@ test("inventory paginates at five items and shows compact navigation", async () 
     "neon_badge", "vault_badge", "starlight_badge", "moonlit_token", "prism_crown", "avero_relic"
   ]), "guild-1", "user-1");
   const json = panel(response);
-  assert.equal(buttons(json).filter((entry) => entry.custom_id.startsWith("avero|user-1|item|")).length, 5);
+  assert.equal(json.components.filter((entry) => entry.type === 9 && entry.accessory?.custom_id?.startsWith("avero|user-1|item|")).length, 5);
   assert.match(allText(json), /PAGE 1 OF 2/);
   assert.ok(buttons(json).some((entry) => entry.custom_id === "avero|user-1|collection_next|1"));
   assert.ok(buttons(json).some((entry) => entry.custom_id === "avero|user-1|collection_first|0"));
@@ -78,7 +80,7 @@ test("inventory paginates at five items and shows compact navigation", async () 
     "neon_badge", "vault_badge", "starlight_badge", "moonlit_token", "prism_crown", "avero_relic"
   ]), "guild-1", "user-1", 1));
   assert.match(allText(laterPage), /PAGE 2 OF 2/);
-  const laterIds = buttons(laterPage).map((entry) => entry.custom_id);
+  const laterIds = [...buttons(laterPage), ...laterPage.components.filter((entry) => entry.type === 9 && entry.accessory).map((entry) => entry.accessory)].map((entry) => entry.custom_id);
   assert.equal(laterIds.filter((id) => id.startsWith("avero|user-1|item|")).length, 1);
   assert.equal(new Set(laterIds).size, laterIds.length, "later inventory pages must never send duplicate component custom IDs");
 });
