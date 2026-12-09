@@ -30,6 +30,9 @@ export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffe
     if (byName.has(emojiName)) continue;
     try {
       const attachment = await loadIcon(iconName);
+      if (attachment.length > 256 * 1024) {
+        throw new Error("GIF exceeds Discord's 256 KiB emoji upload limit; re-import an optimized icon ZIP.");
+      }
       const emoji = await guild.emojis.create({
         attachment,
         name: emojiName,
