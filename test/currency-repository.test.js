@@ -181,3 +181,20 @@ test("a seven-day daily streak grants one gem without mixing coin and gem ledger
   assert.equal(result.account.gemBalance, 1);
   assert.equal(prisma.transactions.filter((entry) => entry.currency === "gems").length, 1);
 });
+
+
+test("configured daily role bonuses atomically award gems and keep separate ledger entries", async () => {
+  const prisma = createFakePrisma();
+  const result = await claimDailyReward(prisma, "guild-bonus", "bonus-user", {
+    amount: 125,
+    gemBonus: 3,
+    now: new Date("2026-12-09T12:00:00.000Z")
+  });
+  assert.equal(result.claimed, true);
+  assert.equal(result.account.balance, 125);
+  assert.equal(result.account.gemBalance, 3);
+  assert.equal(result.gemsAwarded, 3);
+  assert.deepEqual(prisma.transactions.filter((entry) => entry.currency === "gems").map((entry) => ({
+    amount: entry.amount, type: entry.type
+  })), [{ amount: 3, type: "role_bonus_gems" }]);
+});
