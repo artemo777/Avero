@@ -574,9 +574,8 @@ export async function runWork(prisma, guildId, userId) {
 export function renderDaily(result, userId, { reward = DAILY_REWARD, perk = null } = {}) {
   const hasRoleBonus = Boolean(perk?.dailyBonus || perk?.gemBonus);
   const perkLabel = perk?.flair ?? (perk?.label ? perk.label + " role" : "Role");
-  const perkLine = hasRoleBonus
-    ? "\n\n" + perkLabel + " bonus: " + (perk.dailyBonus ? "**+" + perk.dailyBonus + " coins**" : "") +
-      (perk.dailyBonus && perk.gemBonus ? " + " : "") + (perk.gemBonus ? "**+" + perk.gemBonus + " gems**" : "") + "."
+  const perkLine = perk?.dailyBonus
+    ? "\n\n" + perkLabel + " bonus: **+" + perk.dailyBonus + " coins**."
     : "";
   if (!result.claimed) {
     const nextClaim = new Date(result.account.lastDailyAt.getTime() + DAILY_COOLDOWN_MS);
