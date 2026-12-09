@@ -326,6 +326,7 @@ test("help command groups the real commands into a compact Components V2 panel",
 
 test("profile command combines wallet and collection data", async () => {
   let response;
+  const callOrder = [];
   const prisma = {
     currencyAccount: { findUnique: async () => ({ balance: 1250 }) },
     currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }] },
@@ -338,10 +339,11 @@ test("profile command combines wallet and collection data", async () => {
     guild: { name: "Test Server" },
     user: { id: "22345678901234567", username: "Ada", displayAvatarURL: () => null },
     options: { getUser: () => null },
-    deferReply: async () => {},
-    editReply: async (payload) => { response = payload; }
+    deferReply: async ({ flags }) => { callOrder.push("ack"); assert.equal(flags, MessageFlags.IsComponentsV2); },
+    editReply: async (payload) => { callOrder.push("edit"); response = payload; }
   }, { prisma });
 
+  assert.deepEqual(callOrder, ["ack", "edit"]);
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const text = panelText(response);
   assert.match(text, /<@22345678901234567>/);
