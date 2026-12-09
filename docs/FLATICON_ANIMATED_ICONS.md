@@ -4,7 +4,7 @@ Avero's maintainer supplied a ZIP containing 65 numeric GIF files from Flaticon.
 
 ## Import locally
 
-The original ZIP has GIFs too large for Discord's emoji upload limit. Use the optimized archive prepared for Avero (128×128, 12 fps, 48-color palette; each GIF is below 256 KiB). Upload that ZIP to the bot host, then run:
+The original ZIP has GIFs too large for Discord's emoji upload limit. Use the optimized archive prepared for Avero (65 GIFs, 128×128, 12 fps, 48-color palette, 2.6 MB total; each GIF is below 256 KiB). Upload that ZIP to the bot host, then run:
 
 ```bash
 npm run assets:import-flaticon -- /path/to/avero-flaticon-discord-optimized.zip
