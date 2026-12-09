@@ -5,7 +5,7 @@ import { FLATICON_ICONS } from "../averoui/flaticon-icons.js";
 
 test("emoji sync uploads only missing icons with stable Avero names", async () => {
   const created = [];
-  const existing = new Map([["avero_coin", { id: "old", name: "avero_coin", animated: true }]]);
+  const existing = new Map([["avero_countdown_10", { id: "old", name: "avero_countdown_10", animated: true }]]);
   const guild = {
     emojis: {
       fetch: async () => existing,
@@ -26,7 +26,7 @@ test("emoji sync uploads only missing icons with stable Avero names", async () =
   assert.equal(result.existing, 1);
   assert.equal(result.created.length, 64);
   assert.equal(result.remaining, 0);
-  assert.equal(created[0].payload.name, "avero_countdown_10");
+  assert.equal(created[0].payload.name, "avero_gem_donation");
 });
 
 test("emoji sync stops safely when Discord rejects an upload", async () => {
