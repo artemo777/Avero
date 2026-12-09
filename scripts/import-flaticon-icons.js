@@ -1,0 +1,44 @@
+import { execFileSync } from "node:child_process";
+import { mkdtemp, mkdir, readdir, copyFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { FLATICON_ICONS } from "../averoui/flaticon-icons.js";
+
+const zipPath = process.argv[2];
+if (!zipPath) {
+  console.error("Usage: node scripts/import-flaticon-icons.js /path/to/icons.zip");
+  process.exit(2);
+}
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const destination = path.join(root, "assets", "flaticon");
+const temp = await mkdtemp(path.join(os.tmpdir(), "avero-flaticon-"));
+try {
+  const names = execFileSync("unzip", ["-Z1", path.resolve(zipPath)], { encoding: "utf8" })
+    .split(/\\r?\\n/).filter(Boolean);
+  const bySourceId = new Map(Object.entries(FLATICON_ICONS).map(([name, item]) => [item.sourceId + ".gif", [name, item]]));
+  const allowed = names.filter((name) => /^\\d+\\.gif$/.test(name));
+  if (!allowed.length) throw new Error("The ZIP contains no numeric GIF files.");
+  await mkdir(destination, { recursive: true });
+  execFileSync("unzip", ["-oq", path.resolve(zipPath), "-d", temp]);
+  let imported = 0;
+  for (const archiveName of allowed) {
+    const match = bySourceId.get(path.basename(archiveName));
+    if (!match) continue;
+    const [logicalName, item] = match;
+    await copyFile(path.join(temp, archiveName), path.join(destination, item.filename));
+    imported += 1;
+  }
+  if (imported !== Object.keys(FLATICON_ICONS).length) {
+    throw new Error("Imported " + imported + " of " + Object.keys(FLATICON_ICONS).length + " mapped icons. Check that this is the expected Flaticon ZIP.");
+  }
+  await writeFile(path.join(destination, "README.txt"),
+    "Avero local Flaticon animated icons\\n" +
+    "Source collection: https://www.flaticon.com/animated-icons-most-downloaded\\n" +
+    "Free downloads require attribution to each individual author. The ZIP supplied to this importer did not contain author metadata.\\n" +
+    "Do not publish or redistribute these GIF files in the public source repository. Add verified author names and per-icon source URLs to the project's private attribution register before public release.\\n");
+  console.log("Imported " + imported + " animated icons into " + destination);
+  console.log("The files are local-only and are not committed to Git.");
+} finally {
+  await rm(temp, { recursive: true, force: true });
+}
