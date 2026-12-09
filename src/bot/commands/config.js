@@ -439,7 +439,7 @@ export async function handleConfigModal(interaction, prisma) {
     const parseBonus = (field) => {
       const raw = interaction.fields.getTextInputValue(field).trim();
       const value = Number(raw);
-      if (!/^\\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 0 || value > 100000) throw new Error("Coin and gem bonuses must be whole numbers from 0 to 100000.");
+      if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 0 || value > 100000) throw new Error("Coin and gem bonuses must be whole numbers from 0 to 100000.");
       return value;
     };
     const coins = parseBonus("bonusCoins");
