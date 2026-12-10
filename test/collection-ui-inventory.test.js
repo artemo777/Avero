@@ -49,6 +49,7 @@ function buttons(json) {
   const visit = (component) => {
     if (component.type === 2) found.push(component);
     for (const child of component.components ?? []) visit(child);
+    if (component.accessory) visit(component.accessory);
   };
   for (const component of json.components) visit(component);
   return found;
