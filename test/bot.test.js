@@ -667,7 +667,7 @@ test("config dashboard groups compact monochrome controls inside its Components 
   assert.equal(payload.flags, MessageFlags.IsComponentsV2);
   const panel = payload.components[0].toJSON();
   assert.equal(panel.type, 17);
-  assert.equal(panel.accent_color, 0x3A3D45);
+  assert.equal(panel.accent_color, THEME.colors.primary);
   const rows = panel.components.filter((component) => component.type === 1);
   assert.equal(rows.length, 6);
   const buttons = rows.flatMap((row) => row.components);
