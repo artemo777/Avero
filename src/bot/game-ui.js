@@ -156,15 +156,15 @@ async function professorArtwork(size = 80) {
   return { filename, file: new AttachmentBuilder(image, { name: filename }) };
 }
 async function collectibleArtwork(items, size = 192) {
-  const files = [];
-  const filenames = [];
-  for (const [index, item] of items.entries()) {
+  const rendered = await Promise.all(items.map(async (item, index) => {
     const filename = "avero-collectible-" + index + ".png";
     const image = await renderRegisteredAsset(getCollectibleAssetId(item.id, item.category), size);
-    filenames.push(filename);
-    files.push(new AttachmentBuilder(image, { name: filename }));
-  }
-  return { filenames, files };
+    return { filename, file: new AttachmentBuilder(image, { name: filename }) };
+  }));
+  return {
+    filenames: rendered.map((entry) => entry.filename),
+    files: rendered.map((entry) => entry.file)
+  };
 }
 function safeComponentEmoji(value) {
   if (typeof value !== "string" || !value) return undefined;
