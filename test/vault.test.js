@@ -19,7 +19,12 @@ function makePrisma() {
     currencyAccount: {
       upsert: async () => account,
       updateMany: async ({ where, data }) => {
-        if (where.OR && account.lastGameRewardAt !== null) return { count: 0 };
+        const eligible = !where.OR || where.OR.some((condition) => {
+          if (condition.lastGameRewardAt === null) return account.lastGameRewardAt === null;
+          return account.lastGameRewardAt instanceof Date &&
+            account.lastGameRewardAt <= condition.lastGameRewardAt.lte;
+        });
+        if (!eligible) return { count: 0 };
         account.balance += data.balance.increment;
         account.lastGameRewardAt = data.lastGameRewardAt;
         return { count: 1 };

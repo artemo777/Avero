@@ -7,7 +7,7 @@ import { resolveMineTurn, MINE_SIZE, ORE_VALUES } from "./mine-core.js";
 import { createGameSession, getActiveGameSession, completeGameSession, settleGameSessionReward } from "../db/game-session-repository.js";
 import { THEME } from "../../averoui/theme.js";
 import { getAssetSymbol, getCollectibleAssetId, getRarityAssetId } from "../../averoui/assets.js";
-import { PROFILE_BANNERS } from "../../averoui/profile-card.js";
+import { PROFILE_BANNERS, renderProfileCard, renderAnimatedProfileCard } from "../../averoui/profile-card.js";
 import { getServerEmoji } from "../../averoui/server-emojis.js";
 import { renderRegisteredAsset } from "../../averoui/render-asset.js";
 import { awardGameReward, claimDailyReward, claimScavengeReward, getCurrencyAccount, getCurrencyPurchases, purchaseCurrencyItem, recordGuessResult, recordGameResult } from "../db/currency-repository.js";
@@ -155,16 +155,47 @@ async function professorArtwork(size = 80) {
   const image = await renderRegisteredAsset("mascot-professor", size);
   return { filename, file: new AttachmentBuilder(image, { name: filename }) };
 }
-async function collectibleArtwork(items, size = 192) {
-  const rendered = await Promise.all(items.map(async (item, index) => {
-    const filename = "avero-collectible-" + index + ".png";
-    const image = await renderRegisteredAsset(getCollectibleAssetId(item.id, item.category), size);
-    return { filename, file: new AttachmentBuilder(image, { name: filename }) };
-  }));
-  return {
-    filenames: rendered.map((entry) => entry.filename),
-    files: rendered.map((entry) => entry.file)
-  };
+async function collectibleArtwork(items, size = 192, animateCosmetics = false) {
+  const files = [];
+  const filenames = [];
+  for (const [index, item] of items.entries()) {
+    const isCosmetic = animateCosmetics && item.category === "cosmetics";
+    const isAnimated = isCosmetic && item.animated !== false;
+    const filename = "avero-collectible-" + index + (isAnimated ? ".gif" : ".png");
+    const image = isCosmetic
+      ? await renderCosmeticPreview(item, isAnimated)
+      : await renderRegisteredAsset(getCollectibleAssetId(item.id, item.category), size);
+    filenames.push(filename);
+    files.push(new AttachmentBuilder(image, { name: filename }));
+  }
+  return { filenames, files };
+}
+const cosmeticPreviewCache = new Map();
+
+async function renderCosmeticPreview(item, animated = true) {
+  const cacheKey = item.id + (animated ? ":gif" : ":png");
+  if (!cosmeticPreviewCache.has(cacheKey)) {
+    const options = {
+      username: "Avero Preview",
+      renderScale: 0.25,
+      previewFrames: 2,
+      title: item.name,
+      banner: "midnight",
+      frame: AVATAR_DECORATION_IDS.has(item.id) ? null : item.id,
+      avatarDecoration: AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
+      accentColor: 0x8b7cff,
+      coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
+    };
+    cosmeticPreviewCache.set(cacheKey, animated
+      ? renderAnimatedProfileCard(options)
+      : renderProfileCard(options));
+  }
+  try {
+    return await cosmeticPreviewCache.get(cacheKey);
+  } catch (error) {
+    cosmeticPreviewCache.delete(cacheKey);
+    throw error;
+  }
 }
 function safeComponentEmoji(value) {
   if (typeof value !== "string" || !value) return undefined;
@@ -269,7 +300,7 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const currentPage = Math.min(Math.max(Number.isInteger(page) ? page : 0, 0), pageCount - 1);
   const pageItems = filteredItems.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-  const artwork = await collectibleArtwork(pageItems, 88);
+  const artwork = await collectibleArtwork(pageItems, 88, true);
   const sections = pageItems.map((item) => {
     const status = owned.has(item.id) ? "✓ Owned" : "Available";
     const unit = item.currency === "gems" ? "gems" : "coins";
@@ -429,9 +460,28 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
     : profile?.equippedBadgeItemId === item.id);
   const frameEquipped = owned && profile?.equippedFrameItemId === item.id;
   const avatarDecorationEquipped = owned && profile?.equippedAvatarDecorationId === item.id;
+  let previewFile = null;
+  if (item.category === "cosmetics" || item.category === "badges") {
+    try {
+      const isCosmetic = item.category === "cosmetics";
+      const isAnimated = isCosmetic && item.animated !== false;
+      const previewBuffer = isCosmetic
+        ? await renderCosmeticPreview(item, isAnimated)
+        : await renderProfileCard({
+            username: "Avero Preview", title: item.name, accentColor: 0x8b7cff,
+            badges: [{ name: item.name, icon: item.icon }],
+            coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
+          });
+      previewFile = new AttachmentBuilder(previewBuffer, {
+        name: isCosmetic && isAnimated ? "avero-item-preview.gif" : "avero-item-preview.png"
+      });
+    } catch { previewFile = null; }
+  }
   const panel = createGamePanel({
     title: collectibleIcon(item) + " " + item.name,
     eyebrow: "ITEM DETAILS",
+    sections: previewFile ? ["**Live item preview**\\nA sample profile card showing this collectible style."] : [],
+    sectionThumbnails: previewFile ? [previewFile.name] : [],
     description: "### " + item.rarity + " COLLECTIBLE\n" + item.description + "\n\n" +
       (owned ? "✓ **In your collection**" : "◇ **Not collected yet**") + (equipped ? "\n✦ **Equipped badge**" : "") + (frameEquipped ? "\n▧ **Equipped profile frame**" : "") + (avatarDecorationEquipped ? "\n✧ **Equipped avatar decoration**" : "") +
       "\nCatalog price: **" + item.price.toLocaleString("en-US") + " " + (item.currency === "gems" ? "gems" : "coins") + "**" +
@@ -447,7 +497,7 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       ...(source === "shop" ? [] : [button(userId, "shop", "Browse shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))])
     ]
   });
-  return gamePayload(panel);
+  return gamePayload(panel, previewFile ? [previewFile] : []);
 }
 export function renderScavenge(result, userId, route, item) {
   if (!result.claimed) {

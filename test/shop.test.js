@@ -96,7 +96,8 @@ test("shop paginates compact category sections and keeps controls within Discord
   assert.ok(componentIds.includes("avero|user-1|shop_page|all:1"));
   const sections = panel.components.filter((component) => component.type === 9);
   for (const [index, section] of sections.slice(0, firstPageItems.length).entries()) {
-    assert.equal(section.accessory?.media?.url, "attachment://avero-collectible-" + index + ".png");
+    const extension = firstPageItems[index].category === "cosmetics" ? ".gif" : ".png";
+    assert.equal(section.accessory?.media?.url, "attachment://avero-collectible-" + index + extension);
     assert.equal(panel.components[panel.components.indexOf(section) + 1]?.type, 1, "item controls immediately follow its thumbnail listing");
   }
   assert.equal(sections.length, firstPageItems.length);

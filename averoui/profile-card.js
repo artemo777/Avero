@@ -64,10 +64,14 @@ export async function renderProfileCard({
   coins = 0,
   collectionCount = 0,
   gamesPlayed = 0,
-  dailyStreak = 0
+  dailyStreak = 0,
+  returnCanvas = false,
+  renderScale = 1
 } = {}) {
-  const canvas = createCanvas(WIDTH, HEIGHT);
+  const scale = Number.isFinite(renderScale) ? Math.min(1, Math.max(0.1, renderScale)) : 1;
+  const canvas = createCanvas(Math.max(1, Math.round(WIDTH * scale)), Math.max(1, Math.round(HEIGHT * scale)));
   const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
   const colors = BANNERS[banner] ?? BANNERS.midnight;
   const accent = colorHex(accentColor);
   let customBanner = false;
@@ -139,7 +143,8 @@ export async function renderProfileCard({
     prism_crown: "#f3d477", pixel_cape: "#a8b7ff", cloud_specs: "#d5e8ff",
     comet_trail: "#ffad82", mossy_mug: "#9bd29c", paper_crown: "#e8d7a6",
     blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff",
-    cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff"
+    cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff",
+    solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf"
   };
   ctx.strokeStyle = frame ? (frameColors[frame] ?? accent) : accent;
   ctx.lineWidth = frame ? 13 : 7;
@@ -305,24 +310,29 @@ export async function renderProfileCard({
   ctx.fillStyle = "rgba(255,255,255,0.36)";
   ctx.font = "600 14px sans-serif";
   ctx.fillText("PLAY  /  EARN  /  COLLECT", WIDTH - 66, HEIGHT - 44);
-  return canvas.toBuffer("image/png");
+  return returnCanvas ? canvas : canvas.toBuffer("image/png");
 }
 
 export const PROFILE_BANNERS = Object.freeze(Object.keys(BANNERS));
 
 
 export async function renderAnimatedProfileCard(options = {}) {
-  const base = await renderProfileCard(options);
-  const image = await loadImage(base);
-  const frameId = options.frame ?? "starlight_frame";
-  const colorMap = { aurora_frame: "#70e4d0", nebula_cape: "#bd9cff", cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff", blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff", pixel_cape: "#a8b7ff", paper_crown: "#e8d7a6", comet_trail: "#ffad82", mossy_mug: "#9bd29c", cloud_specs: "#d5e8ff", moonlit_token: "#9bd5ff", prism_crown: "#f3d477" };
+  // Reuse the already-rendered canvas directly. Encoding a PNG and decoding it
+  // again through loadImage can leave a pending native image-load promise in CI.
+  const image = await renderProfileCard({ ...options, returnCanvas: true });
+  const frameId = options.frame ?? options.avatarDecoration ?? "starlight_frame";
+  const colorMap = { aurora_frame: "#70e4d0", nebula_cape: "#bd9cff", cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff", solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf", blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff", pixel_cape: "#a8b7ff", paper_crown: "#e8d7a6", comet_trail: "#ffad82", mossy_mug: "#9bd29c", cloud_specs: "#d5e8ff", moonlit_token: "#9bd5ff", prism_crown: "#f3d477" };
   const accent = colorMap[frameId] ?? colorHex(options.accentColor);
   const encoder = GIFEncoder();
-  const frames = 8;
+  const frames = Number.isSafeInteger(options.previewFrames) ? Math.min(8, Math.max(2, options.previewFrames)) : 8;
   const gifWidth = 600, gifHeight = 310;
+  const renderScale = Number.isFinite(options.renderScale) ? Math.min(1, Math.max(0.35, options.renderScale)) : 1;
+  const outputWidth = Math.round(gifWidth * renderScale);
+  const outputHeight = Math.round(gifHeight * renderScale);
   for (let frameIndex = 0; frameIndex < frames; frameIndex++) {
-    const canvas = createCanvas(gifWidth, gifHeight);
+    const canvas = createCanvas(outputWidth, outputHeight);
     const ctx = canvas.getContext("2d");
+    ctx.scale(renderScale, renderScale);
     ctx.drawImage(image, 0, 0, gifWidth, gifHeight);
     const phase = frameIndex / frames * Math.PI * 2;
     ctx.save();
@@ -335,13 +345,154 @@ export async function renderAnimatedProfileCard(options = {}) {
     ctx.stroke();
     ctx.restore();
     ctx.fillStyle = accent;
-    if (["nebula_cape","comet_trail","cobalt_frame","starlight_frame","frost_frame"].includes(frameId)) {
-      ctx.save(); ctx.globalAlpha = 0.65;
-      ctx.beginPath(); ctx.ellipse(gifWidth / 2, gifHeight / 2, 210 + Math.sin(phase) * 12, 110 + Math.cos(phase) * 8, phase * 0.3, 0, Math.PI * 2); ctx.strokeStyle = accent; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
-    } else if (["pixel_cape","paper_crown","mono_frame","blueprint_frame"].includes(frameId)) {
-      for (let p = 0; p < 12; p++) { const px = 24 + ((p * 47 + frameIndex * 11) % (gifWidth - 48)); const py = 24 + ((p * 29 + frameIndex * 7) % (gifHeight - 48)); ctx.globalAlpha = 0.6; ctx.fillRect(px, py, 5, 5); }
-    } else if (["ember_frame","chibi_frame","mossy_mug"].includes(frameId)) {
-      for (let p = 0; p < 8; p++) { const px = 28 + ((p * 71 + frameIndex * 13) % (gifWidth - 56)); const py = 28 + ((p * 37 + frameIndex * 9) % (gifHeight - 56)); ctx.globalAlpha = 0.5 + Math.abs(Math.sin(phase + p)) * 0.4; ctx.beginPath(); ctx.arc(px, py, 3 + p % 3, 0, Math.PI * 2); ctx.fill(); }
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 0.9;
+    if (frameId === "solar_flare_frame") {
+      for (let ray = 0; ray < 16; ray++) {
+        const point = (ray + frameIndex * 2) % 16;
+        const edge = Math.floor(point / 4);
+        const offset = point % 4;
+        let x, y, dx, dy;
+        if (edge === 0) { x = 55 + offset * 163; y = 22; dx = 0; dy = -1; }
+        else if (edge === 1) { x = 578; y = 48 + offset * 71; dx = 1; dy = 0; }
+        else if (edge === 2) { x = 545 - offset * 163; y = 288; dx = 0; dy = 1; }
+        else { x = 22; y = 262 - offset * 71; dx = -1; dy = 0; }
+        ctx.globalAlpha = 0.35 + (ray % 2) * 0.25;
+        ctx.beginPath(); ctx.moveTo(x - dx * 2, y - dy * 2); ctx.lineTo(x + dx * 9, y + dy * 9); ctx.stroke();
+      }
+    } else if (frameId === "deepsea_frame") {
+      for (let wave = 0; wave < 3; wave++) {
+        ctx.globalAlpha = 0.25 + wave * 0.14;
+        rounded(ctx, 18 + wave * 5, 18 + wave * 5, gifWidth - 36 - wave * 10, gifHeight - 36 - wave * 10, 18 + wave * 2);
+        ctx.stroke();
+      }
+      for (let bubble = 0; bubble < 9; bubble++) {
+        const x = bubble % 2 ? 25 : gifWidth - 25;
+        const y = 38 + ((frameIndex * 12 + bubble * 27) % 234);
+        ctx.globalAlpha = 0.35 + (bubble % 3) * 0.18;
+        ctx.beginPath(); ctx.arc(x, y, 2 + bubble % 3, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (frameId === "circuit_pulse_frame") {
+      ctx.globalAlpha = 0.85;
+      for (let lane = 0; lane < 4; lane++) {
+        const topY = 22 + lane * 8;
+        const bottomY = gifHeight - 22 - lane * 8;
+        ctx.beginPath(); ctx.moveTo(20, topY); ctx.lineTo(72, topY); ctx.lineTo(88, topY + 8); ctx.lineTo(142, topY + 8); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gifWidth - 20, bottomY); ctx.lineTo(gifWidth - 72, bottomY); ctx.lineTo(gifWidth - 88, bottomY - 8); ctx.lineTo(gifWidth - 142, bottomY - 8); ctx.stroke();
+        const pulseX = 20 + ((frameIndex * 54 + lane * 97) % 160);
+        ctx.beginPath(); ctx.arc(pulseX, topY, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(gifWidth - pulseX, bottomY, 4, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (frameId === "rose_gold_frame") {
+      ctx.globalAlpha = 0.9;
+      rounded(ctx, 17, 17, gifWidth - 34, gifHeight - 34, 19);
+      ctx.stroke();
+      ctx.globalAlpha = 0.45;
+      rounded(ctx, 23, 23, gifWidth - 46, gifHeight - 46, 15);
+      ctx.stroke();
+      for (let sparkle = 0; sparkle < 8; sparkle++) {
+        const x = 22 + ((sparkle * 73 + frameIndex * 19) % (gifWidth - 44));
+        const y = sparkle % 2 ? 22 : gifHeight - 22;
+        ctx.globalAlpha = 0.3 + Math.abs(Math.sin(phase + sparkle)) * 0.7;
+        ctx.beginPath(); ctx.moveTo(x - 5, y); ctx.lineTo(x + 5, y); ctx.moveTo(x, y - 5); ctx.lineTo(x, y + 5); ctx.stroke();
+      }
+    } else if (frameId === "aurora_frame") {
+      for (let band = 0; band < 4; band++) {
+        const x = ((frameIndex * 42 + band * 145) % (gifWidth + 100)) - 50;
+        ctx.globalAlpha = 0.16 + band * 0.045;
+        ctx.fillRect(x, 15, 34, gifHeight - 30);
+      }
+    } else if (frameId === "prism_crown" || frameId === "paper_crown") {
+      const crownY = frameId === "prism_crown" ? 22 : 27;
+      ctx.beginPath();
+      ctx.moveTo(250, crownY + 28); ctx.lineTo(258, crownY); ctx.lineTo(275, crownY + 18);
+      ctx.lineTo(300, crownY - 5); ctx.lineTo(325, crownY + 18); ctx.lineTo(342, crownY);
+      ctx.lineTo(350, crownY + 28); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 0.95;
+      ctx.beginPath(); ctx.arc(300, crownY + 12, 5 + Math.sin(phase) * 1.5, 0, Math.PI * 2); ctx.fill();
+    } else if (frameId === "moonlit_token") {
+      ctx.beginPath();
+      ctx.arc(548, 58, 18, -Math.PI / 2, Math.PI / 2);
+      ctx.quadraticCurveTo(534, 58, 548, 40);
+      ctx.fill();
+      for (let i = 0; i < 5; i++) { ctx.globalAlpha = 0.35 + Math.abs(Math.sin(phase + i)) * 0.6; ctx.fillRect(480 + i * 18, 35 + (i % 2) * 12, 3, 3); }
+    } else if (frameId === "nebula_cape" || frameId === "cobalt_frame" || frameId === "starlight_frame" || frameId === "frost_frame") {
+      ctx.globalAlpha = 0.8;
+      ctx.beginPath(); ctx.ellipse(300, 155, 215 + Math.sin(phase) * 12, 112 + Math.cos(phase) * 8, phase * 0.24, 0, Math.PI * 2); ctx.stroke();
+      for (let i = 0; i < 8; i++) {
+        const angle = phase + i * Math.PI / 4;
+        const x = 300 + Math.cos(angle) * 215, y = 155 + Math.sin(angle) * 112;
+        ctx.globalAlpha = 0.45 + Math.abs(Math.sin(phase + i)) * 0.5;
+        ctx.beginPath(); ctx.arc(x, y, frameId === "frost_frame" ? 3 : 4, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (frameId === "comet_trail") {
+      const x = 28 + ((frameIndex * 72) % (gifWidth - 56));
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath(); ctx.moveTo(x - 58, 42); ctx.lineTo(x + 12, 42); ctx.stroke();
+      ctx.beginPath(); ctx.arc(x + 12, 42, 5, 0, Math.PI * 2); ctx.fill();
+    } else if (frameId === "pixel_cape" || frameId === "blueprint_frame" || frameId === "mono_frame") {
+      ctx.globalAlpha = 0.8;
+      for (let p = 0; p < 12; p++) {
+        const x = 20 + ((p * 47 + frameIndex * 9) % (gifWidth - 40));
+        const y = p % 2 ? 18 : gifHeight - 24;
+        ctx.fillRect(x, y, frameId === "blueprint_frame" ? 10 : 5, frameId === "blueprint_frame" ? 2 : 5);
+      }
+      if (frameId === "blueprint_frame") {
+        for (const [x, y, dx, dy] of [[22,22,1,1],[gifWidth-22,22,-1,1],[22,gifHeight-22,1,-1],[gifWidth-22,gifHeight-22,-1,-1]]) {
+          ctx.beginPath(); ctx.moveTo(x,y+dy*24); ctx.lineTo(x,y); ctx.lineTo(x+dx*24,y); ctx.stroke();
+        }
+      }
+    } else if (frameId === "cloud_specs") {
+      for (const [x,y] of [[34,42],[566,42],[34,268],[566,268]]) {
+        ctx.globalAlpha = 0.55 + Math.sin(phase) * 0.15;
+        for (let i=0;i<3;i++) { ctx.beginPath(); ctx.arc(x + (i-1)*8,y + (i%2)*-5,7,0,Math.PI*2); ctx.fill(); }
+      }
+    } else if (frameId === "mossy_mug" || frameId === "ember_frame" || frameId === "chibi_frame") {
+      for (let p = 0; p < 8; p++) {
+        const x = 30 + ((p * 71 + frameIndex * 13) % (gifWidth - 60));
+        const y = 28 + ((p * 37 + frameIndex * 9) % (gifHeight - 56));
+        ctx.globalAlpha = 0.45 + Math.abs(Math.sin(phase + p)) * 0.5;
+        if (frameId === "mossy_mug") { ctx.save(); ctx.translate(x,y); ctx.rotate(phase+p); ctx.beginPath(); ctx.ellipse(0,0,4,8,0,0,Math.PI*2); ctx.fill(); ctx.restore(); }
+        else if (frameId === "ember_frame") { ctx.beginPath(); ctx.moveTo(x,y+7); ctx.quadraticCurveTo(x-7,y-2,x,y-9); ctx.quadraticCurveTo(x+7,y-2,x,y+7); ctx.fill(); }
+        else { ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill(); ctx.fillRect(x-1,y-7,2,2); }
+      }
+    } else if (frameId === "halo_ring" || frameId === "orbit_spark" || frameId === "pixel_wings") {
+      ctx.globalAlpha = 0.75;
+      if (frameId === "halo_ring") { ctx.beginPath(); ctx.ellipse(86, 75, 38 + Math.sin(phase)*3, 10, -0.12, 0, Math.PI*2); ctx.stroke(); }
+      else for (let i=0;i<6;i++) {
+        const x = 86 + Math.cos(phase+i*Math.PI/3)*52, y = 155 + Math.sin(phase+i*Math.PI/3)*42;
+        if (frameId === "pixel_wings") ctx.fillRect(x, y, 5, 5);
+        else { ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill(); }
+      }
+    }
+    if (options.frame && options.avatarDecoration) {
+      const decorationColor = colorHex(options.accentColor);
+      ctx.save();
+      ctx.strokeStyle = decorationColor;
+      ctx.fillStyle = decorationColor;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.8;
+      if (options.avatarDecoration === "halo_ring") {
+        ctx.beginPath();
+        ctx.ellipse(86, 75, 38 + Math.sin(phase) * 3, 10, -0.12, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (options.avatarDecoration === "orbit_spark") {
+        for (let i = 0; i < 6; i++) {
+          const angle = phase + i * Math.PI / 3;
+          ctx.beginPath();
+          ctx.arc(86 + Math.cos(angle) * 52, 155 + Math.sin(angle) * 42, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (options.avatarDecoration === "pixel_wings") {
+        for (const side of [-1, 1]) {
+          for (let i = 0; i < 3; i++) {
+            ctx.globalAlpha = 0.9 - i * 0.2;
+            ctx.fillRect(86 + side * (46 + i * 9), 128 + i * 17 + Math.sin(phase + i) * 3, 5, 5);
+          }
+        }
+      }
+      ctx.restore();
     }
     for (let i = 0; i < 6; i++) {
       const t = (i / 6 + frameIndex / frames) % 1;
@@ -354,10 +505,10 @@ export async function renderAnimatedProfileCard(options = {}) {
       ctx.beginPath(); ctx.arc(x, y, 2 + (i % 2), 0, Math.PI * 2); ctx.fill();
     }
     ctx.globalAlpha = 1;
-    const pixels = ctx.getImageData(0, 0, gifWidth, gifHeight).data;
+    const pixels = ctx.getImageData(0, 0, outputWidth, outputHeight).data;
     const palette = quantize(pixels, 128);
     const indexed = applyPalette(pixels, palette);
-    encoder.writeFrame(indexed, gifWidth, gifHeight, { palette, delay: 125, repeat: 0 });
+    encoder.writeFrame(indexed, outputWidth, outputHeight, { palette, delay: 125, repeat: 0 });
   }
   encoder.finish();
   return Buffer.from(encoder.bytes());
