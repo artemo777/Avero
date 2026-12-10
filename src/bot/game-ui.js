@@ -168,16 +168,6 @@ async function collectibleArtwork(items, size = 192) {
 }
 function safeComponentEmoji(value) {
   if (typeof value !== "string" || !value) return undefined;
-  const custom = value.match(/^<(a?):([a-zA-Z0-9_]{2,32}):([0-9]{17,20})>$/);
-  if (custom) {
-    // Preserve shared-server custom emoji in Discord components. ButtonBuilder.setEmoji
-    // accepts the API emoji shape; converting this to Unicode discards the server asset.
-    return { id: custom[3], name: custom[2], animated: custom[1] === "a" };
-  }
-  // Component emoji fields accept actual Unicode emoji, not arbitrary text glyphs.
-  // The shared asset catalogue uses geometric symbols for message text; map those
-  // to valid emoji when they are reused on buttons, and omit any unsupported glyph.
-  if (value.startsWith("<")) return undefined;
   const glyphFallbacks = {
     "◉": "🪙",
     "avero_coin": "🪙",
@@ -192,6 +182,10 @@ function safeComponentEmoji(value) {
     "unmapped_icon": "🗺️",
     "◆": "💎"
   };
+  // Components use portable Unicode fallbacks rather than server-specific custom emoji IDs.
+  const custom = value.match(/^<(a?):([a-zA-Z0-9_]{2,32}):([0-9]{17,20})>$/);
+  if (custom) return glyphFallbacks[custom[2]] ?? "🗺️";
+  if (value.startsWith("<")) return undefined;
   if (glyphFallbacks[value]) return glyphFallbacks[value];
   const isUnicodeEmoji =
     /\p{Extended_Pictographic}/u.test(value) ||
