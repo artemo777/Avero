@@ -228,9 +228,13 @@ export async function awardGameReward(
   if (typeof type !== "string" || !/^[a-z][a-z0-9_]{0,39}$/.test(type)) {
     throw new TypeError("Game reward type must be a simple lowercase identifier.");
   }
+  if (!Number.isSafeInteger(cooldownMs) || cooldownMs < 1) {
+    throw new TypeError("Game reward cooldown must be a positive safe integer.");
+  }
   if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
     throw new TypeError("now must be a valid Date.");
   }
+  const cooldownCutoff = new Date(now.getTime() - cooldownMs);
 
   return prisma.$transaction(async (tx) => {
     await tx.currencyAccount.upsert({
@@ -239,8 +243,14 @@ export async function awardGameReward(
       update: {}
     });
     const updated = await tx.currencyAccount.updateMany({
-      where: { ...key },
-      data: { balance: { increment: amount } }
+      where: {
+        ...key,
+        OR: [
+          { lastGameRewardAt: null },
+          { lastGameRewardAt: { lte: cooldownCutoff } }
+        ]
+      },
+      data: { balance: { increment: amount }, lastGameRewardAt: now }
     });
     const account = await tx.currencyAccount.findUnique({
       where: { guildId_userId: key }
