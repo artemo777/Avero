@@ -155,11 +155,11 @@ async function professorArtwork(size = 80) {
   const image = await renderRegisteredAsset("mascot-professor", size);
   return { filename, file: new AttachmentBuilder(image, { name: filename }) };
 }
-async function collectibleArtwork(items, size = 192) {
+async function collectibleArtwork(items, size = 192, animateCosmetics = false) {
   const files = [];
   const filenames = [];
   for (const [index, item] of items.entries()) {
-    const isCosmetic = item.category === "cosmetics";
+    const isCosmetic = animateCosmetics && item.category === "cosmetics";
     const isAnimated = isCosmetic && item.animated !== false;
     const filename = "avero-collectible-" + index + (isAnimated ? ".gif" : ".png");
     const image = isCosmetic
@@ -300,7 +300,7 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const currentPage = Math.min(Math.max(Number.isInteger(page) ? page : 0, 0), pageCount - 1);
   const pageItems = filteredItems.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-  const artwork = await collectibleArtwork(pageItems, 88);
+  const artwork = await collectibleArtwork(pageItems, 88, true);
   const sections = pageItems.map((item) => {
     const status = owned.has(item.id) ? "✓ Owned" : "Available";
     const unit = item.currency === "gems" ? "gems" : "coins";
