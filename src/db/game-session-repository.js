@@ -94,7 +94,14 @@ export async function settleGameSessionReward(prisma, guildId, userId, sessionId
       },
       data: { balance: { increment: amount }, lastGameRewardAt: now }
     });
-    if (accountClaim.count === 0) return { awarded: false, reason: "cooldown" };
+    if (accountClaim.count === 0) {
+      // Keep the valid session available when its reward is blocked by cooldown.
+      await tx.gameSession.updateMany({
+        where: { id: sessionId, guildId, userId, status: "claimed" },
+        data: { status: "active", completedAt: null }
+      });
+      return { awarded: false, reason: "cooldown" };
+    }
     if (accountClaim.count !== 1) throw new Error("Could not update the currency account for the game reward.");
     await tx.currencyTransaction.create({ data: { ...key, amount, type, createdAt: now } });
     if (activityType) await tx.currencyTransaction.create({ data: { ...key, amount: 0, type: activityType, createdAt: now } });
