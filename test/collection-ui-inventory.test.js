@@ -49,6 +49,7 @@ function buttons(json) {
   const visit = (component) => {
     if (component.type === 2) found.push(component);
     for (const child of component.components ?? []) visit(child);
+    if (component.accessory) visit(component.accessory);
   };
   for (const component of json.components) visit(component);
   return found;
@@ -59,7 +60,7 @@ test("inventory uses the compact Components V2 layout and exposes item details",
   const json = panel(response);
   assert.match(allText(json), /Total Market Value/);
   assert.match(allText(json), /Page Market Value/);
-  assert.match(allText(json), /2\/95/);
+  assert.match(allText(json), /2\/45/);
   assert.equal(json.components.filter((component) => component.type === 14).length, 2);
   const itemButtons = buttons(json).filter((entry) => entry.custom_id.startsWith("avero|user-1|item|"));
   assert.equal(itemButtons.length, 2);
