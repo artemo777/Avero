@@ -241,7 +241,7 @@ export function renderGames(userId) {
   ];
   return gamePayload(createGamePanel({
     title: "Choose your game",
-    description: getAssetSymbol("coin") + " **Coinflip** · heads or tails\n" + uiEmoji("guess", "🎯") + " **Guess** · pick 1–5\n" + uiEmoji("rock", "✊") + " **RPS** · choose your move\n" + uiEmoji("vault", "🔐") + " **Vault** · solve the daily code\n⛏️ **Mine Tiles** · uncover a tile for a small reward\n\n-# Free games · no wagers · eligible wins earn coins with no shared reward cooldown.",
+    description: getAssetSymbol("coin") + " **Coinflip** · heads or tails\n" + uiEmoji("guess", "🎯") + " **Guess** · pick 1–5\n" + uiEmoji("rock", "✊") + " **RPS** · choose your move\n" + uiEmoji("vault", "🔐") + " **Vault** · solve the daily code\n⛏️ **Mine Tiles** · uncover a tile for a small reward\n\n-# Free games · no wagers · eligible wins share a short reward cooldown.",
     eyebrow: "GAMES",
     footer: "QUICK PLAY • FREE TO PLAY • COLLECTION ATLAS",
     buttons: gameButtons,
@@ -644,9 +644,11 @@ export function renderVault({ guess, challenge, won, reward, rewardsEnabled = tr
       ? "\n\nVault solved! Currency rewards are paused in this server, so no coins were added."
       : won && reward?.reason === "already_claimed"
         ? "\n\nYour Vault reward has already been claimed for today."
-        : won
-          ? "\n\nVault solved! " + (nextReward ? "\nNext reward: <t:" + Math.floor(nextReward.getTime() / 1000) + ":R>" : "")
-        : "\n\nNo coins lost. Your next Vault attempt is available at 00:00 UTC.";
+        : won && reward?.reason === "cooldown"
+          ? "\n\nYour game reward cooldown is active." + (nextReward ? " Next reward: <t:" + Math.floor(nextReward.getTime() / 1000) + ":R>" : "")
+          : won
+            ? "\n\nVault solved!" + (nextReward ? " Next reward: <t:" + Math.floor(nextReward.getTime() / 1000) + ":R>" : "")
+            : "\n\nNo coins lost. Your next Vault attempt is available at 00:00 UTC.";
   return gamePayload(createGamePanel({
     title: won ? "Vault unlocked" : uiEmoji("error", "🔒") + " Vault stays locked",
     eyebrow: "THE VAULT • " + challenge.date,
