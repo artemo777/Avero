@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
+import { THEME } from "../averoui/index.js";
 import { createCommandMap, getCommandDefinitions } from "../src/bot/command-registry.js";
 import { loadBotConfig, requireApplicationId } from "../src/bot/config.js";
 import { pingCommand } from "../src/bot/commands/ping.js";
@@ -8,7 +9,7 @@ import { setupCommand } from "../src/bot/commands/setup.js";
 import { helpCommand } from "../src/bot/commands/help.js";
 import { profileCommand, profileEditCommand, handleProfileBioModal } from "../src/bot/commands/profile.js";
 import { commands } from "../src/bot/commands/index.js";
-import { handleGameComponent, readComponentId, renderCollectionSets, renderGames, renderInventory, runCoinflip, runRps } from "../src/bot/game-ui.js";
+import { createGamePanel, handleGameComponent, readComponentId, renderCollectionSets, renderGames, renderInventory, runCoinflip, runRps } from "../src/bot/game-ui.js";
 import { buildConfigPanel } from "../src/bot/commands/config.js";
 
 test("bot configuration requires a token without exposing its value", () => {
@@ -62,7 +63,7 @@ test("ping command uses a compact shared AveroUI Components V2 panel", async () 
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const panel = response.components[0].toJSON();
   assert.equal(panel.type, 17);
-  assert.equal(panel.accent_color, 0x3A3D45);
+  assert.equal(panel.accent_color, THEME.colors.success);
   assert.equal(panel.components.length, 1);
   assert.match(panel.components[0].content, /Pong/);
   assert.match(panel.components[0].content, /Interaction/);
@@ -188,7 +189,7 @@ test("global command list includes new economy features and has no duplicate nam
   assert.ok(names.includes("autoresponder"));
   assert.ok(names.includes("perks"));
   assert.ok(names.includes("titles"));
-  assert.equal(names.length, 27);
+  assert.equal(names.length, 28);
   assert.ok(names.includes("rep"));
   assert.ok(names.includes("collections"));
   assert.ok(names.includes("setup"));
@@ -446,7 +447,7 @@ test("profile editor selections persist and refresh accent, banner, frame, decor
     }, { prisma });
     assert.equal(handled, true);
     verify();
-    assert.equal(response.files[0].name, "profile-card.png");
+    assert.equal(response.files[0].name, profile.equippedFrameItemId ? "profile-card.gif" : "profile-card.png");
     assert.deepEqual(response.attachments, []);
   }
 });
@@ -536,6 +537,11 @@ test("inventory renders globally unique component IDs on empty and populated pag
       .flatMap((row) => row.components.map((component) => component.custom_id));
     assert.equal(customIds.length, new Set(customIds).size);
   }
+});
+
+test("game UI Components V2 panels honor the requested accent color", () => {
+  const panel = createGamePanel({ title: "Accent test", description: "Test", color: THEME.colors.success }).toJSON();
+  assert.equal(panel.accent_color, THEME.colors.success);
 });
 
 test("shared Components V2 panel rejects duplicate custom IDs before Discord receives them", async () => {
@@ -661,7 +667,7 @@ test("config dashboard groups compact monochrome controls inside its Components 
   assert.equal(payload.flags, MessageFlags.IsComponentsV2);
   const panel = payload.components[0].toJSON();
   assert.equal(panel.type, 17);
-  assert.equal(panel.accent_color, 0x3A3D45);
+  assert.equal(panel.accent_color, THEME.colors.primary);
   const rows = panel.components.filter((component) => component.type === 1);
   assert.equal(rows.length, 6);
   const buttons = rows.flatMap((row) => row.components);

@@ -32,7 +32,7 @@ test("Components V2 panels default to one compact text display", () => {
   const payload = panel.toJSON();
 
   assert.equal(payload.type, 17);
-  assert.equal(payload.accent_color, 0x3A3D45);
+  assert.equal(payload.accent_color, THEME.colors.success);
   assert.equal(payload.components.length, 1);
   assert.equal(payload.components[0].type, 10);
   assert.match(payload.components[0].content, /Ready/);
@@ -40,11 +40,16 @@ test("Components V2 panels default to one compact text display", () => {
   assert.throws(() => createPanel({ accentColor: -1, title: "Invalid" }), /accentColor/);
   assert.throws(() => createPanel({ sections: Array.from({ length: 7 }, () => "section") }), /at most 6/);
   assert.throws(() => createPanel(), /at least one text block/);
+  assert.throws(() => createPanel({ title: "x".repeat(2500), description: "y".repeat(1600) }), /Combined panel text/);
 });
 
 test("Components V2 separators are opt-in for layouts that need them", () => {
   const panel = createPanel({ title: "Details", sections: ["One", "Two"], separators: true });
   assert.ok(panel.toJSON().components.some((component) => component.type === 14));
+  assert.throws(
+    () => createPanel({ sections: ["One", "Two", "Three", "Four", "Five", "Six"], separators: true }),
+    /no more than 10 container components/
+  );
 });
 
 test("Discord timestamps support valid styles and reject invalid values", () => {

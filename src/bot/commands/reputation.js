@@ -127,8 +127,22 @@ export const reputationCommand = Object.freeze({
       return;
     }
     if (action === "give") {
-      const target = interaction.options.getUser("member");
-      const targetMember = await interaction.guild.members.fetch(target.id);
+      let target;
+      try {
+        // Accept either the member picker or the documented user_id fallback.
+        target = await getTargetUser(interaction);
+      } catch (error) {
+        if (error instanceof RangeError || error instanceof TypeError) {
+          await interaction.reply({ content: error.message, flags: MessageFlags.Ephemeral });
+          return;
+        }
+        throw error;
+      }
+      const targetMember = await interaction.guild.members.fetch(target.id).catch(() => null);
+      if (!targetMember) {
+        await interaction.reply({ content: "That account is not a member of this server.", flags: MessageFlags.Ephemeral });
+        return;
+      }
       if (targetMember.user.bot) {
         await interaction.reply({ content: "Bots cannot receive reputation.", flags: MessageFlags.Ephemeral });
         return;

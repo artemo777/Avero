@@ -7,12 +7,12 @@ import { resolveMineTurn, MINE_SIZE, ORE_VALUES } from "./mine-core.js";
 import { createGameSession, getActiveGameSession, completeGameSession, settleGameSessionReward } from "../db/game-session-repository.js";
 import { THEME } from "../../averoui/theme.js";
 import { getAssetSymbol, getCollectibleAssetId, getRarityAssetId } from "../../averoui/assets.js";
+import { PROFILE_BANNERS } from "../../averoui/profile-card.js";
 import { getServerEmoji } from "../../averoui/server-emojis.js";
 import { renderRegisteredAsset } from "../../averoui/render-asset.js";
 import { awardGameReward, claimDailyReward, claimScavengeReward, getCurrencyAccount, getCurrencyPurchases, purchaseCurrencyItem, recordGuessResult, recordGameResult } from "../db/currency-repository.js";
 import { equipProfileBadge, equipProfileFrame, getMemberProfile, unequipProfileBadge, unequipProfileFrame, updateProfileCustomization } from "../db/member-repository.js";
 import { renderProfilePayload, showProfileBioModal, PROFILE_ACCENTS, PROFILE_DECORATIONS, PROFILE_FRAME_IDS } from "./commands/profile.js";
-import { PROFILE_BANNERS, renderProfileCard } from "../../averoui/profile-card.js";
 import { runJobShift } from "../db/work-repository.js";
 import { SHOP_ITEMS, SHOP_CATEGORIES, getWeeklyFeaturedItems } from "./shop-catalog.js";
 import { WORK_JOBS } from "./work-catalog.js";
@@ -101,7 +101,7 @@ export function createGamePanel({ title, description, sections = [], sectionButt
   if (new Set(customIds).size !== customIds.length) {
     throw new RangeError("Avero panel contains duplicate interactive component IDs.");
   }
-  const container = new ContainerBuilder().setAccentColor(0x3A3D45);
+  const container = new ContainerBuilder().setAccentColor(color);
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# AVERO / " + eyebrow + "\n## " + title + "\n\n" + description));
   if (separators && (sections.length || buttons.length)) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
   for (const [index, section] of sections.entries()) {
@@ -156,28 +156,18 @@ async function professorArtwork(size = 80) {
   return { filename, file: new AttachmentBuilder(image, { name: filename }) };
 }
 async function collectibleArtwork(items, size = 192) {
-  const files = [];
-  const filenames = [];
-  for (const [index, item] of items.entries()) {
+  const rendered = await Promise.all(items.map(async (item, index) => {
     const filename = "avero-collectible-" + index + ".png";
     const image = await renderRegisteredAsset(getCollectibleAssetId(item.id, item.category), size);
-    filenames.push(filename);
-    files.push(new AttachmentBuilder(image, { name: filename }));
-  }
-  return { filenames, files };
+    return { filename, file: new AttachmentBuilder(image, { name: filename }) };
+  }));
+  return {
+    filenames: rendered.map((entry) => entry.filename),
+    files: rendered.map((entry) => entry.file)
+  };
 }
 function safeComponentEmoji(value) {
   if (typeof value !== "string" || !value) return undefined;
-  const custom = value.match(/^<(a?):([a-zA-Z0-9_]{2,32}):([0-9]{17,20})>$/);
-  if (custom) {
-    // Preserve shared-server custom emoji in Discord components. ButtonBuilder.setEmoji
-    // accepts the API emoji shape; converting this to Unicode discards the server asset.
-    return { id: custom[3], name: custom[2], animated: custom[1] === "a" };
-  }
-  // Component emoji fields accept actual Unicode emoji, not arbitrary text glyphs.
-  // The shared asset catalogue uses geometric symbols for message text; map those
-  // to valid emoji when they are reused on buttons, and omit any unsupported glyph.
-  if (value.startsWith("<")) return undefined;
   const glyphFallbacks = {
     "◉": "🪙",
     "avero_coin": "🪙",
@@ -192,6 +182,10 @@ function safeComponentEmoji(value) {
     "unmapped_icon": "🗺️",
     "◆": "💎"
   };
+  // Components use portable Unicode fallbacks rather than server-specific custom emoji IDs.
+  const custom = value.match(/^<(a?):([a-zA-Z0-9_]{2,32}):([0-9]{17,20})>$/);
+  if (custom) return glyphFallbacks[custom[2]] ?? "🗺️";
+  if (value.startsWith("<")) return undefined;
   if (glyphFallbacks[value]) return glyphFallbacks[value];
   const isUnicodeEmoji =
     /\p{Extended_Pictographic}/u.test(value) ||
@@ -435,26 +429,9 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
     : profile?.equippedBadgeItemId === item.id);
   const frameEquipped = owned && profile?.equippedFrameItemId === item.id;
   const avatarDecorationEquipped = owned && profile?.equippedAvatarDecorationId === item.id;
-  let previewFile = null;
-  if (item.category === "cosmetics" || item.category === "badges") {
-    try {
-      const previewBuffer = await renderProfileCard({
-        username: "Avero Preview",
-        title: item.category === "badges" ? item.name : "Cosmetic preview",
-        accentColor: 0x8b7cff,
-        frame: item.category === "cosmetics" ? item.id : null,
-        avatarDecoration: AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
-        badges: item.category === "badges" ? [{ name: item.name, icon: item.icon }] : [],
-        coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
-      });
-      previewFile = new AttachmentBuilder(previewBuffer, { name: "avero-item-preview.png" });
-    } catch { previewFile = null; }
-  }
   const panel = createGamePanel({
     title: collectibleIcon(item) + " " + item.name,
     eyebrow: "ITEM DETAILS",
-    sections: previewFile ? ["**Live item preview**\nA sample profile card showing this collectible style."] : [],
-    sectionThumbnails: previewFile ? ["avero-item-preview.png"] : [],
     description: "### " + item.rarity + " COLLECTIBLE\n" + item.description + "\n\n" +
       (owned ? "✓ **In your collection**" : "◇ **Not collected yet**") + (equipped ? "\n✦ **Equipped badge**" : "") + (frameEquipped ? "\n▧ **Equipped profile frame**" : "") + (avatarDecorationEquipped ? "\n✧ **Equipped avatar decoration**" : "") +
       "\nCatalog price: **" + item.price.toLocaleString("en-US") + " " + (item.currency === "gems" ? "gems" : "coins") + "**" +
@@ -470,7 +447,7 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       ...(source === "shop" ? [] : [button(userId, "shop", "Browse shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))])
     ]
   });
-  return gamePayload(panel, previewFile ? [previewFile] : []);
+  return gamePayload(panel);
 }
 export function renderScavenge(result, userId, route, item) {
   if (!result.claimed) {
@@ -623,8 +600,10 @@ export function renderVault({ guess, challenge, won, reward, rewardsEnabled = tr
       ? "\n\nVault solved! Currency rewards are paused in this server, so no coins were added."
       : won && reward?.reason === "already_claimed"
         ? "\n\nYour Vault reward has already been claimed for today."
-        : won
-          ? "\n\nVault solved! " + (nextReward ? "\nNext reward: <t:" + Math.floor(nextReward.getTime() / 1000) + ":R>" : "")
+        : won && reward?.reason === "cooldown"
+          ? "\n\nVault solved! Your game reward cooldown is active." + (nextReward ? "\nNext reward: <t:" + Math.floor(nextReward.getTime() / 1000) + ":R>" : "")
+          : won
+            ? "\n\nVault solved! " + (nextReward ? "\nNext reward: <t:" + Math.floor(nextReward.getTime() / 1000) + ":R>" : "")
         : "\n\nNo coins lost. Your next Vault attempt is available at 00:00 UTC.";
   return gamePayload(createGamePanel({
     title: won ? "Vault unlocked" : uiEmoji("error", "🔒") + " Vault stays locked",

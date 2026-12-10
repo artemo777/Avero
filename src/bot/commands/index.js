@@ -1,4 +1,5 @@
 import { achievementsCommand } from "./achievements.js";
+import { aiCommand } from "./ai.js";
 import { adminCommand } from "./admin.js";
 import { autoresponderCommand } from "./autoresponder.js";
 import { askCommand } from "./ask.js";
@@ -28,6 +29,7 @@ import { reputationCommand } from "./reputation.js";
 export const commands = Object.freeze([
   pingCommand,
   helpCommand,
+  aiCommand,
   adminCommand,
   configCommand,
   autoresponderCommand,

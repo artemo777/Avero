@@ -253,7 +253,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
   try {
     // Database-backed commands receive a shared Prisma client. Keep this explicit so newly added economy/profile commands cannot silently miss injection.
-    const needsDatabase = !["ping", "help"].includes(interaction.commandName);
+    const needsDatabase = !["ping", "help", "ai"].includes(interaction.commandName);
     const prisma = needsDatabase ? getPrismaClient() : undefined;
     const settings = needsDatabase ? await getGuildSettings(prisma, interaction.guildId) : undefined;
     if (gameCommandNames.has(interaction.commandName) && !settings.gamesEnabled) {
@@ -265,7 +265,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
     const commandStartedAt = Date.now();
-    await command.execute(interaction, { prisma, settings });
+    await command.execute(interaction, { prisma, settings, commands });
     log.info("/" + interaction.commandName, ((Date.now() - commandStartedAt) + "ms"), "guild:" + interaction.guildId);
   } catch (error) {
     console.error("Command execution failed (" + interaction.commandName + "):", error);
@@ -277,14 +277,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
           color: THEME.colors.danger,
           footer: "AveroUI • Shared response style"
         })
-      ],
-      flags: MessageFlags.Ephemeral
+      ]
     };
 
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp(payload).catch(() => {});
+    // Replace a deferred placeholder instead of leaving "thinking..." visible
+    // and sending a second message. Only new replies/follow-ups need Ephemeral.
+    if (interaction.deferred) {
+      await interaction.editReply(payload).catch(() => {});
+    } else if (interaction.replied) {
+      await interaction.followUp({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => {});
     } else {
-      await interaction.reply(payload).catch(() => {});
+      await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => {});
     }
   }
 });

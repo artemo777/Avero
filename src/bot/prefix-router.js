@@ -203,7 +203,7 @@ export async function handleAveroPrefixMessage(message, commands) {
     try {
       const parsed = parseCommandArguments(command, input, message);
       const interaction = prefixInteraction(message, parsed.options);
-      const needsDatabase = !["ping", "help"].includes(command.data.name);
+      const needsDatabase = !["ping", "help", "ai"].includes(command.data.name);
       const prisma = needsDatabase ? getPrismaClient() : undefined;
       const settings = needsDatabase ? await getGuildSettings(prisma, message.guildId) : undefined;
       if (GAME_COMMANDS.has(command.data.name) && !settings.gamesEnabled) {
@@ -214,7 +214,7 @@ export async function handleAveroPrefixMessage(message, commands) {
         await interaction.reply({ content: "Currency is paused by this server's admins." });
         return true;
       }
-      await command.execute(interaction, { prisma, settings });
+      await command.execute(interaction, { prisma, settings, commands });
       return true;
     } catch (error) {
       const text = error instanceof TypeError || error instanceof RangeError

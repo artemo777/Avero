@@ -7,6 +7,7 @@ on:
     branches: [main, "migration/**"]
   workflow_dispatch:
 
+# Keep only the newest CI run active for each PR or branch.
 concurrency:
   group: avero-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
@@ -18,7 +19,8 @@ jobs:
   test:
     name: Node.js ${{ matrix.node-version }} tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Tests complete in seconds; retain room for runner setup and database checks.
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16

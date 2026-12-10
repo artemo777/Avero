@@ -136,11 +136,11 @@ async function requestGemini({ apiKey, systemInstruction, contents, fetchImpl, p
   });
 }
 
-export async function answerAveroQuestion({ message, commands = [], env = process.env, fetchImpl = fetch, prisma: suppliedPrisma } = {}) {
+export async function answerAveroQuestion({ message, prompt: suppliedPrompt, userId: suppliedUserId, commands = [], env = process.env, fetchImpl = fetch, prisma: suppliedPrisma } = {}) {
   const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) return "Avero AI is not configured yet. An administrator needs to add GEMINI_API_KEY to the bot environment.";
 
-  const userId = message?.author?.id;
+  const userId = suppliedUserId ?? message?.author?.id;
   if (!userId) return "I couldn't identify the Discord user for this request.";
 
   const now = Date.now();
@@ -175,7 +175,10 @@ export async function answerAveroQuestion({ message, commands = [], env = proces
     }
   }
 
-  const prompt = String(message.content ?? "").replace(/^avero\s*/i, "").trim().slice(0, 1800) || "What can you help me with?";
+  const rawPrompt = typeof suppliedPrompt === "string"
+    ? suppliedPrompt
+    : String(message?.content ?? "").replace(/^avero\s*/i, "");
+  const prompt = rawPrompt.trim().slice(0, 1800) || "What can you help me with?";
   const systemInstruction = buildSystemInstruction(commands, memories);
   let contents = [{ role: "user", parts: [{ text: prompt }] }];
 

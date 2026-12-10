@@ -81,3 +81,20 @@ test("explicit remember requests are saved against the invoking Discord user", a
   assert.equal(rows[0].userId, "discord-user-123");
   assert.equal(rows[0].content, "Prefers Swedish");
 });
+
+test("AI helper accepts a slash-command prompt without a Message object", async () => {
+  resetAveroAiCooldownsForTests();
+  let requestBody;
+  const result = await answerAveroQuestion({
+    prompt: "Explain Components V2 in one sentence.",
+    userId: "slash-user-1",
+    commands: [],
+    env: { GEMINI_API_KEY: "test-key" },
+    fetchImpl: async (_url, options) => {
+      requestBody = JSON.parse(options.body);
+      return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "Components V2 is Discord's newer message layout system." }] } }] }) };
+    }
+  });
+  assert.equal(result, "Components V2 is Discord's newer message layout system.");
+  assert.equal(requestBody.contents[0].parts[0].text, "Explain Components V2 in one sentence.");
+});

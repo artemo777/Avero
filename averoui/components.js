@@ -8,6 +8,7 @@ import { THEME } from "./theme.js";
 
 const TEXT_LIMIT = 4000;
 const MAX_SECTIONS = 6;
+const MAX_CONTAINER_CHILDREN = 10;
 
 function validateText(value, label, { optional = false } = {}) {
   if (optional && value === undefined) return undefined;
@@ -47,7 +48,7 @@ export function createPanel({
     throw new TypeError("A panel must contain at least one text block.");
   }
 
-  const container = new ContainerBuilder().setAccentColor(0x3A3D45);
+  const container = new ContainerBuilder().setAccentColor(accentColor);
   const blocks = [];
   if (safeEyebrow) blocks.push("-# " + safeEyebrow);
   if (safeTitle) blocks.push("## " + safeTitle);
@@ -57,8 +58,17 @@ export function createPanel({
 
   // One compact text display unless the caller explicitly asks for separators.
   if (!separators) {
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(blocks.join("\n\n")));
+    const content = blocks.join("\n\n");
+    if (content.length > TEXT_LIMIT) {
+      throw new RangeError("Combined panel text must be no more than " + TEXT_LIMIT + " characters.");
+    }
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(content));
     return container;
+  }
+
+  const componentCount = blocks.length + Math.max(0, blocks.length - 1);
+  if (componentCount > MAX_CONTAINER_CHILDREN) {
+    throw new RangeError("A separated panel must contain no more than " + MAX_CONTAINER_CHILDREN + " container components.");
   }
 
   blocks.forEach((block, index) => {

@@ -1,0 +1,115 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { MessageFlags } from "discord.js";
+import { createGamePanel, renderBalance, renderCollectionSets, renderInventory, renderItemDetails, renderShop } from "../src/bot/game-ui.js";
+import { getCollectibleAssetId, listAssets } from "../averoui/assets.js";
+import { setServerEmojis } from "../averoui/server-emojis.js";
+import { SHOP_ITEMS } from "../src/bot/shop-catalog.js";
+
+
+function fakePrisma(itemIds = [], balance = 800) {
+  const prisma = {
+    currencyPurchase: {
+      findMany: async () => itemIds.map((itemId, index) => ({ itemId, purchasedAt: new Date(index) })),
+      findUnique: async ({ where }) => itemIds.includes(where.guildId_userId_itemId.itemId)
+        ? { itemId: where.guildId_userId_itemId.itemId } : null
+    },
+    currencyAccount: {
+      findUnique: async () => ({ balance })
+    },
+    memberProfile: {
+      findUnique: async () => null
+    },
+    memberTitle: {
+      records: new Map(),
+      findUnique: async ({ where }) => {
+        const key = where.guildId_userId_titleId.titleId;
+        return prisma.memberTitle.records.get(key) ?? null;
+      },
+      create: async ({ data }) => {
+        const row = { ...data, titleId: data.titleId };
+        prisma.memberTitle.records.set(data.titleId, row);
+        return row;
+      }
+    }
+  };
+  return prisma;
+}
+function panel(response) {
+  assert.equal(response.flags, MessageFlags.IsComponentsV2);
+  return response.components[0].toJSON();
+}
+function allText(json) {
+  return json.components.flatMap((component) => component.type === 10 ? [component.content] :
+    component.type === 9 ? component.components.filter((part) => part.type === 10).map((part) => part.content) : []
+  ).join("\n");
+}
+function buttons(json) {
+  return json.components.filter((component) => component.type === 1).flatMap((row) => row.components);
+}
+
+test("gem shop category filters gem-priced items and shows a separate gem balance", async () => {
+  const response = await renderShop({
+    ...fakePrisma([]),
+    currencyAccount: { findUnique: async () => ({ balance: 1200, gemBalance: 7 }) }
+  }, "guild-1", "user-1", 0, "gems");
+  const json = panel(response);
+  assert.match(allText(json), /\*\*7\*\* gems/);
+  assert.match(allText(json), /Aurora Frame/);
+  assert.doesNotMatch(allText(json), /Avero Enamel Pin/);
+  const ids = buttons(json).map((entry) => entry.custom_id);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("registered asset IDs are unique", () => {
+  const ids = listAssets().map((asset) => asset.id);
+  assert.equal(new Set(ids).size, ids.length, "each registered asset must have a unique ID");
+});
+
+test("shop catalogue entries resolve to local product artwork", () => {
+  for (const item of SHOP_ITEMS) {
+    assert.ok(getCollectibleAssetId(item.id, item.category), item.id + " has a category artwork fallback");
+  }
+  assert.equal(getCollectibleAssetId("neon_badge"), "collectible-neon-badge");
+  assert.equal(getCollectibleAssetId("other_badge", "badges"), "collectible-neon-badge");
+  assert.equal(getCollectibleAssetId("other_cosmetic", "cosmetics"), "collectible-prism-crown");
+  assert.equal(getCollectibleAssetId("other_tool", "tools"), "collectible-vault-badge");
+  assert.equal(getCollectibleAssetId("other_coin", "coins"), "coin");
+});
+
+test("wallet buttons use valid Unicode fallbacks instead of custom emoji markup", async () => {
+  setServerEmojis([
+    { id: "12345678901234567", name: "avero_coin", available: true },
+    { id: "12345678901234568", name: "avero_shop", available: true },
+    { id: "12345678901234569", name: "avero_inventory", available: true }
+  ]);
+  try {
+    const json = panel(await renderBalance(fakePrisma([], 321), "guild-1", "user-1"));
+    const wallet = buttons(json).find((entry) => entry.label === "Wallet");
+    assert.equal(wallet.emoji.name, "🪙");
+    for (const entry of buttons(json)) {
+      assert.ok(!entry.emoji?.name?.startsWith("<"), "button emoji must not contain Discord message markup");
+    }
+    assert.match(allText(json), /<:avero_coin:12345678901234567>/);
+  } finally {
+    setServerEmojis([]);
+  }
+});
+
+test("unmapped custom component emojis fall back to a valid Unicode emoji", () => {
+  const json = createGamePanel({
+    title: "Emoji fallback",
+    description: "Test",
+    buttons: [{ customId: "emoji-test", label: "Test", emoji: "<:unmapped_icon:12345678901234567>" }]
+  }).toJSON();
+  const button = json.components.find((component) => component.type === 1)?.components[0];
+  assert.equal(button.emoji.name, "🗺️");
+});
+
+test("completed collection sets persist their title entitlement immediately", async () => {
+  const prisma = fakePrisma(["neon_badge", "vault_badge", "avero_relic"]);
+  await renderCollectionSets(prisma, "guild-1", "user-1");
+  assert.ok(prisma.memberTitle.records.has("archive_keeper"));
+  assert.ok(!prisma.memberTitle.records.has("circuit_breaker"));
+  assert.ok(!prisma.memberTitle.records.has("moonlit_curator"));
+});
