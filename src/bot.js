@@ -277,14 +277,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
           color: THEME.colors.danger,
           footer: "AveroUI • Shared response style"
         })
-      ],
-      flags: MessageFlags.Ephemeral
+      ]
     };
 
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp(payload).catch(() => {});
+    // Replace a deferred placeholder instead of leaving "thinking..." visible
+    // and sending a second message. Only new replies/follow-ups need Ephemeral.
+    if (interaction.deferred) {
+      await interaction.editReply(payload).catch(() => {});
+    } else if (interaction.replied) {
+      await interaction.followUp({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => {});
     } else {
-      await interaction.reply(payload).catch(() => {});
+      await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => {});
     }
   }
 });
