@@ -374,7 +374,7 @@ test("profile lists all owned badges but displays only the selected badge beside
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   assert.equal(response.files.length, 1);
-  assert.equal(response.files[0].name, "profile-card.gif");
+  assert.equal(response.files[0].name, "profile-card.png");
   assert.match(panelText(response), /Archive Key/);
 });
 
@@ -447,7 +447,7 @@ test("profile editor selections persist and refresh accent, banner, frame, decor
     }, { prisma });
     assert.equal(handled, true);
     verify();
-    assert.equal(response.files[0].name, "profile-card.png");
+    assert.equal(response.files[0].name, "profile-card.gif");
     assert.deepEqual(response.attachments, []);
   }
 });
