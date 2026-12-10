@@ -67,7 +67,8 @@ export async function equipProfileBadge(prisma, guildId, userId, itemId) {
 const PROFILE_FRAME_ITEM_IDS = new Set([
   "aurora_frame", "nebula_cape", "moonlit_token", "prism_crown", "pixel_cape",
   "cloud_specs", "comet_trail", "mossy_mug", "paper_crown", "blueprint_frame",
-  "mono_frame", "chibi_frame", "cobalt_frame", "frost_frame", "ember_frame", "starlight_frame"
+  "mono_frame", "chibi_frame", "cobalt_frame", "frost_frame", "ember_frame", "starlight_frame",
+  "solar_flare_frame", "deepsea_frame", "circuit_pulse_frame", "rose_gold_frame"
 ]);
 
 export async function equipProfileFrame(prisma, guildId, userId, itemId) {

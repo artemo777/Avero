@@ -110,3 +110,15 @@ test("balance uses the same compact V2 container style", async () => {
   assert.match(allText(json), /Earn coins/);
   assert.equal(json.components.filter((component) => component.type === 14).length, 2);
 });
+
+test("cosmetics shop category serves animated GIF previews before purchase", async () => {
+  const response = await renderShop(fakePrisma([]), "guild-1", "user-1", 0, "cosmetics");
+  assert.equal(response.files.length, 3);
+  assert.ok(response.files.every((file) => file.name.endsWith(".gif")));
+  const detail = await renderItemDetails(fakePrisma([]), "guild-1", "user-1", "prism_crown", 0, "shop");
+  assert.equal(detail.files.length, 1);
+  assert.equal(detail.files[0].name, "avero-item-preview.gif");
+  const detailPanel = panel(detail);
+  const previewSection = detailPanel.components.find((component) => component.type === 9);
+  assert.equal(previewSection?.accessory?.media?.url, "attachment://avero-item-preview.gif");
+});
