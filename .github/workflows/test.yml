@@ -71,5 +71,8 @@ jobs:
         run: node scripts/test-postgres-to-sqlite-migration.js
       - name: Check JavaScript syntax
         run: npm run check
+      - name: Isolate collection UI tests with per-test output
+        run: timeout 12s node --test --test-reporter=spec test/collection-ui.test.js
+        continue-on-error: true
       - name: Run test suite
         run: npm test
