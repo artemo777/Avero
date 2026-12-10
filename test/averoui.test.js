@@ -46,6 +46,10 @@ test("Components V2 panels default to one compact text display", () => {
 test("Components V2 separators are opt-in for layouts that need them", () => {
   const panel = createPanel({ title: "Details", sections: ["One", "Two"], separators: true });
   assert.ok(panel.toJSON().components.some((component) => component.type === 14));
+  assert.throws(
+    () => createPanel({ sections: ["One", "Two", "Three", "Four", "Five", "Six"], separators: true }),
+    /no more than 10 container components/
+  );
 });
 
 test("Discord timestamps support valid styles and reject invalid values", () => {
