@@ -7,11 +7,10 @@ on:
     branches: [main, "migration/**"]
   workflow_dispatch:
 
-# Keep every run independent. A newer push must not terminate an active test
-# run while GitHub is still reporting older PR runs as active.
+# Keep only the newest CI run active for each PR or branch.
 concurrency:
-  group: avero-ci-run-${{ github.run_id }}
-  cancel-in-progress: false
+  group: avero-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -20,8 +19,8 @@ jobs:
   test:
     name: Node.js ${{ matrix.node-version }} tests
     runs-on: ubuntu-latest
-    # The full serial test suite needs more than 20 minutes on hosted runners.
-    timeout-minutes: 45
+    # Tests complete in seconds; retain room for runner setup and database checks.
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -74,21 +73,5 @@ jobs:
         run: node scripts/test-postgres-to-sqlite-migration.js
       - name: Check JavaScript syntax
         run: npm run check
-      - name: Isolate collection inventory test cases
-        continue-on-error: true
-        run: |
-          set +e
-          for pattern in \
-            "inventory uses the compact Components V2 layout" \
-            "inventory paginates at five items" \
-            "item detail shows owned state" \
-            "avatar decoration details show equipped state" \
-            "unowned item details ignore stale equipped profile references"
-          do
-            echo "::group::Inventory diagnostic: $pattern"
-            node --test --test-name-pattern="$pattern" test/collection-ui-inventory.test.js
-            echo "Diagnostic exit code: $?"
-            echo "::endgroup::"
-          done
       - name: Run test suite
         run: npm test
