@@ -71,14 +71,5 @@ jobs:
         run: node scripts/test-postgres-to-sqlite-migration.js
       - name: Check JavaScript syntax
         run: npm run check
-      - name: Diagnose collection UI tests (inventory and item details)
-        run: timeout 10s node --test --test-reporter=spec --test-name-pattern='inventory uses|inventory paginates|item detail shows|avatar decoration details|unowned item details' test/collection-ui.test.js
-        continue-on-error: true
-      - name: Diagnose collection UI tests (shop and wallet)
-        run: timeout 10s node --test --test-reporter=spec --test-name-pattern='unowned item detail offers|shop stays within|inventory displays|inventory reports|balance uses' test/collection-ui.test.js
-        continue-on-error: true
-      - name: Diagnose collection UI tests (assets and collection sets)
-        run: timeout 10s node --test --test-reporter=spec --test-name-pattern='gem shop category|registered asset IDs|shop catalogue entries|wallet buttons|unmapped custom component|completed collection sets' test/collection-ui.test.js
-        continue-on-error: true
       - name: Run test suite
         run: npm test
