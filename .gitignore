@@ -6,3 +6,6 @@ coverage/
 dist/
 .DS_Store
 npm-debug.log*
+
+# Flaticon files are imported locally; do not redistribute source GIFs.
+assets/flaticon/

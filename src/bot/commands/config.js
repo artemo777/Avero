@@ -130,6 +130,11 @@ function configModal(kind, settings) {
       textInput("funderRoleId", "Funder role ID (blank = off)", settings.funderRoleId),
       textInput("voterRoleId", "Voter role ID (blank = off)", settings.voterRoleId)
     );
+  } else if (kind === "role-bonus") {
+    modal.addComponents(
+      textInput("bonusCoins", "Daily bonus coins (0–100000)", "0", { required: true }),
+      textInput("bonusGems", "Daily bonus gems (0–100000)", "0", { required: true })
+    );
   } else if (kind === "reaction-add") {
     modal.addComponents(
       textInput("reactionRoleId", "Discord role ID", "", { required: true, maxLength: 20 }),
@@ -181,46 +186,64 @@ async function buildReactionPerksPanel(prisma, guildId, guildName) {
     separators: true
   }));
 }
+async function buildRoleBonusesPanel(prisma, guildId, guildName) {
+  const settings = await getGuildSettings(prisma, guildId);
+  const rules = Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules : [];
+  const sections = rules.length
+    ? rules.map((rule) => "<@&" + rule.roleId + "> · **" + rule.coins.toLocaleString("en-US") + " coins** + **" + rule.gems.toLocaleString("en-US") + " gems** per daily claim.")
+    : ["No custom role bonuses configured. Add any regular server role; names like Booster or Voter are not required."];
+  return gamePayload(createGamePanel({
+    title: "Role reward bonuses",
+    eyebrow: "AVERO / CONFIG / REWARDS",
+    description: "Choose any server role and set its daily reward bonus. A member receives the first matching configured role bonus. These are additive to the server's base daily reward.",
+    sections,
+    buttons: [
+      { customId: "avero-config|bonus-add", label: "Add / edit role bonus", style: ButtonStyle.Primary },
+      { customId: "avero-config|bonus-remove", label: "Remove role bonus", style: ButtonStyle.Secondary },
+      { customId: "avero-config|bonus-back", label: "Back to settings", style: ButtonStyle.Secondary }
+    ],
+    footer: "DAILY REWARDS • COINS AND GEMS • SERVER-SCOPED",
+    separators: true
+  }));
+}
 export function buildConfigPanel(settings, guildName) {
   const themeLabel = THEME_LABELS[settings.profileTheme] || "Mono";
   const profileName = settings.profileName || "Avero";
   const profileBio = settings.profileBio || "No bio set.";
-  const roleStatus = (id) => id ? "Configured" : "Not set";
   const themeButtons = GUILD_PROFILE_THEMES.map((name) => ({
     customId: "avero-config|theme|" + name,
     label: (settings.profileTheme === name ? "✓ " : "") + THEME_LABELS[name],
     style: ButtonStyle.Secondary
   }));
+  const roleBonusCount = Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules.length : 0;
   return gamePayload(createGamePanel({
-    title: getServerEmoji("admin", "⚙️") + " Server settings",
-    eyebrow: "AVERO / CONTROL CENTER",
-    description: "A compact dashboard for **" + guildName + "**. Choose a section below; changes apply only to this server.",
+    title: getServerEmoji("admin", "⚙️") + " Avero control center",
+    eyebrow: "SERVER SETTINGS",
+    description: "**" + guildName + "**\nManage Avero with clear sections. Every setting here applies only to this server.",
     sections: [
-      "**01 · SYSTEM**\nGames · " + (settings.gamesEnabled ? "Enabled" : "Paused") + "  /  Currency · " + (settings.currencyEnabled ? "Enabled" : "Paused"),
-      "**02 · REWARDS & LIMITS**\nDaily · " + settings.dailyReward.toLocaleString("en-US") + " coins  /  Work · " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US"),
-      "**03 · ROLE PERKS**\nBooster · " + roleStatus(settings.boosterRoleId) + "  /  Funder · " + roleStatus(settings.funderRoleId) + "  /  Voter · " + roleStatus(settings.voterRoleId),
-      "**04 · AUTOMATION**\nAutoresponder rules and milestone announcements.",
-      "**05 · SERVER PROFILE**\nName · " + profileName + "\nBio · " + profileBio,
-      "**06 · APPEARANCE**\nCurrent profile theme · **" + themeLabel + "**"
+      "**SYSTEM STATUS**\nGames: " + (settings.gamesEnabled ? "On" : "Paused") + " · Currency: " + (settings.currencyEnabled ? "On" : "Paused"),
+      "**DAILY ECONOMY**\nDaily base: " + settings.dailyReward.toLocaleString("en-US") + " coins · Work range: " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US") + " coins",
+      "**ROLE REWARD BONUSES**\n" + roleBonusCount + " custom role bonus" + (roleBonusCount === 1 ? "" : "es") + " configured. Choose any role and set daily coins and/or gems.",
+      "**SERVER IDENTITY & APPEARANCE**\nName: " + profileName + " · Theme: **" + themeLabel + "**\n" + profileBio
     ],
     sectionButtons: [
       [
         { customId: "avero-config|toggle-games", label: settings.gamesEnabled ? "Pause games" : "Enable games" },
         { customId: "avero-config|toggle-currency", label: settings.currencyEnabled ? "Pause currency" : "Enable currency" }
       ],
-      [{ customId: "avero-config|games", label: "Edit rewards & limits" }],
+      [{ customId: "avero-config|games", label: "Edit reward amounts" }],
       [
-        { customId: "avero-config|roles", label: "Economy roles" },
+        { customId: "avero-config|role-bonuses", label: "Configure role bonuses" },
         { customId: "avero-config|reaction-perks", label: "Reaction perks" }
       ],
-      [
-        { customId: "avero-config|autoresponder", label: "Autoresponder" },
-        { customId: "avero-config|diagnostics", label: "Diagnostics" }
-      ],
-      [{ customId: "avero-config|profile", label: "Edit server profile" }],
       themeButtons
     ],
-    footer: "MANAGE SERVER REQUIRED · SERVER-SCOPED SETTINGS",
+    buttons: [
+      { customId: "avero-config|profile", label: "Edit server identity" },
+      { customId: "avero-config|autoresponder", label: "Autoresponder" },
+      { customId: "avero-config|diagnostics", label: "Diagnostics" }
+    ],
+    footer: "MANAGE SERVER REQUIRED · SAFE, SERVER-SCOPED CONTROLS",
     separators: true
   }));
 }
@@ -285,6 +308,24 @@ export async function handleConfigButton(interaction, prisma) {
   const parts = interaction.customId.split("|");
   const action = parts[1];
   const value = parts[2];
+  if (action === "role-bonuses") {
+    await interaction.deferUpdate();
+    await interaction.editReply(await buildRoleBonusesPanel(prisma, interaction.guildId, interaction.guild.name));
+    return true;
+  }
+  if (action === "bonus-add" || action === "bonus-remove") {
+    await interaction.reply({
+      content: action === "bonus-remove" ? "Choose the role whose bonus should be removed." : "Choose any regular server role to configure its daily coin and/or gem bonus.",
+      components: [roleSelectRow("avero-config-select|bonus-role|" + (action === "bonus-remove" ? "remove" : "edit"), "Select a server role")],
+      flags: MessageFlags.Ephemeral
+    });
+    return true;
+  }
+  if (action === "bonus-back") {
+    const settings = await getGuildSettings(prisma, interaction.guildId);
+    await interaction.update(buildConfigPanel(settings, interaction.guild.name));
+    return true;
+  }
   if (action === "diagnostics") {
     await interaction.deferUpdate();
     await interaction.editReply(await buildDiagnosticsPanel(prisma, interaction.guildId, interaction.guild.name));
@@ -389,6 +430,27 @@ export async function handleConfigModal(interaction, prisma) {
     return true;
   }
   const [, kind, modalRoleId] = interaction.customId.split("|");
+  if (kind === "role-bonus") {
+    const roleId = modalRoleId;
+    if (!ROLE_ID_PATTERN.test(roleId || "")) throw new Error("That role selection expired. Please choose the role again.");
+    const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
+    if (!role || role.id === interaction.guild.id || role.managed) throw new Error("Choose a regular server role that Avero can recognize.");
+    const parseBonus = (field) => {
+      const raw = interaction.fields.getTextInputValue(field).trim();
+      const value = Number(raw);
+      if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 0 || value > 100000) throw new Error("Coin and gem bonuses must be whole numbers from 0 to 100000.");
+      return value;
+    };
+    const coins = parseBonus("bonusCoins");
+    const gems = parseBonus("bonusGems");
+    if (coins === 0 && gems === 0) throw new Error("Set a coin bonus, a gem bonus, or both.");
+    const settings = await getGuildSettings(prisma, interaction.guildId);
+    const rules = (Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules : []).filter((rule) => rule.roleId !== roleId);
+    rules.push({ roleId, coins, gems });
+    await updateGuildSettings(prisma, interaction.guildId, { roleBonusRules: rules });
+    await interaction.reply({ content: "Saved daily bonus for " + role.toString() + ": **" + coins.toLocaleString("en-US") + " coins** and **" + gems.toLocaleString("en-US") + " gems**.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
   if (kind === "reaction-emoji") {
     const parts = interaction.customId.split("|");
     const isUser = parts[3] === "user";
@@ -486,6 +548,35 @@ export async function handleConfigSelect(interaction, prisma) {
   }
 
   const [, action, extra] = interaction.customId.split("|");
+  if (action === "bonus-role") {
+    const roleId = interaction.values?.[0];
+    const mode = extra;
+    if (!["edit", "remove"].includes(mode) || !ROLE_ID_PATTERN.test(roleId || "")) {
+      await interaction.update({ content: "That role selection was invalid.", components: [] });
+      return true;
+    }
+    const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
+    if (!role || role.id === interaction.guild.id || role.managed) {
+      await interaction.update({ content: "Choose a regular server role.", components: [] });
+      return true;
+    }
+    const settings = await getGuildSettings(prisma, interaction.guildId);
+    const rules = Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules : [];
+    if (mode === "remove") {
+      const next = rules.filter((rule) => rule.roleId !== roleId);
+      await updateGuildSettings(prisma, interaction.guildId, { roleBonusRules: next });
+      await interaction.update({ content: next.length === rules.length ? role.toString() + " did not have a configured bonus." : "Removed the daily reward bonus for " + role.toString() + ".", components: [] });
+      return true;
+    }
+    const existing = rules.find((rule) => rule.roleId === roleId);
+    const modal = new ModalBuilder().setCustomId("avero-config-modal|role-bonus|" + roleId).setTitle("Daily role bonus");
+    modal.addComponents(
+      textInput("bonusCoins", "Daily bonus coins (0–100000)", existing?.coins ?? 0, { required: true }),
+      textInput("bonusGems", "Daily bonus gems (0–100000)", existing?.gems ?? 0, { required: true })
+    );
+    await interaction.showModal(modal);
+    return true;
+  }
   if (action === "reaction-cancel" || action === "reaction-user-cancel") {
     await interaction.update({ content: "Reaction perk editing cancelled.", components: [] });
     return true;

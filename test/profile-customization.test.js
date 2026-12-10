@@ -53,7 +53,10 @@ test("profile card renderer returns a PNG and exposes the supported banner prese
   const png = await renderProfileCard({ username: "Avero Tester", banner: "aurora", badges: [{ name: "Glitch Gremlin", icon: "👾" }] });
   assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a");
   assert.ok(png.length > 1000);
-  assert.deepEqual(PROFILE_BANNERS, ["midnight", "aurora", "sunset", "forest", "ocean", "graphite", "cobalt", "rose", "ember", "frost"]);
+  assert.ok(PROFILE_BANNERS.includes("midnight"));
+  assert.ok(PROFILE_BANNERS.includes("amethyst"));
+  assert.ok(PROFILE_BANNERS.includes("champagne"));
+  assert.equal(PROFILE_BANNERS.length, 18);
 });
 
 test("animated profile cosmetics render valid looping GIF previews", async () => {
@@ -181,4 +184,50 @@ test("profile rendering serves an animated GIF when only an avatar decoration is
   const response = await renderProfilePayload(prisma, "guild-1", target, "user-1");
   assert.equal(response.files[0].name, "profile-card.gif");
   assert.equal(response.files[0].attachment.toString("ascii", 0, 6), "GIF89a");
+});
+
+
+test("static profile frames remain PNGs and keep the member identity outside the card", async () => {
+  const prisma = {
+    currencyAccount: { findUnique: async () => ({ balance: 0, gemBalance: 0, dailyStreak: 0 }) },
+    currencyPurchase: { findMany: async () => [{ itemId: "auric_sigil_frame" }] },
+    memberProfile: { findUnique: async () => ({ equippedFrameItemId: "auric_sigil_frame" }) },
+    currencyTransaction: { groupBy: async () => [] },
+    memberTitle: { findMany: async () => [] }
+  };
+  const target = {
+    id: "user-1",
+    username: "Tester",
+    globalName: "Tester",
+    displayAvatarURL: () => null
+  };
+  const response = await renderProfilePayload(prisma, "guild-1", target, "user-1");
+  assert.equal(response.files[0].name, "profile-card.png");
+  assert.equal(response.files[0].attachment.toString("hex", 0, 8), "89504e470d0a1a0a");
+  const header = response.components[0].toJSON().components
+    .filter((component) => component.type === 10)
+    .map((component) => component.content).join("\\n");
+  assert.match(header, /<@user-1>/);
+  assert.doesNotMatch(header, /Tester/);
+});
+
+
+test("profile style selector paginates all owned cosmetics within Discord's 25-option limit", async () => {
+  const { SHOP_ITEMS } = await import("../src/bot/shop-catalog.js");
+  const purchases = SHOP_ITEMS.filter((item) => item.effect === "profile_frame" || item.effect === "avatar_decoration")
+    .map((item) => ({ itemId: item.id }));
+  const prisma = {
+    currencyAccount: { findUnique: async () => ({ balance: 0, gemBalance: 0, dailyStreak: 0 }) },
+    currencyPurchase: { findMany: async () => purchases },
+    memberProfile: { findUnique: async () => ({}) },
+    currencyTransaction: { groupBy: async () => [] },
+    memberTitle: { findMany: async () => [] }
+  };
+  const target = { id: "user-1", username: "Tester", globalName: "Tester", displayAvatarURL: () => null };
+  const response = await renderProfilePayload(prisma, "guild-1", target);
+  const rows = response.components[0].toJSON().components.filter((component) => component.type === 1);
+  const styleMenu = rows.flatMap((row) => row.components).find((component) => component.custom_id === "avero|user-1|profile_style_select");
+  assert.ok(styleMenu);
+  assert.ok(styleMenu.options.length <= 25);
+  assert.ok(styleMenu.options.some((option) => option.value === "page:1"));
 });

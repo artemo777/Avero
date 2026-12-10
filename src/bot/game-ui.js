@@ -7,12 +7,12 @@ import { resolveMineTurn, MINE_SIZE, ORE_VALUES } from "./mine-core.js";
 import { createGameSession, getActiveGameSession, completeGameSession, settleGameSessionReward } from "../db/game-session-repository.js";
 import { THEME } from "../../averoui/theme.js";
 import { getAssetSymbol, getCollectibleAssetId, getRarityAssetId } from "../../averoui/assets.js";
-import { PROFILE_BANNERS, renderProfileCard, renderAnimatedProfileCard } from "../../averoui/profile-card.js";
 import { getServerEmoji } from "../../averoui/server-emojis.js";
 import { renderRegisteredAsset } from "../../averoui/render-asset.js";
 import { awardGameReward, claimDailyReward, claimScavengeReward, getCurrencyAccount, getCurrencyPurchases, purchaseCurrencyItem, recordGuessResult, recordGameResult } from "../db/currency-repository.js";
 import { equipProfileBadge, equipProfileFrame, getMemberProfile, unequipProfileBadge, unequipProfileFrame, updateProfileCustomization } from "../db/member-repository.js";
 import { renderProfilePayload, showProfileBioModal, PROFILE_ACCENTS, PROFILE_DECORATIONS, PROFILE_FRAME_IDS } from "./commands/profile.js";
+import { PROFILE_BANNERS, renderProfileCard, renderAnimatedProfileCard } from "../../averoui/profile-card.js";
 import { runJobShift } from "../db/work-repository.js";
 import { SHOP_ITEMS, SHOP_CATEGORIES, getWeeklyFeaturedItems } from "./shop-catalog.js";
 import { WORK_JOBS } from "./work-catalog.js";
@@ -106,22 +106,24 @@ export function createGamePanel({ title, description, sections = [], sectionButt
   if (separators && (sections.length || buttons.length)) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
   for (const [index, section] of sections.entries()) {
     const thumbnail = sectionThumbnails[index];
-    if (thumbnail) {
-      container.addSectionComponents(new SectionBuilder()
-        .addTextDisplayComponents(new TextDisplayBuilder().setContent(section))
-        .setThumbnailAccessory(new ThumbnailBuilder().setURL("attachment://" + thumbnail)));
+    const sectionButton = sectionButtons[index];
+    const makeButton = (entry) => {
+      const builder = new ButtonBuilder().setCustomId(entry.customId).setLabel(entry.label).setStyle(entry.style ?? ButtonStyle.Secondary);
+      const emoji = safeComponentEmoji(entry.emoji);
+      if (emoji) builder.setEmoji(emoji);
+      if (entry.disabled) builder.setDisabled(true);
+      return builder;
+    };
+    if (thumbnail || (sectionButton && !Array.isArray(sectionButton))) {
+      const sectionBuilder = new SectionBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
+      if (thumbnail) sectionBuilder.setThumbnailAccessory(new ThumbnailBuilder().setURL("attachment://" + thumbnail));
+      if (sectionButton && !Array.isArray(sectionButton)) sectionBuilder.setButtonAccessory(makeButton(sectionButton));
+      container.addSectionComponents(sectionBuilder);
     } else {
       container.addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
     }
-    const sectionRow = sectionButtons[index];
-    if (sectionRow?.length) {
-      const row = new ActionRowBuilder().addComponents(sectionRow.map((entry) => {
-        const builder = new ButtonBuilder().setCustomId(entry.customId).setLabel(entry.label).setStyle(ButtonStyle.Secondary);
-        const emoji = safeComponentEmoji(entry.emoji);
-        if (emoji) builder.setEmoji(emoji);
-        if (entry.disabled) builder.setDisabled(true);
-        return builder;
-      }));
+    if (Array.isArray(sectionButton) && sectionButton.length) {
+      const row = new ActionRowBuilder().addComponents(sectionButton.map(makeButton));
       container.addActionRowComponents(row);
     }
   }
@@ -162,40 +164,19 @@ async function collectibleArtwork(items, size = 192, animateCosmetics = false) {
     const isCosmetic = animateCosmetics && item.category === "cosmetics";
     const isAnimated = isCosmetic && item.animated !== false;
     const filename = "avero-collectible-" + index + (isAnimated ? ".gif" : ".png");
+    const previewOptions = {
+      username: "Avero Preview", renderScale: 0.25, previewFrames: 2,
+      title: item.name, banner: "midnight", frame: AVATAR_DECORATION_IDS.has(item.id) ? null : item.id,
+      avatarDecoration: AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
+      accentColor: 0x8b7cff, coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
+    };
     const image = isCosmetic
-      ? await renderCosmeticPreview(item, isAnimated)
+      ? (isAnimated ? await renderAnimatedProfileCard(previewOptions) : await renderProfileCard(previewOptions))
       : await renderRegisteredAsset(getCollectibleAssetId(item.id, item.category), size);
     filenames.push(filename);
     files.push(new AttachmentBuilder(image, { name: filename }));
   }
   return { filenames, files };
-}
-const cosmeticPreviewCache = new Map();
-
-async function renderCosmeticPreview(item, animated = true) {
-  const cacheKey = item.id + (animated ? ":gif" : ":png");
-  if (!cosmeticPreviewCache.has(cacheKey)) {
-    const options = {
-      username: "Avero Preview",
-      renderScale: 0.25,
-      previewFrames: 2,
-      title: item.name,
-      banner: "midnight",
-      frame: AVATAR_DECORATION_IDS.has(item.id) ? null : item.id,
-      avatarDecoration: AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
-      accentColor: 0x8b7cff,
-      coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
-    };
-    cosmeticPreviewCache.set(cacheKey, animated
-      ? renderAnimatedProfileCard(options)
-      : renderProfileCard(options));
-  }
-  try {
-    return await cosmeticPreviewCache.get(cacheKey);
-  } catch (error) {
-    cosmeticPreviewCache.delete(cacheKey);
-    throw error;
-  }
 }
 function safeComponentEmoji(value) {
   if (typeof value !== "string" || !value) return undefined;
@@ -378,8 +359,8 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
   const totalMarketValue = marketValue(items);
   const pageMarketValue = marketValue(pageItems);
   const collection = pageItems.length
-    ? pageItems.map((item) => collectibleIcon(item) + " **" + item.name + "** · " + item.rarity).join("\n")
-    : "No collectibles yet. Browse the shop to get your first one.";
+    ? pageItems.map((item) => collectibleIcon(item) + " **" + item.name + "** · " + item.rarity)
+    : ["No collectibles yet. Browse the shop to get your first one."];
   const progress = Math.round((items.length / SHOP_ITEMS.length) * 100);
   const completedSets = buildCollectionSetProgress(items.map((item) => item.id)).filter((set) => set.complete).length;
   const pageButtons = [
@@ -389,14 +370,16 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
     { ...button(userId, "collection_next", "›", String(Math.min(pageCount - 1, currentPage + 1))), disabled: currentPage === pageCount - 1 },
     { ...button(userId, "collection_last", "≫", String(pageCount - 1)), disabled: currentPage === pageCount - 1 }
   ];
-  const itemButtons = pageItems.map((item) => button(userId, "item", item.name, item.id + ":" + currentPage + ":inventory", ButtonStyle.Secondary, collectibleButtonEmoji(item.id)));
   return gamePayload(createGamePanel({
     title: "Your inventory",
     eyebrow: "COLLECTION",
     description: "**Total Market Value:** " + totalMarketValue.coins.toLocaleString("en-US") + " coins · " + totalMarketValue.gems.toLocaleString("en-US") + " gems\n**Page Market Value:** " + pageMarketValue.coins.toLocaleString("en-US") + " coins · " + pageMarketValue.gems.toLocaleString("en-US") + " gems",
-    sections: [collection, "**Collection progress:** " + items.length + "/" + SHOP_ITEMS.length + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3"],
+    sections: [...collection, "**Collection progress:** " + items.length + "/" + SHOP_ITEMS.length + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3"],
+    sectionButtons: [
+      ...pageItems.map((item) => button(userId, "item", "Details", item.id + ":" + currentPage + ":inventory", ButtonStyle.Secondary, collectibleButtonEmoji(item.id)))
+    ],
     color: items.length === SHOP_ITEMS.length ? THEME.colors.success : THEME.colors.primary,
-    buttons: [...itemButtons, ...pageButtons, button(userId, "collections", "Set atlas", "", ButtonStyle.Secondary, uiEmoji("collections", "🗺️")), button(userId, "shop", "Shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))],
+    buttons: [...pageButtons, button(userId, "collections", "Set atlas", "", ButtonStyle.Secondary, uiEmoji("collections", "🗺️")), button(userId, "shop", "Shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))],
     footer: "PAGE " + (currentPage + 1) + " OF " + pageCount,
     separators: true
   }));
@@ -465,23 +448,25 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
     try {
       const isCosmetic = item.category === "cosmetics";
       const isAnimated = isCosmetic && item.animated !== false;
+      const previewOptions = {
+        username: "Avero Preview", renderScale: 0.35, previewFrames: 4,
+        title: item.name, accentColor: 0x8b7cff,
+        frame: isCosmetic && !AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
+        avatarDecoration: isCosmetic && AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
+        badges: item.category === "badges" ? [{ name: item.name, icon: item.icon }] : [],
+        coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
+      };
       const previewBuffer = isCosmetic
-        ? await renderCosmeticPreview(item, isAnimated)
-        : await renderProfileCard({
-            username: "Avero Preview", title: item.name, accentColor: 0x8b7cff,
-            badges: [{ name: item.name, icon: item.icon }],
-            coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
-          });
-      previewFile = new AttachmentBuilder(previewBuffer, {
-        name: isCosmetic && isAnimated ? "avero-item-preview.gif" : "avero-item-preview.png"
-      });
+        ? (isAnimated ? await renderAnimatedProfileCard(previewOptions) : await renderProfileCard(previewOptions))
+        : await renderProfileCard(previewOptions);
+      previewFile = new AttachmentBuilder(previewBuffer, { name: isAnimated ? "avero-item-preview.gif" : "avero-item-preview.png" });
     } catch { previewFile = null; }
   }
   const panel = createGamePanel({
     title: collectibleIcon(item) + " " + item.name,
     eyebrow: "ITEM DETAILS",
-    sections: previewFile ? ["**Live item preview**\\nA sample profile card showing this collectible style."] : [],
-    sectionThumbnails: previewFile ? [previewFile.name] : [],
+    sections: previewFile ? ["**Live item preview**\nA sample profile card showing this collectible style."] : [],
+    sectionThumbnails: previewFile ? [item.category === "cosmetics" && item.animated !== false ? "avero-item-preview.gif" : "avero-item-preview.png"] : [],
     description: "### " + item.rarity + " COLLECTIBLE\n" + item.description + "\n\n" +
       (owned ? "✓ **In your collection**" : "◇ **Not collected yet**") + (equipped ? "\n✦ **Equipped badge**" : "") + (frameEquipped ? "\n▧ **Equipped profile frame**" : "") + (avatarDecorationEquipped ? "\n✧ **Equipped avatar decoration**" : "") +
       "\nCatalog price: **" + item.price.toLocaleString("en-US") + " " + (item.currency === "gems" ? "gems" : "coins") + "**" +
@@ -581,7 +566,10 @@ export async function runWork(prisma, guildId, userId) {
   return renderWork(result, userId);
 }
 export function renderDaily(result, userId, { reward = DAILY_REWARD, perk = null } = {}) {
-  const perkLine = perk?.dailyBonus ? "\n\n" + perk.flair + " perk: **+" + perk.dailyBonus + " coins**." : "";
+  const perkLabel = perk?.flair ?? (perk?.label ? perk.label + " role" : "Role");
+  const perkLine = perk?.dailyBonus
+    ? "\n\n" + perkLabel + " bonus: **+" + perk.dailyBonus + " coins**."
+    : "";
   if (!result.claimed) {
     const nextClaim = new Date(result.account.lastDailyAt.getTime() + DAILY_COOLDOWN_MS);
     return gamePayload(createGamePanel({
@@ -597,7 +585,8 @@ export function renderDaily(result, userId, { reward = DAILY_REWARD, perk = null
     title: "Daily claimed.",
     description: "## " + uiEmoji("win", "✨") + " +" + (result.amount ?? reward) + " coins" + (result.streakBonus ? " · +" + result.streakBonus + " streak bonus" : "") + "\nWallet: **" + result.account.balance.toLocaleString("en-US") + " coins**" +
       "\n🔥 Streak: **" + (result.dailyStreak ?? result.account.dailyStreak ?? 1) + " days**." +
-      (result.gemsAwarded ? "\n" + uiEmoji("gem-currency", "◆") + " **+" + result.gemsAwarded + " gem** · 7-day streak reward." : "") + perkLine +
+      (result.streakGems ? "\n" + uiEmoji("gem-currency", "◆") + " **+" + result.streakGems + " gem** · 7-day streak reward." : "") +
+      (result.roleBonusGems ? "\n" + uiEmoji("gem-currency", "◆") + " **+" + result.roleBonusGems + " bonus gems** · role reward." : "") + perkLine +
       "\n\nSee you tomorrow.",
     eyebrow: "DAILY DROP", color: THEME.colors.success,
     footer: uiEmoji("success", "✓") + " REWARD ADDED TO YOUR GLOBAL WALLET", buttons: navButtons(userId)
@@ -651,7 +640,7 @@ export function renderVault({ guess, challenge, won, reward, rewardsEnabled = tr
       : won && reward?.reason === "already_claimed"
         ? "\n\nYour Vault reward has already been claimed for today."
         : won && reward?.reason === "cooldown"
-          ? "\n\nVault solved! Your game reward cooldown is active." + (nextReward ? "\nNext reward: <t:" + Math.floor(nextReward.getTime() / 1000) + ":R>" : "")
+          ? "\n\nYour game reward cooldown is active. Try again after it expires."
           : won
             ? "\n\nVault solved! " + (nextReward ? "\nNext reward: <t:" + Math.floor(nextReward.getTime() / 1000) + ":R>" : "")
         : "\n\nNo coins lost. Your next Vault attempt is available at 00:00 UTC.";
@@ -917,6 +906,12 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     case "profile_style_select": {
       if (!interaction.isStringSelectMenu()) return unavailable();
       const [kind, itemId] = String(interaction.values[0] ?? "").split(":");
+      if (kind === "page") {
+        const nextPage = Number(itemId);
+        if (!Number.isSafeInteger(nextPage) || nextPage < 0) return unavailable();
+        payload = await renderProfilePayload(prisma, interaction.guildId, interaction.user, interaction.user.id, true, nextPage);
+        break;
+      }
       if (kind === "frame") {
         const result = itemId === "none"
           ? (await unequipProfileFrame(prisma, interaction.guildId, interaction.user.id), { equipped: true })

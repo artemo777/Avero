@@ -75,7 +75,7 @@ export async function settleGameSessionReward(prisma, guildId, userId, sessionId
   if (!Number.isSafeInteger(cooldownMs) || cooldownMs < 1) throw new TypeError("Game reward cooldown must be a positive safe integer.");
   validDate(now);
   const cooldownCutoff = new Date(now.getTime() - cooldownMs);
-  if (Number.isNaN(cooldownCutoff.getTime())) throw new TypeError("Game reward cooldown is out of range.");
+  if (Number.isNaN(cooldownCutoff.getTime())) throw new TypeError("Game reward cooldown must produce a valid cutoff date.");
   return prisma.$transaction(async (tx) => {
     const key = { guildId: GLOBAL_SCOPE_ID, userId };
     await tx.currencyAccount.upsert({ where: { guildId_userId: key }, create: key, update: {} });
@@ -95,7 +95,6 @@ export async function settleGameSessionReward(prisma, guildId, userId, sessionId
       data: { balance: { increment: amount }, lastGameRewardAt: now }
     });
     if (accountClaim.count === 0) {
-      // Keep the valid session available when its reward is blocked by cooldown.
       await tx.gameSession.updateMany({
         where: { id: sessionId, guildId, userId, status: "claimed" },
         data: { status: "active", completedAt: null }

@@ -52,6 +52,11 @@ test("command map rejects duplicate command names", () => {
   assert.throws(() => createCommandMap([pingCommand, pingCommand]), /Duplicate command name: ping/);
 });
 
+test("game UI Components V2 panels honor the requested accent color", () => {
+  const panel = createGamePanel({ title: "Accent test", description: "Test", color: THEME.colors.success }).toJSON();
+  assert.equal(panel.accent_color, THEME.colors.success);
+});
+
 test("ping command uses a compact shared AveroUI Components V2 panel", async () => {
   let response;
   await pingCommand.execute({
@@ -327,6 +332,7 @@ test("help command groups the real commands into a compact Components V2 panel",
 
 test("profile command combines wallet and collection data", async () => {
   let response;
+  const callOrder = [];
   const prisma = {
     currencyAccount: { findUnique: async () => ({ balance: 1250 }) },
     currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }] },
@@ -339,12 +345,14 @@ test("profile command combines wallet and collection data", async () => {
     guild: { name: "Test Server" },
     user: { id: "22345678901234567", username: "Ada", displayAvatarURL: () => null },
     options: { getUser: () => null },
-    reply: async (payload) => { response = payload; }
+    deferReply: async ({ flags }) => { callOrder.push("ack"); assert.equal(flags, MessageFlags.IsComponentsV2); },
+    editReply: async (payload) => { callOrder.push("edit"); response = payload; }
   }, { prisma });
 
+  assert.deepEqual(callOrder, ["ack", "edit"]);
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const text = panelText(response);
-  assert.match(text, /Ada/);
+  assert.match(text, /<@22345678901234567>/);
   assert.doesNotMatch(text, /Title|Frame/);
   assert.equal(response.files.length, 1);
   assert.deepEqual(response.files.map((file) => file.name), ["profile-card.png"]);
@@ -355,7 +363,7 @@ test("profile command combines wallet and collection data", async () => {
 });
 
 
-test("profile lists all owned badges but displays only the selected badge beside the username", async () => {
+test("profile lists all owned badges but displays only the selected medal beside the external identity header", async () => {
   let response;
   const prisma = {
     currencyAccount: { findUnique: async () => ({ balance: 250 }) },
@@ -369,7 +377,8 @@ test("profile lists all owned badges but displays only the selected badge beside
     guild: { name: "Test Server" },
     user: { id: "22345678901234567", username: "Ada", displayAvatarURL: () => null },
     options: { getUser: () => null },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+    editReply: async (payload) => { response = payload; }
   }, { prisma });
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
@@ -378,7 +387,7 @@ test("profile lists all owned badges but displays only the selected badge beside
   assert.match(panelText(response), /Archive Key/);
 });
 
-test("profile shows the actual equipped collectible artwork beside the username", async () => {
+test("profile shows the equipped collectible medal beside the external identity header", async () => {
   let response;
   const prisma = {
     currencyAccount: { findUnique: async () => ({ balance: 250 }) },
@@ -393,14 +402,15 @@ test("profile shows the actual equipped collectible artwork beside the username"
     guild: { name: "Test Server" },
     user: { id: "22345678901234567", username: "Ada", displayAvatarURL: () => null },
     options: { getUser: () => null },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+    editReply: async (payload) => { response = payload; }
   }, { prisma });
 
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   assert.equal(response.files.length, 1);
   assert.equal(response.files[0].name, "profile-card.png");
-  assert.match(panelText(response), /Ada/);
+  assert.match(panelText(response), /Avero Enamel Pin/);
 });
 
 test("profile editor selections persist and refresh accent, banner, frame, decoration, title, and badges", async () => {
@@ -447,7 +457,8 @@ test("profile editor selections persist and refresh accent, banner, frame, decor
     }, { prisma });
     assert.equal(handled, true);
     verify();
-    assert.equal(response.files[0].name, profile.equippedFrameItemId ? "profile-card.gif" : "profile-card.png");
+    const hasEquippedCosmetic = Boolean(profile.equippedFrameItemId || profile.equippedAvatarDecorationId);
+    assert.equal(response.files[0].name, hasEquippedCosmetic ? "profile-card.gif" : "profile-card.png");
     assert.deepEqual(response.attachments, []);
   }
 });
@@ -537,11 +548,6 @@ test("inventory renders globally unique component IDs on empty and populated pag
       .flatMap((row) => row.components.map((component) => component.custom_id));
     assert.equal(customIds.length, new Set(customIds).size);
   }
-});
-
-test("game UI Components V2 panels honor the requested accent color", () => {
-  const panel = createGamePanel({ title: "Accent test", description: "Test", color: THEME.colors.success }).toJSON();
-  assert.equal(panel.accent_color, THEME.colors.success);
 });
 
 test("shared Components V2 panel rejects duplicate custom IDs before Discord receives them", async () => {
@@ -667,9 +673,9 @@ test("config dashboard groups compact monochrome controls inside its Components 
   assert.equal(payload.flags, MessageFlags.IsComponentsV2);
   const panel = payload.components[0].toJSON();
   assert.equal(panel.type, 17);
-  assert.equal(panel.accent_color, THEME.colors.primary);
+  assert.equal(panel.accent_color, THEME.colors.success);
   const rows = panel.components.filter((component) => component.type === 1);
-  assert.equal(rows.length, 6);
+  assert.equal(rows.length, 5);
   const buttons = rows.flatMap((row) => row.components);
   assert.equal(buttons.length, 13);
   assert.ok(buttons.every((button) => button.style === 2));

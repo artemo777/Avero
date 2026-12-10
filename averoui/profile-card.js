@@ -18,11 +18,23 @@ const BANNERS = Object.freeze({
   cobalt: ["#0b1d38", "#174a7a", "#101a32"],
   rose: ["#321d30", "#653a59", "#211b32"],
   ember: ["#351c19", "#75402b", "#211b25"],
-  frost: ["#172a3b", "#46677d", "#202a3b"]
+  frost: ["#172a3b", "#46677d", "#202a3b"],
+  amethyst: ["#180f2e", "#633b83", "#241b42"],
+  lagoon: ["#062f38", "#087e8b", "#153b56"],
+  volcanic: ["#2b1017", "#a33b2d", "#321b27"],
+  royal: ["#17152f", "#59447b", "#211d3c"],
+  jade: ["#0b2b25", "#28745a", "#122f34"],
+  twilight: ["#171b3b", "#554b85", "#29203f"],
+  glacier: ["#102b40", "#5a9bb5", "#20334c"],
+  champagne: ["#30231d", "#9a7951", "#3b2b35"]
 });
 
 function colorHex(value) {
   return "#" + Math.max(0, Math.min(0xffffff, Number(value) || 0x8b7cff)).toString(16).padStart(6, "0");
+}
+function cosmeticColor(id, fallback) {
+  const hash = [...String(id ?? "")].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
+  return "hsl(" + (hash % 360) + " 76% 68%)";
 }
 function rounded(ctx, x, y, width, height, radius) {
   ctx.beginPath();
@@ -65,7 +77,8 @@ export async function renderProfileCard({
   collectionCount = 0,
   gamesPlayed = 0,
   dailyStreak = 0,
-  returnCanvas = false
+  showIdentity = true,
+  showBadges = true
 } = {}) {
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext("2d");
@@ -143,7 +156,7 @@ export async function renderProfileCard({
     cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff",
     solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf"
   };
-  ctx.strokeStyle = frame ? (frameColors[frame] ?? accent) : accent;
+  ctx.strokeStyle = frame ? (frameColors[frame] ?? cosmeticColor(frame, accent)) : accent;
   ctx.lineWidth = frame ? 13 : 7;
   ctx.beginPath(); ctx.arc(avatarX, avatarY, avatarR + 8, 0, Math.PI * 2); ctx.stroke();
   if (frame) {
@@ -169,6 +182,23 @@ export async function renderProfileCard({
       for (const [dx, dy] of [[-120, -72], [120, -72], [-120, 72], [120, 72]]) {
         ctx.beginPath(); ctx.arc(avatarX + dx, avatarY + dy, frame === "chibi_frame" ? 7 : 5, 0, Math.PI * 2); ctx.fill();
       }
+    } else {
+      const seed = [...String(frame)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+      ctx.fillStyle = frameColors[frame] ?? cosmeticColor(frame, accent);
+      ctx.strokeStyle = frameColors[frame] ?? cosmeticColor(frame, accent);
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 4; i++) {
+        const angle = i * Math.PI / 2 + (seed % 19) * Math.PI / 180;
+        const x = avatarX + Math.cos(angle) * 124;
+        const y = avatarY + Math.sin(angle) * 124;
+        ctx.beginPath();
+        if (seed % 2) {
+          ctx.moveTo(x, y - 10); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 9, y); ctx.closePath();
+        } else {
+          ctx.arc(x, y, 5 + seed % 4, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
     }
   }
 
@@ -192,8 +222,8 @@ export async function renderProfileCard({
 
   if (avatarDecoration) {
     ctx.save();
-    ctx.strokeStyle = accent;
-    ctx.fillStyle = accent;
+    ctx.strokeStyle = cosmeticColor(avatarDecoration, accent);
+    ctx.fillStyle = cosmeticColor(avatarDecoration, accent);
     ctx.lineWidth = 5;
     if (avatarDecoration === "halo_ring") {
       ctx.beginPath(); ctx.ellipse(avatarX, avatarY - 112, 58, 16, -0.12, 0, Math.PI * 2); ctx.stroke();
@@ -208,20 +238,38 @@ export async function renderProfileCard({
           ctx.fillRect(avatarX + side * (106 + i * 12), avatarY - 26 + i * 28, 12, 12);
         }
       }
+    } else {
+      const seed = [...String(avatarDecoration)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 4;
+      ctx.globalAlpha = 0.9;
+      ctx.beginPath();
+      ctx.ellipse(avatarX, avatarY - 2, 116 + seed % 13, 118 + seed % 9, (seed % 30) * Math.PI / 180, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const angle = (Math.PI / 2) * i + (seed % 17) * Math.PI / 180;
+        const x = avatarX + Math.cos(angle) * (120 + (seed % 9));
+        const y = avatarY + Math.sin(angle) * (120 + (seed % 7));
+        ctx.beginPath();
+        if (seed % 3 === 0) { ctx.moveTo(x, y - 10); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 8, y); ctx.closePath(); }
+        else { ctx.arc(x, y, 6 + seed % 4, 0, Math.PI * 2); }
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
 
   const textX = 330;
-  ctx.fillStyle = "#f7f8fc";
-  const safeName = String(username).slice(0, 48);
-  ctx.font = "700 " + fitText(ctx, safeName, 760, 58) + "px sans-serif";
-  ctx.textBaseline = "alphabetic";
-  ctx.fillText(safeName, textX, 220, 760);
-
-  ctx.fillStyle = "rgba(255,255,255,0.72)";
-  ctx.font = "500 23px sans-serif";
-  ctx.fillText(title ? String(title).slice(0, 46) : "No title equipped", textX + 2, 264);
+  if (showIdentity) {
+    ctx.fillStyle = "#f7f8fc";
+    const safeName = String(username).slice(0, 48);
+    ctx.font = "700 " + fitText(ctx, safeName, 760, 58) + "px sans-serif";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(safeName, textX, 220, 760);
+    ctx.fillStyle = "rgba(255,255,255,0.72)";
+    ctx.font = "500 23px sans-serif";
+    ctx.fillText(title ? String(title).slice(0, 46) : "No title equipped", textX + 2, 264);
+  }
 
 
   if (bio) {
@@ -260,32 +308,34 @@ export async function renderProfileCard({
     ctx.fillText(item.value, x + 16, statY + 54, 152);
   });
 
-  ctx.textAlign = "left";
-  ctx.fillStyle = "rgba(255,255,255,0.72)";
-  ctx.font = "700 15px sans-serif";
-  ctx.fillText("BADGE SHOWCASE", 68, 505);
-  ctx.fillStyle = "rgba(255,255,255,0.16)";
-  ctx.fillRect(68, 514, WIDTH - 136, 1);
-  const visibleBadges = badges.slice(0, 5);
-  if (!visibleBadges.length) {
-    ctx.fillStyle = "rgba(255,255,255,0.48)";
-    ctx.font = "500 17px sans-serif";
-    ctx.fillText("No badges showcased yet", 68, 548);
-  } else {
-    visibleBadges.forEach((badge, index) => {
-      const x = 68 + index * 214;
-      rounded(ctx, x, 526, 198, 52, 14);
-      ctx.fillStyle = "rgba(255,255,255,0.08)";
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255,255,255,0.13)";
-      ctx.stroke();
-      ctx.font = "600 16px sans-serif";
-      ctx.fillStyle = accent;
-      ctx.textBaseline = "middle";
-      ctx.fillText(String(badge.icon ?? "✦"), x + 14, 552);
-      ctx.fillStyle = "#f5f6fa";
-      ctx.fillText(String(badge.name).slice(0, 18), x + 42, 552, 140);
-    });
+  if (showBadges) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(255,255,255,0.72)";
+    ctx.font = "700 15px sans-serif";
+    ctx.fillText("BADGE SHOWCASE", 68, 505);
+    ctx.fillStyle = "rgba(255,255,255,0.16)";
+    ctx.fillRect(68, 514, WIDTH - 136, 1);
+    const visibleBadges = badges.slice(0, 5);
+    if (!visibleBadges.length) {
+      ctx.fillStyle = "rgba(255,255,255,0.48)";
+      ctx.font = "500 17px sans-serif";
+      ctx.fillText("No badges showcased yet", 68, 548);
+    } else {
+      visibleBadges.forEach((badge, index) => {
+        const x = 68 + index * 214;
+        rounded(ctx, x, 526, 198, 52, 14);
+        ctx.fillStyle = "rgba(255,255,255,0.08)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.13)";
+        ctx.stroke();
+        ctx.font = "600 16px sans-serif";
+        ctx.fillStyle = accent;
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(badge.icon ?? "✦"), x + 14, 552);
+        ctx.fillStyle = "#f5f6fa";
+        ctx.fillText(String(badge.name).slice(0, 18), x + 42, 552, 140);
+      });
+    }
   }
 
   // Profile frames now wrap the full card, not the avatar ring.
@@ -307,19 +357,18 @@ export async function renderProfileCard({
   ctx.fillStyle = "rgba(255,255,255,0.36)";
   ctx.font = "600 14px sans-serif";
   ctx.fillText("PLAY  /  EARN  /  COLLECT", WIDTH - 66, HEIGHT - 44);
-  return returnCanvas ? canvas : canvas.toBuffer("image/png");
+  return canvas.toBuffer("image/png");
 }
 
 export const PROFILE_BANNERS = Object.freeze(Object.keys(BANNERS));
 
 
 export async function renderAnimatedProfileCard(options = {}) {
-  // Reuse the already-rendered canvas directly. Encoding a PNG and decoding it
-  // again through loadImage can leave a pending native image-load promise in CI.
-  const image = await renderProfileCard({ ...options, returnCanvas: true });
+  const base = await renderProfileCard(options);
+  const image = await loadImage(base);
   const frameId = options.frame ?? options.avatarDecoration ?? "starlight_frame";
   const colorMap = { aurora_frame: "#70e4d0", nebula_cape: "#bd9cff", cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff", solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf", blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff", pixel_cape: "#a8b7ff", paper_crown: "#e8d7a6", comet_trail: "#ffad82", mossy_mug: "#9bd29c", cloud_specs: "#d5e8ff", moonlit_token: "#9bd5ff", prism_crown: "#f3d477" };
-  const accent = colorMap[frameId] ?? colorHex(options.accentColor);
+  const accent = colorMap[frameId] ?? cosmeticColor(frameId, colorHex(options.accentColor));
   const encoder = GIFEncoder();
   const frames = Number.isSafeInteger(options.previewFrames) ? Math.min(8, Math.max(2, options.previewFrames)) : 8;
   const gifWidth = 600, gifHeight = 310;
@@ -462,9 +511,25 @@ export async function renderAnimatedProfileCard(options = {}) {
         if (frameId === "pixel_wings") ctx.fillRect(x, y, 5, 5);
         else { ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill(); }
       }
+    } else {
+      const seed = [...String(frameId)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+      ctx.globalAlpha = 0.55 + Math.abs(Math.sin(phase + seed)) * 0.35;
+      ctx.lineWidth = 2 + (seed % 3);
+      for (let i = 0; i < 8; i++) {
+        const t = phase + i * Math.PI / 4 + seed;
+        const x = 300 + Math.cos(t) * (220 + (seed % 17));
+        const y = 155 + Math.sin(t) * (112 + (seed % 11));
+        ctx.beginPath();
+        if (seed % 2) {
+          ctx.moveTo(x - 5, y); ctx.lineTo(x, y - 7); ctx.lineTo(x + 5, y); ctx.lineTo(x, y + 7); ctx.closePath();
+        } else {
+          ctx.arc(x, y, 3 + (seed % 4), 0, Math.PI * 2);
+        }
+        ctx.stroke();
+      }
     }
     if (options.frame && options.avatarDecoration) {
-      const decorationColor = colorHex(options.accentColor);
+      const decorationColor = cosmeticColor(options.avatarDecoration, colorHex(options.accentColor));
       ctx.save();
       ctx.strokeStyle = decorationColor;
       ctx.fillStyle = decorationColor;
@@ -487,6 +552,15 @@ export async function renderAnimatedProfileCard(options = {}) {
             ctx.globalAlpha = 0.9 - i * 0.2;
             ctx.fillRect(86 + side * (46 + i * 9), 128 + i * 17 + Math.sin(phase + i) * 3, 5, 5);
           }
+        }
+      } else {
+        const seed = [...String(options.avatarDecoration)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+        for (let i = 0; i < 6; i++) {
+          const angle = phase + i * Math.PI / 3 + seed;
+          const x = 86 + Math.cos(angle) * (48 + seed % 9);
+          const y = 155 + Math.sin(angle) * (40 + seed % 7);
+          ctx.globalAlpha = 0.35 + Math.abs(Math.sin(phase + i + seed)) * 0.6;
+          ctx.beginPath(); ctx.arc(x, y, 3 + seed % 3, 0, Math.PI * 2); ctx.stroke();
         }
       }
       ctx.restore();
