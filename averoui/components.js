@@ -8,6 +8,7 @@ import { THEME } from "./theme.js";
 
 const TEXT_LIMIT = 4000;
 const MAX_SECTIONS = 6;
+const MAX_CONTAINER_CHILDREN = 10;
 
 function validateText(value, label, { optional = false } = {}) {
   if (optional && value === undefined) return undefined;
@@ -63,6 +64,11 @@ export function createPanel({
     }
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(content));
     return container;
+  }
+
+  const componentCount = blocks.length + Math.max(0, blocks.length - 1);
+  if (componentCount > MAX_CONTAINER_CHILDREN) {
+    throw new RangeError("A separated panel must contain no more than " + MAX_CONTAINER_CHILDREN + " container components.");
   }
 
   blocks.forEach((block, index) => {
