@@ -175,7 +175,10 @@ export async function answerAveroQuestion({ message, prompt: suppliedPrompt, use
     }
   }
 
-  const prompt = String(message.content ?? "").replace(/^avero\s*/i, "").trim().slice(0, 1800) || "What can you help me with?";
+  const rawPrompt = typeof suppliedPrompt === "string"
+    ? suppliedPrompt
+    : String(message?.content ?? "").replace(/^avero\\s*/i, "");
+  const prompt = rawPrompt.trim().slice(0, 1800) || "What can you help me with?";
   const systemInstruction = buildSystemInstruction(commands, memories);
   let contents = [{ role: "user", parts: [{ text: prompt }] }];
 
