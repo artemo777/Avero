@@ -57,7 +57,11 @@ export function createPanel({
 
   // One compact text display unless the caller explicitly asks for separators.
   if (!separators) {
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(blocks.join("\n\n")));
+    const content = blocks.join("\\n\\n");
+    if (content.length > TEXT_LIMIT) {
+      throw new RangeError("Combined panel text must be no more than " + TEXT_LIMIT + " characters.");
+    }
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(content));
     return container;
   }
 
