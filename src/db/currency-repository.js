@@ -331,11 +331,21 @@ export async function submitDailyVaultAttempt(
         create: key,
         update: {}
       });
+      const cooldownCutoff = new Date(now.getTime() - cooldownMs);
       const updated = await tx.currencyAccount.updateMany({
-        where: { ...key },
-        data: { balance: { increment: amount } }
+        where: {
+          ...key,
+          OR: [
+            { lastGameRewardAt: null },
+            { lastGameRewardAt: { lte: cooldownCutoff } }
+          ]
+        },
+        data: { balance: { increment: amount }, lastGameRewardAt: now }
       });
       const account = await tx.currencyAccount.findUnique({ where: { guildId_userId: key } });
+      if (updated.count === 0) {
+        return { submitted: true, reward: { awarded: false, reason: "cooldown", account } };
+      }
       if (updated.count !== 1) {
         throw new Error("Could not update the currency account for the Vault reward.");
       }
