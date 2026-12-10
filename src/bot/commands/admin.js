@@ -1,4 +1,6 @@
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
+import { loadFlaticonIconBuffer } from "../../../averoui/asset-loader.js";
+import { FLATICON_ICONS } from "../../../averoui/flaticon-icons.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { adjustAdminInventory } from "../../db/admin-economy-repository.js";
 import { getServerEmoji } from "../../../averoui/server-emojis.js";
@@ -13,6 +15,44 @@ function canManageEconomy(interaction) {
     permissions?.has(PermissionFlagsBits.Administrator) ||
     permissions?.has(PermissionFlagsBits.ManageGuild)
   );
+}
+
+export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffer) {
+  if (!guild?.emojis?.fetch || !guild?.emojis?.create) throw new TypeError("A server emoji manager is required.");
+  const existing = await guild.emojis.fetch();
+  const byName = new Map([...existing.values()].map((emoji) => [emoji.name, emoji]));
+  const names = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
+  const alreadyPresent = names.filter((name) => byName.has(name));
+  const created = [];
+  const failures = [];
+  for (const iconName of Object.keys(FLATICON_ICONS)) {
+    const emojiName = "avero_" + iconName.replaceAll("-", "_");
+    if (byName.has(emojiName)) continue;
+    try {
+      const attachment = await loadIcon(iconName);
+      if (attachment.length > 256000) {
+        throw new Error("GIF exceeds Discord's 256 KiB emoji upload limit; re-import an optimized icon ZIP.");
+      }
+      const emoji = await guild.emojis.create({
+        attachment,
+        name: emojiName,
+        reason: "Install Avero animated icon set supplied by the server owner"
+      });
+      created.push(emoji);
+      byName.set(emojiName, emoji);
+    } catch (error) {
+      failures.push({ name: emojiName, message: String(error?.message ?? error).slice(0, 180) });
+      break;
+    }
+  }
+  return {
+    expected: names.length,
+    existing: alreadyPresent.length,
+    created,
+    failures,
+    total: byName.size,
+    remaining: names.length - alreadyPresent.length - created.length
+  };
 }
 
 function response(content) {
@@ -33,6 +73,13 @@ export const adminCommand = Object.freeze({
           { type: 3, name: "action", description: "Grant or remove ownership.", required: true, choices: ITEM_ACTION_CHOICES },
           { type: 3, name: "item", description: "Shop item to change.", required: true, autocomplete: true },
           { type: 3, name: "reason", description: "Optional audit note.", required: false, max_length: 200 }
+        ]
+      },
+      {
+        type: 1, name: "emojis", description: "Install or inspect Avero's animated server emoji set.",
+        options: [
+          { type: 3, name: "action", description: "Inspect installed icons or upload missing ones.", required: true,
+            choices: [{ name: "Status", value: "status" }, { name: "Sync missing emojis", value: "sync" }] }
         ]
       },
       {
@@ -64,6 +111,43 @@ export const adminCommand = Object.freeze({
       return;
     }
     const subcommand = interaction.options.getSubcommand();
+    if (subcommand === "emojis") {
+      const action = interaction.options.getString("action", true);
+      const guild = interaction.guild;
+      if (!guild) {
+        await interaction.reply(response("Emoji management is only available inside a server."));
+        return;
+      }
+      const botMember = guild.members.me ?? await guild.members.fetchMe().catch(() => null);
+      if (!botMember?.permissions?.has(PermissionFlagsBits.ManageGuildExpressions)) {
+        await interaction.reply(response("Avero needs the Manage Expressions permission to upload server emojis."));
+        return;
+      }
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      if (action === "status") {
+        const emojis = await guild.emojis.fetch();
+        const expected = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
+        const installed = expected.filter((name) => emojis.some((emoji) => emoji.name === name));
+        await interaction.editReply(response(
+          "**Avero animated emoji status**\n" +
+          "Installed: **" + installed.length + "/" + expected.length + "**\n" +
+          "Missing: **" + (expected.length - installed.length) + "**\n" +
+          "Existing server emojis are left untouched."
+        ));
+        return;
+      }
+      const result = await syncFlaticonEmojis(guild);
+      const failure = result.failures[0];
+      await interaction.editReply(response(
+        "**Avero animated emoji sync**\n" +
+        "Already installed: **" + result.existing + "**\n" +
+        "Uploaded now: **" + result.created.length + "**\n" +
+        "Still missing: **" + result.remaining + "**" +
+        (failure ? "\nStopped at **" + failure.name + "**: " + failure.message : "") +
+        (result.remaining === 0 ? "\nAll Avero animated emojis are installed." : "\nNo existing emojis were deleted.")
+      ));
+      return;
+    }
     const target = interaction.options.getUser("member", true);
     const reason = interaction.options.getString("reason") ?? null;
 

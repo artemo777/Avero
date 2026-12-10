@@ -29,10 +29,11 @@ export async function claimDailyReward(
   prisma,
   guildId,
   userId,
-  { amount = 100, cooldownMs = 86_400_000, now = new Date() } = {}
+  { amount = 100, gemBonus = 0, cooldownMs = 86_400_000, now = new Date() } = {}
 ) {
   const key = currencyKey(guildId, userId);
   requirePositiveInteger(amount, "Daily reward amount");
+  if (!Number.isSafeInteger(gemBonus) || gemBonus < 0 || gemBonus > 100000) throw new TypeError("Daily gem bonus must be between 0 and 100000.");
   if (!Number.isSafeInteger(cooldownMs) || cooldownMs < 1) {
     throw new TypeError("Daily cooldown must be a positive safe integer.");
   }
@@ -69,7 +70,7 @@ export async function claimDailyReward(
       },
       data: {
         balance: { increment: totalReward },
-        ...(dailyStreak % 7 === 0 ? { gemBalance: { increment: 1 } } : {}),
+        ...((dailyStreak % 7 === 0 || gemBonus > 0) ? { gemBalance: { increment: (dailyStreak % 7 === 0 ? 1 : 0) + gemBonus } } : {}),
         lastDailyAt: now,
         dailyStreak
       }
@@ -85,16 +86,22 @@ export async function claimDailyReward(
     await tx.currencyTransaction.create({
       data: { ...key, amount: totalReward, currency: "coins", type: "daily", createdAt: now }
     });
-    const gemsAwarded = dailyStreak > 0 && dailyStreak % 7 === 0 ? 1 : 0;
-    if (gemsAwarded) {
+    const streakGems = dailyStreak > 0 && dailyStreak % 7 === 0 ? 1 : 0;
+    const gemsAwarded = streakGems + gemBonus;
+    if (streakGems) {
       await tx.currencyTransaction.create({
-        data: { ...key, amount: gemsAwarded, currency: "gems", type: "weekly_streak_gem", createdAt: now }
+        data: { ...key, amount: streakGems, currency: "gems", type: "weekly_streak_gem", createdAt: now }
+      });
+    }
+    if (gemBonus) {
+      await tx.currencyTransaction.create({
+        data: { ...key, amount: gemBonus, currency: "gems", type: "role_bonus_gems", createdAt: now }
       });
     }
     const finalAccount = gemsAwarded
       ? await tx.currencyAccount.findUnique({ where: { guildId_userId: key } })
       : account;
-    return { claimed: true, amount: totalReward, baseAmount: amount, streakBonus, account: finalAccount, dailyStreak, gemsAwarded };
+    return { claimed: true, amount: totalReward, baseAmount: amount, streakBonus, account: finalAccount, dailyStreak, gemsAwarded, streakGems, roleBonusGems: gemBonus };
   });
 }
 
@@ -235,6 +242,9 @@ export async function awardGameReward(
     throw new TypeError("now must be a valid Date.");
   }
   const cooldownCutoff = new Date(now.getTime() - cooldownMs);
+  if (Number.isNaN(cooldownCutoff.getTime())) {
+    throw new TypeError("Game reward cooldown must produce a valid cutoff date.");
+  }
 
   return prisma.$transaction(async (tx) => {
     await tx.currencyAccount.upsert({
@@ -332,6 +342,9 @@ export async function submitDailyVaultAttempt(
         update: {}
       });
       const cooldownCutoff = new Date(now.getTime() - cooldownMs);
+      if (Number.isNaN(cooldownCutoff.getTime())) {
+        throw new TypeError("Vault reward cooldown must produce a valid cutoff date.");
+      }
       const updated = await tx.currencyAccount.updateMany({
         where: {
           ...key,

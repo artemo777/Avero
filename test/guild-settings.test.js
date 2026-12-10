@@ -27,6 +27,7 @@ test("guild settings are created with safe defaults and remain server-scoped", a
   assert.equal(settings.dailyReward, 100);
   assert.equal(settings.workMinReward, 60);
   assert.equal(settings.workMaxReward, 120);
+  assert.deepEqual(settings.roleBonusRules, []);
   await assert.rejects(getGuildSettings(prisma, "not-a-guild"), /valid Discord server ID/);
 });
 
@@ -56,7 +57,7 @@ test("Funder, Booster and Voter perks use one highest-priority role", () => {
   const settings = { funderRoleId: "funder", boosterRoleId: "booster", voterRoleId: "voter" };
   const member = { roles: ["booster", "voter", "funder"] };
   assert.deepEqual(getRolePerk(settings, member), {
-    id: "funder", label: "Funder", dailyBonus: 15, flair: "✦ Funder"
+    id: "funder", label: "Funder", dailyBonus: 15, gemBonus: 0, coins: 15, gems: 0, flair: "✦ Funder"
   });
   assert.equal(getRolePerk(settings, { roles: ["booster", "voter"] }).dailyBonus, 10);
   assert.equal(getRolePerk(settings, { roles: ["voter"] }).id, "voter");
@@ -69,5 +70,24 @@ test("daily role bonus is added once and does not stack", () => {
   }, { roles: ["funder", "booster"] });
   assert.equal(result.amount, 115);
   assert.equal(result.perk.id, "funder");
+  assert.equal(result.gemBonus, 0);
   assert.throws(() => getDailyRewardForMember(0, {}, { roles: [] }), /positive safe integer/);
+});
+
+test("custom role bonuses support any role and both currencies without stacking", async () => {
+  const prisma = fakePrisma();
+  await getGuildSettings(prisma, "12345678901234567");
+  const saved = await updateGuildSettings(prisma, "12345678901234567", {
+    roleBonusRules: [{ roleId: "12345678901234568", coins: 25, gems: 2 }]
+  });
+  const perk = getDailyRewardForMember(100, saved, { roles: ["12345678901234568"] });
+  assert.equal(perk.amount, 125);
+  assert.equal(perk.gemBonus, 2);
+  assert.equal(perk.perk.id, "custom:12345678901234568");
+  await assert.rejects(updateGuildSettings(prisma, "12345678901234567", {
+    roleBonusRules: [{ roleId: "invalid", coins: 1, gems: 0 }]
+  }), /unique valid Discord role ID/);
+  await assert.rejects(updateGuildSettings(prisma, "12345678901234567", {
+    roleBonusRules: [{ roleId: "12345678901234568", coins: 0, gems: 0 }]
+  }), /must award coins, gems, or both/);
 });
