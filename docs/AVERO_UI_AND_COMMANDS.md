@@ -37,7 +37,7 @@ Do not assume a date-based shutdown without an official Discord policy notice.
   components where the installed discord.js version exposes them.
 - Use one compact Text Display for short content; add separators only when they
   improve scanning. Avoid tall, repetitive stacks.
-- Respect Discord's 4,000-character Text Display and 40-component message limits.
+- Respect Discord's 4,000-character Text Display, 10-child Container, and 40-component message limits.
 - A Components V2 message must set `MessageFlags.IsComponentsV2`; do not combine
   it with legacy `content` or `embeds`.
 - Use the shared `THEME`, semantic icon registry, and server emoji resolver.
@@ -47,6 +47,7 @@ Do not assume a date-based shutdown without an official Discord policy notice.
   untrusted user-provided text when inserting it into authored Markdown.
 - Every interactive action needs an owner/permission check where applicable,
   prompt acknowledgement, expiry/error handling, and a useful empty state.
+- Keep separators opt-in and validate that each Container stays within its 10-child limit.
 - Test the serialized payloads and handler behavior; do not rely on screenshots
   alone for correctness.
 
