@@ -165,7 +165,7 @@ async function collectibleArtwork(items, size = 192) {
     const isAnimated = isCosmetic && item.animated !== false;
     const filename = "avero-collectible-" + index + (isAnimated ? ".gif" : ".png");
     const previewOptions = {
-      username: "Avero Preview", renderScale: 0.35, previewFrames: 4,
+      username: "Avero Preview", renderScale: 0.25, previewFrames: 2,
       title: item.name, banner: "midnight", frame: AVATAR_DECORATION_IDS.has(item.id) ? null : item.id,
       avatarDecoration: AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
       accentColor: 0x8b7cff, coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
