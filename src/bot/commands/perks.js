@@ -14,17 +14,25 @@ export const perksCommand = Object.freeze({
     }
     const settings = await getGuildSettings(prisma, interaction.guildId);
     const perk = getRolePerk(settings, interaction.member);
+    const customBonuses = (Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules : [])
+      .map((rule) => "<@&" + rule.roleId + "> · +" + rule.coins.toLocaleString("en-US") + " coins · +" + rule.gems.toLocaleString("en-US") + " gems");
     const configured = [
-      settings.boosterRoleId ? getServerEmoji("vip", "↗") + " **Booster** · +10 daily coins" : null,
-      settings.funderRoleId ? getServerEmoji("reward-sparkle", "✦") + " **Funder** · +15 daily coins" : null,
-      settings.voterRoleId ? getServerEmoji("success", "▣") + " **Voter** · +10 daily coins" : null
+      ...customBonuses,
+      settings.boosterRoleId ? getServerEmoji("vip", "↗") + " **Booster** · +10 daily coins (legacy)" : null,
+      settings.funderRoleId ? getServerEmoji("reward-sparkle", "✦") + " **Funder** · +15 daily coins (legacy)" : null,
+      settings.voterRoleId ? getServerEmoji("success", "▣") + " **Voter** · +10 daily coins (legacy)" : null
     ].filter(Boolean);
+    const activeDescription = perk.id === "member"
+      ? "No role reward bonus is active right now."
+      : perk.id.startsWith("custom:")
+        ? "**Configured role bonus active** · +" + perk.coins.toLocaleString("en-US") + " coins and +" + perk.gems.toLocaleString("en-US") + " gems on your daily claim."
+        : "**" + perk.flair + "** is active · +" + perk.dailyBonus + " daily coins.";
     const payload = gamePayload(createGamePanel({
       title: getServerEmoji("vip", "⭐") + " Your perks",
       eyebrow: "ROLE PERKS",
-      description: perk.id === "member" ? "No role perk active right now." : "**" + perk.flair + "** is active · +" + perk.dailyBonus + " daily coins.",
+      description: activeDescription,
       sections: ["**Available in this server**\n" + (configured.length ? configured.join("\n") : "No role perks have been set up here yet.")],
-      footer: "HIGHEST ROLE PERK APPLIES • VIRTUAL COINS ONLY",
+      footer: "FIRST MATCHING CONFIGURED ROLE BONUS APPLIES • DAILY REWARDS",
       separators: true
     }));
     await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });

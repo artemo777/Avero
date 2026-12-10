@@ -1,7 +1,7 @@
 const DEFAULTS = Object.freeze({
   gamesEnabled: true, currencyEnabled: true, dailyReward: 100,
   workMinReward: 60, workMaxReward: 120,
-  boosterRoleId: null, funderRoleId: null, voterRoleId: null,
+  boosterRoleId: null, funderRoleId: null, voterRoleId: null, roleBonusRules: [],
   profileName: null, profileBio: null, profileTheme: "violet"
 });
 const ROLE_FIELDS = new Set(["boosterRoleId", "funderRoleId", "voterRoleId"]);
@@ -32,6 +32,16 @@ function validateSettings(input) {
     } else if (TEXT_LIMITS[field]) {
       if (value !== null && (typeof value !== "string" || value.length > TEXT_LIMITS[field])) throw new TypeError(field + " must be text up to " + TEXT_LIMITS[field] + " characters.");
       data[field] = value?.trim() || null;
+    } else if (field === "roleBonusRules") {
+      if (!Array.isArray(value) || value.length > 50) throw new TypeError("roleBonusRules must be an array of up to 50 role bonuses.");
+      const seen = new Set();
+      data[field] = value.map((rule) => {
+        if (!rule || typeof rule !== "object" || typeof rule.roleId !== "string" || !/^\d{17,20}$/.test(rule.roleId) || seen.has(rule.roleId)) throw new TypeError("Each role bonus needs a unique valid Discord role ID.");
+        seen.add(rule.roleId);
+        for (const currency of ["coins", "gems"]) if (!Number.isSafeInteger(rule[currency]) || rule[currency] < 0 || rule[currency] > 100000) throw new RangeError("Role bonuses must be between 0 and 100000.");
+        if (rule.coins === 0 && rule.gems === 0) throw new TypeError("A role bonus must award coins, gems, or both.");
+        return { roleId: rule.roleId, coins: rule.coins, gems: rule.gems };
+      });
     } else if (field === "profileTheme") {
       if (!THEMES.has(value)) throw new TypeError("Choose a supported Avero profile theme.");
       data[field] = value;

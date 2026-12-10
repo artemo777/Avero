@@ -97,6 +97,7 @@ model GuildSettings {
   boosterRoleId   String?
   funderRoleId    String?
   voterRoleId     String?
+  roleBonusRules  Json     @default("[]")
   profileName     String?
   profileBio      String?
   profileTheme    String   @default("violet")
