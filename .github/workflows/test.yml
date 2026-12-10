@@ -72,4 +72,4 @@ jobs:
       - name: Check JavaScript syntax
         run: npm run check
       - name: Run test suite
-        run: npm test -- --test-force-exit
+        run: npm test -- --test-force-exit --test-reporter=spec
