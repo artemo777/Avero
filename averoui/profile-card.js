@@ -65,10 +65,13 @@ export async function renderProfileCard({
   collectionCount = 0,
   gamesPlayed = 0,
   dailyStreak = 0,
-  returnCanvas = false
+  returnCanvas = false,
+  renderScale = 1
 } = {}) {
-  const canvas = createCanvas(WIDTH, HEIGHT);
+  const scale = Number.isFinite(renderScale) ? Math.min(1, Math.max(0.1, renderScale)) : 1;
+  const canvas = createCanvas(Math.max(1, Math.round(WIDTH * scale)), Math.max(1, Math.round(HEIGHT * scale)));
   const ctx = canvas.getContext("2d");
+  ctx.scale(scale, scale);
   const colors = BANNERS[banner] ?? BANNERS.midnight;
   const accent = colorHex(accentColor);
   let customBanner = false;
