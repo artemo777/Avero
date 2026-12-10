@@ -35,6 +35,14 @@ function createPrisma({ activity = {}, claimed = false, balance = 0 } = {}) {
       async findUnique() {
         return claimed || claims.length ? { contractId: "work_shift" } : null;
       },
+      async count({ where }) {
+        return claims.filter((claim) =>
+          claim.guildId === where.guildId &&
+          claim.userId === where.userId &&
+          claim.contractDate === where.contractDate &&
+          where.contractId.in.includes(claim.contractId)
+        ).length;
+      },
       async create({ data }) {
         if (claimed || claims.some((claim) => claim.contractId === data.contractId)) {
           const error = new Error("Unique constraint");
