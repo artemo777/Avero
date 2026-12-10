@@ -29,6 +29,14 @@ function createPrisma({ activity = {}, claimed = false, balance = 0 } = {}) {
       }
     },
     dailyContractClaim: {
+      async count({ where }) {
+        return claims.filter((claim) =>
+          claim.guildId === where.guildId &&
+          claim.userId === where.userId &&
+          claim.contractDate === where.contractDate &&
+          where.contractId.in.includes(claim.contractId)
+        ).length;
+      },
       async findMany() {
         return claimed ? [{ contractId: "work_shift" }] : claims;
       },
