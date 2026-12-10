@@ -9,7 +9,7 @@ import { setupCommand } from "../src/bot/commands/setup.js";
 import { helpCommand } from "../src/bot/commands/help.js";
 import { profileCommand, profileEditCommand, handleProfileBioModal } from "../src/bot/commands/profile.js";
 import { commands } from "../src/bot/commands/index.js";
-import { handleGameComponent, readComponentId, renderCollectionSets, renderGames, renderInventory, runCoinflip, runRps } from "../src/bot/game-ui.js";
+import { createGamePanel, handleGameComponent, readComponentId, renderCollectionSets, renderGames, renderInventory, runCoinflip, runRps } from "../src/bot/game-ui.js";
 import { buildConfigPanel } from "../src/bot/commands/config.js";
 
 test("bot configuration requires a token without exposing its value", () => {
@@ -537,6 +537,11 @@ test("inventory renders globally unique component IDs on empty and populated pag
       .flatMap((row) => row.components.map((component) => component.custom_id));
     assert.equal(customIds.length, new Set(customIds).size);
   }
+});
+
+test("game UI Components V2 panels honor the requested accent color", () => {
+  const panel = createGamePanel({ title: "Accent test", description: "Test", color: THEME.colors.success }).toJSON();
+  assert.equal(panel.accent_color, THEME.colors.success);
 });
 
 test("shared Components V2 panel rejects duplicate custom IDs before Discord receives them", async () => {
