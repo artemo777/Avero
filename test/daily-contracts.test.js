@@ -29,6 +29,7 @@ function createPrisma({ activity = {}, claimed = false, balance = 0 } = {}) {
       }
     },
     dailyContractClaim: {
+      async count() { return claims.length; },
       async findMany() {
         return claimed ? [{ contractId: "work_shift" }] : claims;
       },
