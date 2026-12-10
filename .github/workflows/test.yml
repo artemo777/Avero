@@ -71,5 +71,8 @@ jobs:
         run: node scripts/test-postgres-to-sqlite-migration.js
       - name: Check JavaScript syntax
         run: npm run check
+      - name: Isolate collection UI test hang
+        continue-on-error: true
+        run: node --test --test-force-exit --test-reporter=tap test/collection-ui.test.js
       - name: Run test suite
         run: npm test -- --test-force-exit --test-reporter=spec
