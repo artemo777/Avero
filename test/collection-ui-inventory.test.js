@@ -45,7 +45,13 @@ function allText(json) {
   ).join("\n");
 }
 function buttons(json) {
-  return json.components.filter((component) => component.type === 1).flatMap((row) => row.components);
+  const found = [];
+  const visit = (component) => {
+    if (component.type === 2) found.push(component);
+    for (const child of component.components ?? []) visit(child);
+  };
+  for (const component of json.components) visit(component);
+  return found;
 }
 
 test("inventory uses the compact Components V2 layout and exposes item details", async () => {
@@ -53,7 +59,7 @@ test("inventory uses the compact Components V2 layout and exposes item details",
   const json = panel(response);
   assert.match(allText(json), /Total Market Value/);
   assert.match(allText(json), /Page Market Value/);
-  assert.match(allText(json), /2\/41/);
+  assert.match(allText(json), /2\/95/);
   assert.equal(json.components.filter((component) => component.type === 14).length, 2);
   const itemButtons = buttons(json).filter((entry) => entry.custom_id.startsWith("avero|user-1|item|"));
   assert.equal(itemButtons.length, 2);
@@ -89,7 +95,7 @@ test("item detail shows owned state and does not offer a second purchase", async
   assert.match(allText(json), /Avero Enamel Pin/);
   assert.match(allText(json), /In your collection/);
   assert.equal(json.components.some((component) => component.type === 12), false);
-  assert.equal(response.files, undefined);
+  assert.equal(response.files?.length, 1, "item details should include the collectible preview attachment");
   assert.ok(!buttons(json).some((entry) => entry.custom_id === "avero|user-1|buy|neon_badge"));
 });
 
