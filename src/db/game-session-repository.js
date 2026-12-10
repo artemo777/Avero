@@ -99,8 +99,7 @@ export async function settleGameSessionReward(prisma, guildId, userId, sessionId
         where: { id: sessionId, guildId, userId, status: "claimed" },
         data: { status: "active", completedAt: null }
       });
-      const account = await tx.currencyAccount.findUnique({ where: { guildId_userId: key } });
-      return { awarded: false, reason: "cooldown", account };
+      return { awarded: false, reason: "cooldown" };
     }
     if (accountClaim.count !== 1) throw new Error("Could not update the currency account for the game reward.");
     await tx.currencyTransaction.create({ data: { ...key, amount, type, createdAt: now } });
