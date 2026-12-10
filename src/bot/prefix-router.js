@@ -214,7 +214,7 @@ export async function handleAveroPrefixMessage(message, commands) {
         await interaction.reply({ content: "Currency is paused by this server's admins." });
         return true;
       }
-      await command.execute(interaction, { prisma, settings });
+      await command.execute(interaction, { prisma, settings, commands });
       return true;
     } catch (error) {
       const text = error instanceof TypeError || error instanceof RangeError
