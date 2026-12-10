@@ -20,7 +20,8 @@ jobs:
   test:
     name: Node.js ${{ matrix.node-version }} tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # The full serial test suite needs more than 20 minutes on hosted runners.
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:16
