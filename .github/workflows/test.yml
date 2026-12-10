@@ -7,9 +7,11 @@ on:
     branches: [main, "migration/**"]
   workflow_dispatch:
 
+# Keep every run independent. A newer push must not terminate an active test
+# run while GitHub is still reporting older PR runs as active.
 concurrency:
-  group: avero-ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.sha }}
-  cancel-in-progress: true
+  group: avero-ci-run-${{ github.run_id }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
