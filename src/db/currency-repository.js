@@ -235,8 +235,15 @@ export async function awardGameReward(
   if (typeof type !== "string" || !/^[a-z][a-z0-9_]{0,39}$/.test(type)) {
     throw new TypeError("Game reward type must be a simple lowercase identifier.");
   }
+  if (!Number.isSafeInteger(cooldownMs) || cooldownMs < 1) {
+    throw new TypeError("Game reward cooldown must be a positive safe integer.");
+  }
   if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
     throw new TypeError("now must be a valid Date.");
+  }
+  const cooldownCutoff = new Date(now.getTime() - cooldownMs);
+  if (Number.isNaN(cooldownCutoff.getTime())) {
+    throw new TypeError("Game reward cooldown must produce a valid cutoff date.");
   }
 
   return prisma.$transaction(async (tx) => {
@@ -246,8 +253,14 @@ export async function awardGameReward(
       update: {}
     });
     const updated = await tx.currencyAccount.updateMany({
-      where: { ...key },
-      data: { balance: { increment: amount } }
+      where: {
+        ...key,
+        OR: [
+          { lastGameRewardAt: null },
+          { lastGameRewardAt: { lte: cooldownCutoff } }
+        ]
+      },
+      data: { balance: { increment: amount }, lastGameRewardAt: now }
     });
     const account = await tx.currencyAccount.findUnique({
       where: { guildId_userId: key }
@@ -328,11 +341,24 @@ export async function submitDailyVaultAttempt(
         create: key,
         update: {}
       });
+      const cooldownCutoff = new Date(now.getTime() - cooldownMs);
+      if (Number.isNaN(cooldownCutoff.getTime())) {
+        throw new TypeError("Vault reward cooldown must produce a valid cutoff date.");
+      }
       const updated = await tx.currencyAccount.updateMany({
-        where: { ...key },
-        data: { balance: { increment: amount } }
+        where: {
+          ...key,
+          OR: [
+            { lastGameRewardAt: null },
+            { lastGameRewardAt: { lte: cooldownCutoff } }
+          ]
+        },
+        data: { balance: { increment: amount }, lastGameRewardAt: now }
       });
       const account = await tx.currencyAccount.findUnique({ where: { guildId_userId: key } });
+      if (updated.count === 0) {
+        return { submitted: true, reward: { awarded: false, reason: "cooldown", account } };
+      }
       if (updated.count !== 1) {
         throw new Error("Could not update the currency account for the Vault reward.");
       }
