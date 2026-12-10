@@ -645,8 +645,10 @@ export function renderVault({ guess, challenge, won, reward, rewardsEnabled = tr
       ? "\n\nVault solved! Currency rewards are paused in this server, so no coins were added."
       : won && reward?.reason === "already_claimed"
         ? "\n\nYour Vault reward has already been claimed for today."
-        : won
-          ? "\n\nVault solved! " + (nextReward ? "\nNext reward: <t:" + Math.floor(nextReward.getTime() / 1000) + ":R>" : "")
+        : won && reward?.reason === "cooldown"
+          ? "\n\nYour game reward cooldown is active. Try again after it expires."
+          : won
+            ? "\n\nVault solved! " + (nextReward ? "\nNext reward: <t:" + Math.floor(nextReward.getTime() / 1000) + ":R>" : "")
         : "\n\nNo coins lost. Your next Vault attempt is available at 00:00 UTC.";
   return gamePayload(createGamePanel({
     title: won ? "Vault unlocked" : uiEmoji("error", "🔒") + " Vault stays locked",
