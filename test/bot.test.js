@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
+import { THEME } from "../averoui/index.js";
 import { createCommandMap, getCommandDefinitions } from "../src/bot/command-registry.js";
 import { loadBotConfig, requireApplicationId } from "../src/bot/config.js";
 import { pingCommand } from "../src/bot/commands/ping.js";
@@ -62,7 +63,7 @@ test("ping command uses a compact shared AveroUI Components V2 panel", async () 
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const panel = response.components[0].toJSON();
   assert.equal(panel.type, 17);
-  assert.equal(panel.accent_color, 0x3A3D45);
+  assert.equal(panel.accent_color, THEME.colors.success);
   assert.equal(panel.components.length, 1);
   assert.match(panel.components[0].content, /Pong/);
   assert.match(panel.components[0].content, /Interaction/);
@@ -188,7 +189,7 @@ test("global command list includes new economy features and has no duplicate nam
   assert.ok(names.includes("autoresponder"));
   assert.ok(names.includes("perks"));
   assert.ok(names.includes("titles"));
-  assert.equal(names.length, 27);
+  assert.equal(names.length, 28);
   assert.ok(names.includes("rep"));
   assert.ok(names.includes("collections"));
   assert.ok(names.includes("setup"));
@@ -373,7 +374,7 @@ test("profile lists all owned badges but displays only the selected badge beside
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   assert.equal(response.files.length, 1);
-  assert.equal(response.files[0].name, "profile-card.png");
+  assert.equal(response.files[0].name, "profile-card.gif");
   assert.match(panelText(response), /Archive Key/);
 });
 
