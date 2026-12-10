@@ -74,5 +74,21 @@ jobs:
         run: node scripts/test-postgres-to-sqlite-migration.js
       - name: Check JavaScript syntax
         run: npm run check
+      - name: Isolate collection inventory test cases
+        continue-on-error: true
+        run: |
+          set +e
+          for pattern in \
+            "inventory uses the compact Components V2 layout" \
+            "inventory paginates at five items" \
+            "item detail shows owned state" \
+            "avatar decoration details show equipped state" \
+            "unowned item details ignore stale equipped profile references"
+          do
+            echo "::group::Inventory diagnostic: $pattern"
+            node --test --test-name-pattern="$pattern" test/collection-ui-inventory.test.js
+            echo "Diagnostic exit code: $?"
+            echo "::endgroup::"
+          done
       - name: Run test suite
         run: npm test
