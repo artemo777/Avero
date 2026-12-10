@@ -64,7 +64,8 @@ export async function renderProfileCard({
   coins = 0,
   collectionCount = 0,
   gamesPlayed = 0,
-  dailyStreak = 0
+  dailyStreak = 0,
+  returnCanvas = false
 } = {}) {
   const canvas = createCanvas(WIDTH, HEIGHT);
   const ctx = canvas.getContext("2d");
@@ -306,15 +307,16 @@ export async function renderProfileCard({
   ctx.fillStyle = "rgba(255,255,255,0.36)";
   ctx.font = "600 14px sans-serif";
   ctx.fillText("PLAY  /  EARN  /  COLLECT", WIDTH - 66, HEIGHT - 44);
-  return canvas.toBuffer("image/png");
+  return returnCanvas ? canvas : canvas.toBuffer("image/png");
 }
 
 export const PROFILE_BANNERS = Object.freeze(Object.keys(BANNERS));
 
 
 export async function renderAnimatedProfileCard(options = {}) {
-  const base = await renderProfileCard(options);
-  const image = await loadImage(base);
+  // Reuse the already-rendered canvas directly. Encoding a PNG and decoding it
+  // again through loadImage can leave a pending native image-load promise in CI.
+  const image = await renderProfileCard({ ...options, returnCanvas: true });
   const frameId = options.frame ?? options.avatarDecoration ?? "starlight_frame";
   const colorMap = { aurora_frame: "#70e4d0", nebula_cape: "#bd9cff", cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff", solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf", blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff", pixel_cape: "#a8b7ff", paper_crown: "#e8d7a6", comet_trail: "#ffad82", mossy_mug: "#9bd29c", cloud_specs: "#d5e8ff", moonlit_token: "#9bd5ff", prism_crown: "#f3d477" };
   const accent = colorMap[frameId] ?? colorHex(options.accentColor);
