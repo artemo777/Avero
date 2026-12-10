@@ -265,7 +265,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
     const commandStartedAt = Date.now();
-    await command.execute(interaction, { prisma, settings });
+    await command.execute(interaction, { prisma, settings, commands });
     log.info("/" + interaction.commandName, ((Date.now() - commandStartedAt) + "ms"), "guild:" + interaction.guildId);
   } catch (error) {
     console.error("Command execution failed (" + interaction.commandName + "):", error);
