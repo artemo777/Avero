@@ -208,7 +208,20 @@ export async function handleAutoresponderPanelModal(i, prisma) {
     } else {
       const current = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((r) => r.id === id);
       if (!current) throw new Error("That rule no longer exists.");
-      await updateAutoResponseRule(prisma, i.guildId, id, { ...valid, randomResponses: data.randomResponses });
+      await updateAutoResponseRule(prisma, i.guildId, id, {
+        ...valid,
+        cooldownSeconds: current.cooldownSeconds,
+        perUserCooldownSeconds: current.perUserCooldownSeconds,
+        priority: current.priority,
+        deleteAfterSeconds: current.deleteAfterSeconds,
+        caseSensitive: current.caseSensitive,
+        stopOnMatch: current.stopOnMatch,
+        allowedChannelIds: current.allowedChannelIds,
+        ignoredChannelIds: current.ignoredChannelIds,
+        allowedRoleIds: current.allowedRoleIds,
+        ignoredRoleIds: current.ignoredRoleIds,
+        randomResponses: data.randomResponses ?? []
+      });
       await i.reply(fail("Updated **" + valid.name + "**."));
     }
     return true;
