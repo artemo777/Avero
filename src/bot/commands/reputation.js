@@ -5,6 +5,7 @@ import {
 import {
   giveReputation, getReputationSummary, getReputationHistory
 } from "../../db/reputation-repository.js";
+import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 
 const DARK = 0x343840;
 const fmt = (value) => Number(value ?? 0).toLocaleString("en-US");
@@ -13,14 +14,14 @@ const repId = (action, targetId = "") => ["avero-rep", action, targetId].filter(
 function profilePayload(target, summary, note = "") {
   const embed = new EmbedBuilder()
     .setColor(DARK)
-    .setAuthor({ name: "AVERO • REPUTATION" })
+    .setAuthor({ name: getFlaticonEmoji("heart", "♥") + " AVERO • REPUTATION" })
     .setTitle((target.globalName ?? target.username) + "'s reputation")
     .setDescription([
       note,
       "**" + fmt(summary.net) + "** net reputation",
       "",
-      "🟩 Positive received: **" + fmt(summary.positive) + "**",
-      "🟥 Negative received: **" + fmt(summary.negative) + "**",
+      getFlaticonEmoji("thumbs-up", "🟩") + " Positive received: **" + fmt(summary.positive) + "**",
+      getFlaticonEmoji("warning", "🟥") + " Negative received: **" + fmt(summary.negative) + "**",
       "Total votes: **" + fmt(summary.total) + "**"
     ].filter(Boolean).join("\n"))
     .setThumbnail(target.displayAvatarURL({ size: 128 }))
@@ -35,13 +36,13 @@ function profilePayload(target, summary, note = "") {
 
 function historyPayload(target, history) {
   const lines = history.length ? history.map((vote) =>
-    (vote.value > 0 ? "🟩 **+1**" : "🟥 **−1**") +
+    (vote.value > 0 ? getFlaticonEmoji("thumbs-up", "🟩") + " **+1**" : getFlaticonEmoji("warning", "🟥") + " **−1**") +
     " from <@" + vote.giverId + ">" +
     (vote.reason ? " — " + vote.reason : "") +
     " · <t:" + Math.floor(vote.createdAt.getTime() / 1000) + ":R>"
   ) : ["No reputation activity yet."];
   return {
-    embeds: [new EmbedBuilder().setColor(DARK).setAuthor({ name: "AVERO • REPUTATION HISTORY" })
+    embeds: [new EmbedBuilder().setColor(DARK).setAuthor({ name: getFlaticonEmoji("heart", "♥") + " AVERO • REPUTATION HISTORY" })
       .setTitle((target.globalName ?? target.username) + "'s recent reputation")
       .setDescription(lines.join("\n").slice(0, 4000))
       .setFooter({ text: "Showing the latest " + history.length + " reputation votes" })],
@@ -72,8 +73,8 @@ async function getTargetUser(interaction, optionName = "member") {
 function reputationConfirmation(giver, target, value, reason = null) {
   const positive = value > 0;
   return { embeds: [new EmbedBuilder().setColor(positive ? 0x38b779 : 0xc65c67)
-    .setAuthor({ name: "AVERO • REPUTATION UPDATE" })
-    .setTitle(positive ? "Reputation awarded" : "Reputation recorded")
+    .setAuthor({ name: (positive ? getFlaticonEmoji("heart", "♥") : getFlaticonEmoji("warning", "⚠️")) + " AVERO • REPUTATION UPDATE" })
+    .setTitle((positive ? getFlaticonEmoji("thumbs-up", "✓") : getFlaticonEmoji("warning", "⚠️")) + " " + (positive ? "Reputation awarded" : "Reputation recorded"))
     .setDescription((positive ? "A positive reputation point has been awarded to " : "A negative reputation point has been recorded for ") + target + ".")
     .addFields(
       { name: "Given by", value: giver.toString(), inline: true },
