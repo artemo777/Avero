@@ -12,6 +12,7 @@ import { handleMoneyRequestButton } from "./bot/ask-ui.js";
 import { handleAutoReactionMessage } from "./bot/auto-reactions.js";
 import { handleAutoResponseMessage } from "./bot/autoresponder/engine.js";
 import { handleMemberMessageMilestone } from "./bot/autoresponder/milestones.js";
+import { handleAutoresponderPanelButton, handleAutoresponderPanelSelect, handleAutoresponderPanelModal } from "./bot/autoresponder/panel.js";
 import { handleProfileBioModal } from "./bot/commands/profile.js";
 import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
@@ -158,6 +159,26 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
       return;
     }
+    if (interaction.isButton() && interaction.customId.startsWith("avero-autoresponder|")) {
+      try { await handleAutoresponderPanelButton(interaction, getPrismaClient()); }
+      catch (error) {
+        console.error("Autoresponder panel button failed:", error);
+        const payload = { content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't process that autoresponder action.", flags: MessageFlags.Ephemeral };
+        if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+        else await interaction.reply(payload).catch(() => {});
+      }
+      return;
+    }
+    if ((interaction.isStringSelectMenu()) && interaction.customId.startsWith("avero-autoresponder|")) {
+      try { await handleAutoresponderPanelSelect(interaction, getPrismaClient()); }
+      catch (error) {
+        console.error("Autoresponder panel selection failed:", error);
+        const payload = { content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't process that autoresponder selection.", flags: MessageFlags.Ephemeral };
+        if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+        else await interaction.reply(payload).catch(() => {});
+      }
+      return;
+    }
     if (interaction.isButton() && interaction.customId.startsWith("avero-config|")) {
       try {
         await handleConfigButton(interaction, getPrismaClient());
@@ -223,6 +244,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } catch (error) {
       console.error("Profile bio update failed:", error);
       const payload = { content: "Avero couldn't save your profile bio. Please try again.", flags: MessageFlags.Ephemeral };
+      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      else await interaction.reply(payload).catch(() => {});
+    }
+    return;
+  }
+  if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-autoresponder|")) {
+    try { await handleAutoresponderPanelModal(interaction, getPrismaClient()); }
+    catch (error) {
+      console.error("Autoresponder panel modal failed:", error);
+      const payload = { content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't save that autoresponder setting.", flags: MessageFlags.Ephemeral };
       if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }

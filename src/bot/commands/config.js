@@ -240,7 +240,6 @@ export function buildConfigPanel(settings, guildName) {
     ],
     buttons: [
       { customId: "avero-config|profile", label: "Edit server identity" },
-      { customId: "avero-config|autoresponder", label: "Autoresponder" },
       { customId: "avero-config|diagnostics", label: "Diagnostics" }
     ],
     footer: "MANAGE SERVER REQUIRED · SAFE, SERVER-SCOPED CONTROLS",
@@ -352,29 +351,6 @@ export async function handleConfigButton(interaction, prisma) {
     await updateGuildSettings(prisma, interaction.guildId, { [field]: !settings[field] });
     const next = await getGuildSettings(prisma, interaction.guildId);
     await interaction.update(buildConfigPanel(next, interaction.guild.name));
-    return true;
-  }
-  if (action === "autoresponder") {
-    await interaction.update(gamePayload(createGamePanel({
-      title: "Autoresponder",
-      eyebrow: "AVERO • CONFIG",
-      description: "Create automatic server responses with /autoresponder. Manage Server is required.",
-      color: THEME.colors.primary,
-      sections: [
-        "**RULE MANAGEMENT**\n/autoresponder guide · Learn triggers and response setup\n/autoresponder add · Create a rule\n/autoresponder list · View rules and statistics\n/autoresponder logs · Recent execution history\n/autoresponder edit · Change a rule\n/autoresponder toggle · Enable or pause a rule\n/autoresponder remove · Delete a rule\n/autoresponder test · Preview a response",
-        "**ADVANCED OPTIONS**\nExact / contains / starts with / ends with matching, attachment and mention triggers, text / embed / reply / random / DM responses, placeholders, role and channel filters, priority, cooldowns and response deletion.",
-        "**MESSAGE MILESTONES**\n/autoresponder milestones set · Set a 5k–100k celebration\n/autoresponder milestones list · View all 20 thresholds\n/autoresponder milestones toggle / remove / test · Manage announcements",
-        "**IMPORTANT**\nEnable the Message Content Intent for Avero in the Discord Developer Portal. The bot also needs Send Messages; Embed Links is required for embed responses."
-      ],
-      buttons: [{ customId: "avero-config|autoresponder-back", label: "Back to config", style: ButtonStyle.Secondary }],
-      footer: "MANAGE SERVER REQUIRED • ONLY AFFECTS THIS SERVER",
-      separators: true
-    })));
-    return true;
-  }
-  if (action === "autoresponder-back") {
-    const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.update(buildConfigPanel(settings, interaction.guild.name));
     return true;
   }
   if (action === "reaction-perks") {
