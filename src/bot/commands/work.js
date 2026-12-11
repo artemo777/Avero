@@ -1,5 +1,5 @@
 import { MessageFlags } from "discord.js";
-import { createGamePanel, gamePayload, renderWorkJobsPage } from "../game-ui.js";
+import { createGamePanel, gamePayload, renderPromotionAnnouncement, renderWorkJobsPage } from "../game-ui.js";
 import { getCurrencyPurchases } from "../../db/currency-repository.js";
 import { WORK_JOBS, WORK_PROMOTION_THRESHOLDS } from "../work-catalog.js";
 import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
@@ -66,7 +66,10 @@ export const workCommand = Object.freeze({
           (result.promoted ? "\n\n" + getFlaticonEmoji("rocket", "★") + " Promotion earned! Your next shift pays more." : "")
         : result.reason === "not_employed" ? "Apply for a career first with /work list."
           : "Next shift <t:" + Math.floor(result.nextAt.getTime() / 1000) + ":R>.";
-      return interaction.reply(panel(result.worked ? "Shift complete" : "Work unavailable", description));
+      await interaction.reply(panel(result.worked ? "Shift complete" : "Work unavailable", description));
+      const promotionAnnouncement = renderPromotionAnnouncement(result, interaction.user.id);
+      if (promotionAnnouncement) await interaction.followUp(promotionAnnouncement);
+      return;
     }
   }
 });
