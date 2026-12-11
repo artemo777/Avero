@@ -1,6 +1,7 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, ContainerBuilder, Events, GatewayIntentBits, MessageFlags, TextDisplayBuilder } from "discord.js";
 import { createEmbed, ICONS, THEME, setServerEmojis, listServerEmojis } from "../averoui/index.js";
 import { createCommandMap } from "./bot/command-registry.js";
+import { registerSlashCommands } from "./bot/register-slash-commands.js";
 import { commands } from "./bot/commands/index.js";
 import { loadBotConfig } from "./bot/config.js";
 import { getPrismaClient, disconnectPrismaClient } from "./db/client.js";
@@ -29,6 +30,14 @@ try {
 }
 
 const commandMap = createCommandMap(commands);
+try {
+  const registration = await registerSlashCommands({ config, commands, logger: log });
+  log.ok("Slash-command sync verified:", registration.registeredCount, "global commands");
+} catch (error) {
+  console.error("Slash-command registration failed; Avero will not start with an out-of-date command list.");
+  console.error(error?.message ?? error);
+  process.exit(1);
+}
 let serverEmojiRefresh = Promise.resolve();
 const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
 const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks"]);
