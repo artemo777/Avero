@@ -270,7 +270,7 @@ export async function handleAutoresponderPanelModal(i, prisma) {
       const number = (field, min, max) => {
         const raw = i.fields.getTextInputValue(field).trim();
         const value = Number(raw);
-        if (!/^\\d+$/.test(raw) && !(field === "priority" && /^-?\\d+$/.test(raw))) throw new RangeError(field + " must be a whole number.");
+        if (!/^\d+$/.test(raw) && !(field === "priority" && /^-?\d+$/.test(raw))) throw new RangeError(field + " must be a whole number.");
         if (!Number.isSafeInteger(value) || value < min || value > max) throw new RangeError(field + " is outside its allowed range.");
         return value;
       };
@@ -279,16 +279,16 @@ export async function handleAutoresponderPanelModal(i, prisma) {
       updates.priority = number("priority", -100, 100);
       updates.deleteAfterSeconds = number("delete_after", 0, 86400);
       const behavior = i.fields.getTextInputValue("behavior").toLowerCase();
-      const caseMatch = behavior.match(/case_sensitive\\s*=\\s*(true|false)/);
-      const stopMatch = behavior.match(/stop_on_match\\s*=\\s*(true|false)/);
+      const caseMatch = behavior.match(/case_sensitive\s*=\s*(true|false)/);
+      const stopMatch = behavior.match(/stop_on_match\s*=\s*(true|false)/);
       if (!caseMatch || !stopMatch) throw new TypeError("Behavior must include case_sensitive=true/false and stop_on_match=true/false.");
       updates.caseSensitive = caseMatch[1] === "true";
       updates.stopOnMatch = stopMatch[1] === "true";
     } else {
       const ids = (field) => {
         const raw = i.fields.getTextInputValue(field).trim();
-        const values = [...new Set(raw.split(/[\\s,]+/).filter(Boolean))];
-        if (values.length > 50 || values.some((value) => !/^\\d{17,20}$/.test(value))) throw new TypeError(field + " must contain up to 50 valid Discord IDs.");
+        const values = [...new Set(raw.split(/[\s,]+/).filter(Boolean))];
+        if (values.length > 50 || values.some((value) => !/^\d{17,20}$/.test(value))) throw new TypeError(field + " must contain up to 50 valid Discord IDs.");
         return values;
       };
       updates.allowedChannelIds = ids("allowed_channels");
