@@ -1181,5 +1181,6 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     files: payload.files ?? [],
     attachments: []
   });
+  if (payload.promotionAnnouncement) await interaction.followUp(payload.promotionAnnouncement);
   return true;
 }
