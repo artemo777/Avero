@@ -35,7 +35,10 @@ test("the complete command catalogue registers globally at startup", async () =>
   assert.equal(result.legacyDuplicatesRemoved, 0);
   assert.equal(calls[0].method, "PUT");
   assert.equal(calls[0].body.length, 28);
-  assert.ok(calls[0].body.some((command) => command.name === "admin"));
+  const admin = calls[0].body.find((command) => command.name === "admin");
+  assert.ok(admin, "the /admin root command is included");
+  assert.ok(admin.options.some((option) => option.type === 1 && option.name === "emojis"),
+    "the /admin emojis subcommand is included in the published definition");
   assert.equal(calls.length, 1);
 });
 
