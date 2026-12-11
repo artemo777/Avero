@@ -3,7 +3,7 @@ import { loadFlaticonIconBuffer } from "../../../averoui/asset-loader.js";
 import { FLATICON_ICONS } from "../../../averoui/flaticon-icons.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { adjustAdminInventory } from "../../db/admin-economy-repository.js";
-import { getServerEmoji } from "../../../averoui/server-emojis.js";
+import { getServerEmoji, getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 
 const ITEM_ACTION_CHOICES = [
   { name: "Grant", value: "grant" },
@@ -56,7 +56,7 @@ export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffe
 }
 
 function response(content) {
-  return { content: getServerEmoji("admin", "🔒") + " " + content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } };
+  return { content: getFlaticonEmoji("shield", getServerEmoji("admin", "🔒")) + " " + content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } };
 }
 
 export const adminCommand = Object.freeze({
@@ -129,7 +129,7 @@ export const adminCommand = Object.freeze({
         const expected = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
         const installed = expected.filter((name) => emojis.some((emoji) => emoji.name === name));
         await interaction.editReply(response(
-          "**Avero animated emoji status**\n" +
+          getFlaticonEmoji("analytics", "📊") + " **Avero animated emoji status**\n" +
           "Installed: **" + installed.length + "/" + expected.length + "**\n" +
           "Missing: **" + (expected.length - installed.length) + "**\n" +
           "Existing server emojis are left untouched."
@@ -139,7 +139,7 @@ export const adminCommand = Object.freeze({
       const result = await syncFlaticonEmojis(guild);
       const failure = result.failures[0];
       await interaction.editReply(response(
-        "**Avero animated emoji sync**\n" +
+        getFlaticonEmoji("refresh", "🔄") + " **Avero animated emoji sync**\n" +
         "Already installed: **" + result.existing + "**\n" +
         "Uploaded now: **" + result.created.length + "**\n" +
         "Still missing: **" + result.remaining + "**" +
@@ -171,8 +171,8 @@ export const adminCommand = Object.freeze({
         : "no global wallet row";
       await interaction.reply(response(
         "**Economy records · " + target.username + "**\n" +
-        "Global wallet: **" + getServerEmoji("coin", "🪙") + " " + (globalAccount?.balance ?? 0).toLocaleString("en-US") + "** coins · **" +
-        getServerEmoji("gem-currency", "◆") + " " + (globalAccount?.gemBalance ?? 0).toLocaleString("en-US") + "** gems\n" +
+        "Global wallet: **" + getFlaticonEmoji("bank", getServerEmoji("coin", "🪙")) + " " + (globalAccount?.balance ?? 0).toLocaleString("en-US") + "** coins · **" +
+        getFlaticonEmoji("gem-donation", getServerEmoji("gem-currency", "◆")) + " " + (globalAccount?.gemBalance ?? 0).toLocaleString("en-US") + "** gems\n" +
         "Global inventory items: **" + globalItems.length + "**\n" +
         "Legacy wallet rows: **" + legacyWallets.length + "** · Legacy inventory rows: **" + legacyItems.length + "**\n" +
         "Global wallet last updated: **" + updated + "**\n" +
