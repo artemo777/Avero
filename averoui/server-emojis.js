@@ -92,16 +92,17 @@ export function getServerEmoji(purpose, fallback = "") {
   const ranked = availableEmojis.map((emoji) => {
     const emojiTokens = tokens(emoji.normalized);
     let score = 0;
-    for (const value of aliases) {
+    for (const [aliasIndex, value] of aliases.entries()) {
       const alias = normalize(value);
       const aliasTokens = tokens(alias);
       if (!alias) continue;
-      if (emoji.normalized === alias) score = Math.max(score, 1000 + alias.length);
+      const priority = aliases.length - aliasIndex;
+      if (emoji.normalized === alias) score = Math.max(score, 10000 + priority * 100 + alias.length);
       else {
         const index = sequenceIndex(emojiTokens, aliasTokens);
         if (index >= 0) {
           const edgeMatch = index === 0 || index + aliasTokens.length === emojiTokens.length;
-          score = Math.max(score, (edgeMatch ? 800 : 600) + aliasTokens.length * 10 + alias.length);
+          score = Math.max(score, (edgeMatch ? 5000 : 3000) + priority * 100 + aliasTokens.length * 10 + alias.length);
         }
       }
     }
