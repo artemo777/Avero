@@ -8,7 +8,7 @@ import { createGamePanel, gamePayload } from "../game-ui.js";
 import {
   createAutoResponseRule, deleteAutoResponseRule, getAutoResponseLogs, getAutoResponseStats,
   listAutoResponseMilestones, listAutoResponseRules, removeAutoResponseMilestone,
-  toggleAutoResponseMilestone, toggleAutoResponseRule, upsertAutoResponseMilestone,
+  toggleAutoResponseMilestone, upsertAutoResponseMilestone,
   updateAutoResponseRule
 } from "../../db/autoresponder-repository.js";
 import { MESSAGE_MILESTONE_MAX, MESSAGE_MILESTONE_STEP, isValidMessageMilestone } from "./milestones.js";
