@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, ContainerBuilder, Events, GatewayIntentBits, MessageFlags, TextDisplayBuilder } from "discord.js";
-import { createEmbed, ICONS, THEME, setServerEmojis, listServerEmojis } from "../averoui/index.js";
+import { createEmbed, getFlaticonEmoji, ICONS, THEME, setServerEmojis, listServerEmojis } from "../averoui/index.js";
 import { createCommandMap } from "./bot/command-registry.js";
 import { registerSlashCommands } from "./bot/register-slash-commands.js";
 import { commands } from "./bot/commands/index.js";
@@ -97,7 +97,7 @@ client.on(Events.MessageCreate, async (message) => {
   if (client.user && message.mentions.users.has(client.user.id)) {
     const intro = new ContainerBuilder().setAccentColor(0x3A3D45);
     intro.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      "-# AVERO • SERVER ASSISTANT\n## Hey, I'm Avero.\nGames, coins, collectibles. The good stuff.\n-# Start with **/games**, **/daily** or **/shop**."
+      "-# AVERO • SERVER ASSISTANT\n## " + getFlaticonEmoji("handshake", "👋") + " Hey, I'm Avero.\nGames, coins, collectibles. The good stuff.\n-# Start with **/games**, **/daily** or **/shop**."
     ));
     intro.addActionRowComponents(new ActionRowBuilder().addComponents(
       new ButtonBuilder().setLabel("Support").setStyle(ButtonStyle.Link).setURL(AVERO_SUPPORT_URL)
@@ -281,7 +281,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     const payload = {
       embeds: [
         createEmbed({
-          title: ICONS.error + " Command failed",
+          title: getFlaticonEmoji("warning", ICONS.error) + " Command failed",
           description: "Avero could not complete that command. Please try again later.",
           color: THEME.colors.danger,
           footer: "AveroUI • Shared response style"
