@@ -24,7 +24,7 @@ const input = (id, label, value, style = TextInputStyle.Short, required = false,
 const canManage = (i) => Boolean(i.memberPermissions?.has("ManageGuild") || i.memberPermissions?.has("Administrator"));
 const fail = (message) => ({ content: message, flags: MessageFlags.Ephemeral });
 
-function validatePanelRule(data) {
+export function validatePanelRule(data) {
   const name = String(data.name ?? "").trim();
   const responseContent = String(data.responseContent ?? "").trim();
   const trigger = String(data.trigger ?? "").trim();
