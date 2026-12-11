@@ -1,6 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from "discord.js";
 import { createGamePanel, gamePayload } from "../game-ui.js";
-import { getServerEmoji } from "../../../averoui/server-emojis.js";
+import { getServerEmoji, getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 import { getCurrencyPurchases, getCurrencyStats } from "../../db/currency-repository.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { buildCollectionSetProgress } from "../collection-sets.js";
@@ -40,8 +40,8 @@ export async function renderAchievementsPage(prisma, guildId, target, controlUse
   const sections = pageItems.map((achievement) => {
     const complete = achievement.progress >= achievement.target;
     const progress = Math.min(achievement.progress, achievement.target);
-    return (complete ? getServerEmoji("bughunter", "🏅") + " " : getServerEmoji("bullet", "◇") + " ") + "**" + achievement.name + "**\n" + achievement.description + "\n" +
-      (complete ? getServerEmoji("check", "✓") + " **Unlocked**" : "**Progress:** " + progress.toLocaleString("en-US") + " / " + achievement.target.toLocaleString("en-US"));
+    return (complete ? getFlaticonEmoji("award", getServerEmoji("bughunter", "🏅")) + " " : getServerEmoji("bullet", "◇") + " ") + "**" + achievement.name + "**\n" + achievement.description + "\n" +
+      (complete ? getFlaticonEmoji("verified-badge", getServerEmoji("check", "✓")) + " **Unlocked**" : "**Progress:** " + progress.toLocaleString("en-US") + " / " + achievement.target.toLocaleString("en-US"));
   });
   const buttons = pageCount > 1 ? [
     { customId: "avero|" + controlUserId + "|achievements_page|" + target.id + ":" + Math.max(0, currentPage - 1), label: "← Previous", disabled: currentPage === 0 },
@@ -49,8 +49,8 @@ export async function renderAchievementsPage(prisma, guildId, target, controlUse
   ] : [];
   return {
     ...gamePayload(createGamePanel({
-      title: getServerEmoji("crown", "🏆") + " " + target.username + "'s achievements",
-      eyebrow: getServerEmoji("celebration", "✨") + " MILESTONES",
+      title: getFlaticonEmoji("trophy", getServerEmoji("crown", "🏆")) + " " + target.username + "'s achievements",
+      eyebrow: getFlaticonEmoji("sparkle-burst", getServerEmoji("celebration", "✨")) + " MILESTONES",
       description: "**" + unlocked + " / " + achievements.length + " unlocked** · Global milestones\nCosmetic progress only · virtual coins have no cash value.",
       sections,
       buttons,
