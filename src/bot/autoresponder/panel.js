@@ -24,7 +24,7 @@ const input = (id, label, value, style = TextInputStyle.Short, required = false,
 const canManage = (i) => Boolean(i.memberPermissions?.has("ManageGuild") || i.memberPermissions?.has("Administrator"));
 const fail = (message) => ({ content: message, flags: MessageFlags.Ephemeral });
 
-function validatePanelRule(data) {
+export function validatePanelRule(data) {
   const name = String(data.name ?? "").trim();
   const responseContent = String(data.responseContent ?? "").trim();
   const trigger = String(data.trigger ?? "").trim();
@@ -32,7 +32,7 @@ function validatePanelRule(data) {
   if (!responseContent || responseContent.length > 1800) throw new RangeError("Responses must contain 1–1,800 characters.");
   if (!MATCHES.includes(data.matchType)) throw new TypeError("Choose a supported match type.");
   if (!RESPONSES.includes(data.responseType)) throw new TypeError("Choose a supported response type.");
-  if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) throw new TypeError("This match type requires trigger text.");
+  if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) throw new TypeError("This match type needs a Trigger value.");
   if (trigger.length > 200) throw new RangeError("Trigger text can contain up to 200 characters.");
   if (data.responseType === "random" && String(responseContent).split(/\s*\|\|\s*/).filter(Boolean).length < 2) throw new TypeError("Random responses need at least two choices separated by ||.");
   return { ...data, name, responseContent, trigger };
