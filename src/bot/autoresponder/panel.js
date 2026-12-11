@@ -34,7 +34,7 @@ function validatePanelRule(data) {
   if (!RESPONSES.includes(data.responseType)) throw new TypeError("Choose a supported response type.");
   if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) throw new TypeError("This match type requires trigger text.");
   if (trigger.length > 200) throw new RangeError("Trigger text can contain up to 200 characters.");
-  if (data.responseType === "random" && String(responseContent).split(/\\s*\\|\\|\\s*/).filter(Boolean).length < 2) throw new TypeError("Random responses need at least two choices separated by ||.");
+  if (data.responseType === "random" && String(responseContent).split(/\s*\|\|\s*/).filter(Boolean).length < 2) throw new TypeError("Random responses need at least two choices separated by ||.");
   return { ...data, name, responseContent, trigger };
 }
 
