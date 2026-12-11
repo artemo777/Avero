@@ -4,7 +4,7 @@ import { getCurrencyAccount, getCurrencyPurchases, getCurrencyStats } from "../.
 import { equipMemberTitle, getMemberTitles, purchaseMemberTitle, unlockMemberTitle } from "../../db/title-repository.js";
 import { buildCollectionSetProgress } from "../collection-sets.js";
 import { getEligibleMilestoneTitles, TITLE_CATALOG } from "../title-catalog.js";
-import { getServerEmoji } from "../../../averoui/server-emojis.js";
+import { getServerEmoji, getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 
 
 async function syncMilestoneTitles(prisma, guildId, userId, stats, purchases) {
@@ -64,7 +64,7 @@ export async function renderTitlesPage(prisma, guildId, user, controlUserId, pag
     { customId: "avero|" + controlUserId + "|titles_page|" + Math.min(pageCount - 1, currentPage + 1), label: "Next →", disabled: currentPage === pageCount - 1 }
   ] : [];
   return gamePayload(createGamePanel({
-    title: user.username + "'s titles",
+    title: getFlaticonEmoji("identity-card", "▣") + " " + user.username + "'s titles",
     eyebrow: "PROFILE TITLES",
     description,
     buttons,
@@ -141,7 +141,7 @@ export const titlesCommand = Object.freeze({
           : "You need **" + getServerEmoji("coin", "🪙") + " " + selected.price.toLocaleString("en-US") + " coins**. Your balance is **" + getServerEmoji("coin", "🪙") + " " + (result.account?.balance ?? 0).toLocaleString("en-US") + "**.";
       await interaction.reply({
         ...gamePayload(createGamePanel({
-          title: "Title shop",
+          title: getFlaticonEmoji("trophy", "🏆") + " Title shop",
           eyebrow: "PROFILE TITLES",
           description: message,
           footer: "VIRTUAL COINS ONLY · NO CASH VALUE"
