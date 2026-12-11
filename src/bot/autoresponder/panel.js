@@ -85,8 +85,8 @@ function ruleModal(rule = null) {
     input("name", "Rule name", rule?.name ?? "", TextInputStyle.Short, true, 50),
     input("trigger", "Trigger text (blank for attachment/mention)", rule?.trigger ?? "", TextInputStyle.Short, false, 200),
     input("response", "Response (random choices separated by ||)", rule?.responseContent ?? "", TextInputStyle.Paragraph, true, 1800),
-    input("match_type", "Match type: contains, exact, starts_with, ends_with, attachment, user_mention, bot_mention", rule?.matchType ?? "contains", TextInputStyle.Short, true, 30),
-    input("response_type", "Response type: text, embed, reply, random, dm", rule?.responseType ?? "text", TextInputStyle.Short, true, 20)
+    input("match_type", "Match type (see /autoresponder guide)", rule?.matchType ?? "contains", TextInputStyle.Short, true, 30),
+    input("response_type", "Response type (see /autoresponder guide)", rule?.responseType ?? "text", TextInputStyle.Short, true, 20)
   );
   return modal;
 }
@@ -95,7 +95,7 @@ function milestoneModal(entry = null) {
     .setTitle(entry ? "Edit message milestone" : "Set message milestone");
   modal.addComponents(
     input("threshold", "Threshold (5000, 10000, ... 100000)", entry?.threshold ?? "", TextInputStyle.Short, true, 6),
-    input("response", "Announcement text; {user}, {username}, {count}, {milestone}, {server}, {channel}", entry?.responseContent ?? "", TextInputStyle.Paragraph, true, 1800)
+    input("response", "Announcement text (supports milestone placeholders)", entry?.responseContent ?? "", TextInputStyle.Paragraph, true, 1800)
   );
   return modal;
 }
