@@ -7,7 +7,7 @@ import { resolveMineTurn, MINE_SIZE, ORE_VALUES } from "./mine-core.js";
 import { createGameSession, getActiveGameSession, completeGameSession, settleGameSessionReward } from "../db/game-session-repository.js";
 import { THEME } from "../../averoui/theme.js";
 import { getAssetSymbol, getCollectibleAssetId, getRarityAssetId } from "../../averoui/assets.js";
-import { getServerEmoji } from "../../averoui/server-emojis.js";
+import { getServerEmoji, getFlaticonEmoji } from "../../averoui/server-emojis.js";
 import { renderRegisteredAsset } from "../../averoui/render-asset.js";
 import { awardGameReward, claimDailyReward, claimScavengeReward, getCurrencyAccount, getCurrencyPurchases, purchaseCurrencyItem, recordGuessResult, recordGameResult } from "../db/currency-repository.js";
 import { equipProfileBadge, equipProfileFrame, getMemberProfile, unequipProfileBadge, unequipProfileFrame, updateProfileCustomization } from "../db/member-repository.js";
@@ -76,12 +76,16 @@ const AVATAR_DECORATION_IDS = new Set(PROFILE_DECORATIONS);
 function uiEmoji(purpose, fallback) {
   return getServerEmoji(purpose, fallback);
 }
+function flaticonEmoji(name, fallback = "") {
+  return getFlaticonEmoji(name, fallback);
+}
 function collectibleButtonEmoji(itemId) {
-  const emojis = { neon_badge: "📍", vault_badge: "🗝️", starlight_badge: "📡", moonlit_token: "🧥", prism_crown: "▣", avero_relic: "🏅" };
-  return getServerEmoji(itemId, emojis[itemId] ?? "🏅");
+  const emojis = { neon_badge: "verified-badge", vault_badge: "key", starlight_badge: "star", moonlit_token: "sparkle-cluster", prism_crown: "award", avero_relic: "trophy" };
+  return flaticonEmoji(emojis[itemId] ?? "award", "🏅");
 }
 function collectibleIcon(item) {
-  return getAssetSymbol(getRarityAssetId(item?.rarity)) + " " + getServerEmoji(item?.id, item?.icon ?? "");
+  const icons = { neon_badge: "verified-badge", vault_badge: "key", starlight_badge: "star", moonlit_token: "sparkle-cluster", prism_crown: "award", avero_relic: "trophy" };
+  return getAssetSymbol(getRarityAssetId(item?.rarity)) + " " + flaticonEmoji(icons[item?.id] ?? "star", item?.icon ?? "");
 }
 
 export function componentId(userId, action, arg = "") {
@@ -233,7 +237,7 @@ export function renderGames(userId) {
     button(userId, "collections", "Collection Atlas", "", ButtonStyle.Secondary, uiEmoji("collections", "🗺️"))
   ];
   return gamePayload(createGamePanel({
-    title: "Choose your game",
+    title: flaticonEmoji("atom", "🎮") + " Choose your game",
     description: getAssetSymbol("coin") + " **Coinflip** · heads or tails\n" + uiEmoji("guess", "🎯") + " **Guess** · pick 1–5\n" + uiEmoji("rock", "✊") + " **RPS** · choose your move\n" + uiEmoji("vault", "🔐") + " **Vault** · solve the daily code\n⛏️ **Mine Tiles** · uncover a tile for a small reward\n\n-# Free games · no wagers · eligible wins earn coins with no shared reward cooldown.",
     eyebrow: "GAMES",
     footer: "QUICK PLAY • FREE TO PLAY • COLLECTION ATLAS",
@@ -244,7 +248,7 @@ export async function renderBalance(prisma, guildId, userId) {
   const account = await getCurrencyAccount(prisma, guildId, userId);
   const balance = account?.balance ?? 0;
   return gamePayload(createGamePanel({
-    title: "Your balance",
+    title: flaticonEmoji("bank", "◉") + " Your balance",
     eyebrow: "WALLET",
     description: uiEmoji("coin", getAssetSymbol("coin")) + " **" + balance.toLocaleString("en-US") + "** coins  ·  " + uiEmoji("gem-currency", "◆") + " **" + (account?.gemBalance ?? 0).toLocaleString("en-US") + "** gems\n-# Global wallet · virtual currency only",
     sections: [
@@ -307,7 +311,7 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
       })))
   );
   return gamePayload(createGamePanel({
-    title: "Avero shop",
+    title: flaticonEmoji("shopping-cart", "🛍️") + " Avero shop",
     description: uiEmoji("coin", getAssetSymbol("coin")) + " **" + (account?.balance ?? 0).toLocaleString("en-US") + "** coins  ·  " + uiEmoji("gem-currency", "◆") + " **" +
       (account?.gemBalance ?? 0).toLocaleString("en-US") + "** gems  ·  " + filteredItems.length + " items",
     sections,
@@ -337,7 +341,7 @@ export async function renderWorkJobsPage(userId, page = 0) {
     { ...button(userId, "work_page", "Next ›", String(Math.min(pageCount - 1, currentPage + 1))), disabled: currentPage === pageCount - 1 }
   ] : [];
   return gamePayload(createGamePanel({
-    title: "Available careers", eyebrow: "AVERO WORK · CAREER BOARD",
+    title: flaticonEmoji("rocket", "🧰") + " Available careers", eyebrow: "AVERO WORK · CAREER BOARD",
     description: "Browse five roles at a time. Apply with `/work apply` and select a career.",
     sections, sectionThumbnails: [null, null, null, null, null, professor.filename],
     buttons, footer: "PAGE " + (currentPage + 1) + " OF " + pageCount + " · " + WORK_JOBS.length + " CAREERS"
@@ -371,7 +375,7 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
     { ...button(userId, "collection_last", "≫", String(pageCount - 1)), disabled: currentPage === pageCount - 1 }
   ];
   return gamePayload(createGamePanel({
-    title: "Your inventory",
+    title: flaticonEmoji("folder", "🎒") + " Your inventory",
     eyebrow: "COLLECTION",
     description: "**Total Market Value:** " + totalMarketValue.coins.toLocaleString("en-US") + " coins · " + totalMarketValue.gems.toLocaleString("en-US") + " gems\n**Page Market Value:** " + pageMarketValue.coins.toLocaleString("en-US") + " coins · " + pageMarketValue.gems.toLocaleString("en-US") + " gems",
     sections: [...collection, "**Collection progress:** " + items.length + "/" + SHOP_ITEMS.length + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3"],
@@ -407,7 +411,7 @@ export async function renderCollectionSets(prisma, guildId, userId, controlUserI
     "**Title:** " + set.title + (set.complete ? " · Unlocked" : " · " + set.progress + "%")
   );
   return gamePayload(createGamePanel({
-    title: "The Collection Atlas",
+    title: flaticonEmoji("grid", "🗺️") + " The Collection Atlas",
     eyebrow: "AVERO • COLLECTION ATLAS",
     description: "**" + completed + " / " + sets.length + " themed sets completed**\nCollect through the shop or the matching expedition. Set titles are cosmetic milestones and never add coins.",
     sections,
@@ -427,7 +431,7 @@ export async function renderCollectionSets(prisma, guildId, userId, controlUserI
 export async function renderItemDetails(prisma, guildId, userId, itemId, page = 0, source = "inventory") {
   const item = SHOP_ITEMS.find((candidate) => candidate.id === itemId);
   if (!item) return gamePayload(createGamePanel({
-    title: "Collectible unavailable",
+    title: flaticonEmoji("warning", "⚠️") + " Collectible unavailable",
     description: "That item is no longer in the Avero catalog.",
     eyebrow: "COLLECTION",
     buttons: [button(userId, source === "shop" ? "shop" : "inventory", source === "shop" ? "Back to shop" : "Back to collection", source === "shop" ? "" : String(page), ButtonStyle.Primary)]
@@ -463,7 +467,7 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
     } catch { previewFile = null; }
   }
   const panel = createGamePanel({
-    title: collectibleIcon(item) + " " + item.name,
+    title: flaticonEmoji("document", "📄") + " " + collectibleIcon(item) + " " + item.name,
     eyebrow: "ITEM DETAILS",
     sections: previewFile ? ["**Live item preview**\nA sample profile card showing this collectible style."] : [],
     sectionThumbnails: previewFile ? [item.category === "cosmetics" && item.animated !== false ? "avero-item-preview.gif" : "avero-item-preview.png"] : [],
@@ -582,7 +586,7 @@ export function renderDaily(result, userId, { reward = DAILY_REWARD, perk = null
     }));
   }
   return gamePayload(createGamePanel({
-    title: "Daily claimed.",
+    title: flaticonEmoji("calendar", "✨") + " Daily claimed.",
     description: "## " + uiEmoji("win", "✨") + " +" + (result.amount ?? reward) + " coins" + (result.streakBonus ? " · +" + result.streakBonus + " streak bonus" : "") + "\nWallet: **" + result.account.balance.toLocaleString("en-US") + " coins**" +
       "\n🔥 Streak: **" + (result.dailyStreak ?? result.account.dailyStreak ?? 1) + " days**." +
       (result.streakGems ? "\n" + uiEmoji("gem-currency", "◆") + " **+" + result.streakGems + " gem** · 7-day streak reward." : "") +
@@ -617,7 +621,7 @@ export function renderGuess(guess, answer, result, userId, rewardsEnabled = true
 }
 export function renderVaultChallenge(challenge, userId, { hasNotebook = false, rewardsEnabled = true } = {}) {
   return gamePayload(createGamePanel({
-    title: "Today's vault is ready",
+    title: flaticonEmoji("hourglass", "🔐") + " Today's vault is ready",
     eyebrow: "THE VAULT • " + challenge.date,
     description: "### " + uiEmoji("vault", "🔐") + " Daily three-dial puzzle\n" + challenge.clues.join("\n") +
       (hasNotebook ? "\n\n**Field Notebook hint:** the three digits add up to **" + challenge.code.split("").reduce((sum, digit) => sum + Number(digit), 0) + "**." : "") +
@@ -686,7 +690,7 @@ export function renderRps(playerChoice, botChoice, userId, reward = null, reward
   const outcome = (tie ? "It's a tie!" : won ? uiEmoji("win", "✦") + " **You win this round!**" : "**Avero wins this round.**") + rewardText;
   const symbols = { rock: "✊", paper: "✋", scissors: "✌️" };
   return gamePayload(createGamePanel({
-    title: "Duel deck — rock, paper, scissors",
+    title: flaticonEmoji("atom", "✊") + " Duel deck — rock, paper, scissors",
     description: "### " + symbols[playerChoice] + " You: " + LABELS[playerChoice] + "\n### " + symbols[botChoice] + " Avero: " + LABELS[botChoice] +
       "\n\n" + outcome + "\n\n**Play another round** · Free · No wagers",
     eyebrow: "DUEL DECK",
