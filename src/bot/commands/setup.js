@@ -1,7 +1,7 @@
 import { GatewayIntentBits, MessageFlags, PermissionFlagsBits } from "discord.js";
 import { createGamePanel, gamePayload } from "../game-ui.js";
 import { getAutoReactionSettings, getAutoReactionRolePerks } from "../../db/auto-reaction-repository.js";
-import { getServerEmoji } from "../../../averoui/server-emojis.js";
+import { getServerEmoji, getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 
 const REQUIRED_PERMISSIONS = Object.freeze([
   ["View Channel", PermissionFlagsBits.ViewChannel],
@@ -27,8 +27,8 @@ export const setupCommand = Object.freeze({
       "**Message Content Intent** · " + (messageContentRequested ? "Requested at runtime · verify it is enabled in the Developer Portal" : "Not requested · text autoresponder triggers will not work")
     ];
     const sections = [
-      "**" + getServerEmoji("welcome", "👋") + " Start here**\n1. Run /games to open the game hub.\n2. Run /daily to claim coins.\n3. Visit /shop and /collections to browse items.",
-      "**" + getServerEmoji("admin", "🔒") + " Server admins**\nUse /config (Manage Server required) to enable or pause features, set rewards, configure role perks and customize Avero's server profile.",
+      "**" + getFlaticonEmoji("handshake", getServerEmoji("welcome", "👋")) + " Start here**\n1. Run /games to open the game hub.\n2. Run /daily to claim coins.\n3. Visit /shop and /collections to browse items.",
+      "**" + getFlaticonEmoji("shield", getServerEmoji("admin", "🔒")) + " Server admins**\nUse /config (Manage Server required) to enable or pause features, set rewards, configure role perks and customize Avero's server profile.",
       "**Channel permissions**\n" + permissionLines.join("\n"),
       "**Feature status**\n" + featureLines.join("\n")
     ];
@@ -42,14 +42,14 @@ export const setupCommand = Object.freeze({
         : "Paused"));
     }
     const payload = gamePayload(createGamePanel({
-      title: getServerEmoji("brand-mark-svg", "◈") + " Server setup",
+      title: getFlaticonEmoji("checklist", getServerEmoji("brand-mark-svg", "◈")) + " Server setup",
       eyebrow: "AVERO • SETUP",
       description: missing
         ? "Avero is connected, but needs a few channel permissions before every response can display properly."
         : "Avero is connected and the key channel permissions are in place.",
       sections,
       color: missing ? 0xFBBF24 : undefined,
-      footer: getServerEmoji("info", "ℹ️") + " RUN /HELP FOR THE FULL COMMAND LIST",
+      footer: getFlaticonEmoji("lightbulb", getServerEmoji("info", "ℹ️")) + " RUN /HELP FOR THE FULL COMMAND LIST",
       separators: true
     }));
     await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
