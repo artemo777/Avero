@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getServerEmoji, listServerEmojis, setServerEmojis } from "../averoui/server-emojis.js";
+import { getFlaticonEmoji, getServerEmoji, listServerEmojis, setServerEmojis } from "../averoui/server-emojis.js";
+import { FLATICON_ICONS } from "../averoui/flaticon-icons.js";
 
 test("server emoji registry resolves semantic purposes and preserves animated markup", () => {
   setServerEmojis([
@@ -14,6 +15,36 @@ test("server emoji registry resolves semantic purposes and preserves animated ma
   assert.equal(getServerEmoji("success", "✔️"), "✔️");
   assert.equal(getServerEmoji("coin", "🪙"), "<:avero_coin:12345678901234567>");
   assert.equal(listServerEmojis().length, 3);
+});
+
+test("every supplied Flaticon key resolves to its native animated server emoji name", () => {
+  const entries = Object.keys(FLATICON_ICONS);
+  const emojis = entries.map((key, index) => ({
+    id: String(15700000000000000n + BigInt(index)),
+    name: "avero_" + key.replaceAll("-", "_"),
+    animated: true,
+    available: true
+  }));
+  setServerEmojis(emojis);
+  for (const [index, key] of entries.entries()) {
+    const expectedName = "avero_" + key.replaceAll("-", "_");
+    const expectedId = String(15700000000000000n + BigInt(index));
+    assert.equal(getFlaticonEmoji(key), "<a:" + expectedName + ":" + expectedId + ">");
+  }
+  assert.equal(getFlaticonEmoji("not-a-real-icon", "fallback"), "fallback");
+  setServerEmojis([]);
+});
+
+test("semantic aliases prefer the most contextually specific uploaded icon", () => {
+  setServerEmojis([
+    { id: "15710000000000001", name: "avero_money_cycle", animated: true, available: true },
+    { id: "15710000000000002", name: "avero_coin_hand", animated: true, available: true },
+    { id: "15710000000000003", name: "avero_flame", animated: true, available: true },
+    { id: "15710000000000004", name: "avero_calendar", animated: true, available: true }
+  ]);
+  assert.equal(getServerEmoji("coin"), "<a:avero_coin_hand:15710000000000002>");
+  assert.equal(getServerEmoji("daily"), "<a:avero_calendar:15710000000000004>");
+  setServerEmojis([]);
 });
 
 test("matches complete semantic tokens without confusing similar names", () => {

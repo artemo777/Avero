@@ -11,6 +11,7 @@ import { getMemberProfile, updateProfileCustomization } from "../../db/member-re
 import { getMemberTitles } from "../../db/title-repository.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { TITLE_CATALOG } from "../title-catalog.js";
+import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 
 export const PROFILE_ACCENTS = Object.freeze([
   0x8b7cff, 0x42d6c5, 0x65a9ff, 0xff9b70, 0xf078a8, 0xe5c45d, 0x9ba5b4, 0xffffff,
@@ -41,6 +42,25 @@ const PROFILE_ACCENT_EMOJIS = new Map([
   [0xfee440, "🟡"], [0x70e000, "🟩"], [0xff6b6b, "🔴"], [0x4d96ff, "🔵"], [0xc77dff, "🟪"], [0xff8fab, "🌸"],
   [0x80ed99, "🍃"], [0xffb703, "🟠"], [0x3a86ff, "🔷"], [0xe0aaff, "💜"], [0x90e0ef, "❄️"], [0xd4a373, "🟤"]
 ]);
+const PROFILE_BADGE_ICON_KEYS = Object.freeze({
+  neon_badge: "verified-badge",
+  vault_badge: "key",
+  starlight_badge: "star",
+  avero_relic: "trophy",
+  crystal_badge: "atom",
+  golden_owl: "award",
+  starter_badge: "thumbs-up",
+  paper_star: "star",
+  sleepy_cloud: "cloud-network",
+  professor_badge: "lightbulb",
+  night_owl_badge: "clock"
+});
+function profileBadgeEmoji(item) {
+  const key = PROFILE_BADGE_ICON_KEYS[item.id] ?? (["LEGENDARY", "MYTHIC"].includes(item.rarity) ? "trophy" : "award");
+  const markup = getFlaticonEmoji(key, item.icon ?? "🏅");
+  const match = markup.match(/^<(a?):([a-zA-Z0-9_]+):(\d+)>$/);
+  return match ? { id: match[3], name: match[2], animated: match[1] === "a" } : { name: markup };
+}
 const PROFILE_DECORATION_NAMES = new Map(PROFILE_DECORATIONS.map((id) => [id, SHOP_ITEMS.find((item) => item.id === id)?.name ?? id]));
 export const PROFILE_FRAME_NAMES = new Map(
   PROFILE_FRAME_IDS.map((id) => [id, SHOP_ITEMS.find((item) => item.id === id)?.name ?? id])
@@ -66,7 +86,7 @@ function ownedBadgeOptions(ownedBadges, selectedIds) {
     label: item.name.slice(0, 100),
     value: item.id,
     description: item.description.slice(0, 100),
-    emoji: { name: item.icon },
+    emoji: profileBadgeEmoji(item),
     default: selectedIds.includes(item.id)
   }));
 }
@@ -113,9 +133,9 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
   const card = hasAnimatedCosmetic ? await renderAnimatedProfileCard(cardOptions) : await renderProfileCard(cardOptions);
   const cardFilename = hasAnimatedCosmetic ? "profile-card.gif" : "profile-card.png";
   const container = new ContainerBuilder().setAccentColor(accent);
-  const badgeMedalIcons = { COMMON: "🥉", UNCOMMON: "🥈", RARE: "🥈", EPIC: "🥇", LEGENDARY: "🏅", MYTHIC: "🏆" };
+  const badgeMedalIcons = { COMMON: "🏅", UNCOMMON: "🏅", RARE: "🏅", EPIC: "🏆", LEGENDARY: "🏆", MYTHIC: "🏆" };
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "-# AVERO / MEMBER PROFILE\n## <@" + target.id + ">" + (equippedTitle ? "\n**✦ 𝑬𝑿𝑪𝑳𝑼𝑺𝑰𝑽𝑬 · " + equippedTitle.name + " ✦**" : "\n-# No title equipped") + (badges.length ? "\n**Showcased badges** · " + badges.slice(0, 5).map((item) => (badgeMedalIcons[item.rarity] ?? "🏅") + (item.icon ?? "✦") + " " + item.name).join("  ") : "") + "\n-# A customizable snapshot of your Avero identity."
+    "-# AVERO / MEMBER PROFILE\n## " + getFlaticonEmoji("identity-card", "▣") + " <@" + target.id + ">" + (equippedTitle ? "\n**✦ 𝑬𝑿𝑪𝑳𝑼𝑺𝑰𝑽𝑬 · " + equippedTitle.name + " ✦**" : "\n-# No title equipped") + (badges.length ? "\n**Showcased badges** · " + badges.slice(0, 5).map((item) => getFlaticonEmoji(PROFILE_BADGE_ICON_KEYS[item.id] ?? (["LEGENDARY", "MYTHIC"].includes(item.rarity) ? "trophy" : "award"), badgeMedalIcons[item.rarity] ?? "🏅") + " " + item.name).join("  ") : "") + "\n-# A customizable snapshot of your Avero identity."
   ));
   container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL("attachment://" + cardFilename).setDescription("Avero member profile card")

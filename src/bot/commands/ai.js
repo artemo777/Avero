@@ -1,5 +1,6 @@
 import { MessageFlags } from "discord.js";
 import { answerAveroQuestion } from "../ai.js";
+import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 
 export const aiCommand = Object.freeze({
   data: Object.freeze({
@@ -24,7 +25,7 @@ export const aiCommand = Object.freeze({
     const question = interaction.options.getString("question", true).trim();
     if (!question) {
       await interaction.reply({
-        content: "Add a question so I know what you'd like help with.",
+        content: getFlaticonEmoji("atom", "✨") + " Add a question so I know what you'd like help with.",
         flags: MessageFlags.Ephemeral
       });
       return;
@@ -39,7 +40,7 @@ export const aiCommand = Object.freeze({
       prisma
     });
     await interaction.editReply({
-      content: String(answer).slice(0, 1900),
+      content: getFlaticonEmoji("atom", "✨") + " " + String(answer).slice(0, 1900),
       allowedMentions: { parse: [] }
     });
   }

@@ -12,13 +12,15 @@ import {
   safeHttpsUrl,
   formatHyperlink,
   createEmbed,
-  createPanel
+  createPanel,
+  getFlaticonEmoji
 } from "../averoui/index.js";
 
 test("AveroUI exports a shared theme and Unicode-only semantic icons", () => {
   assert.equal(typeof THEME.colors.primary, "number");
   assert.equal(ICONS.success, "✓");
   assert.equal(ICONS.brand, "◈");
+  assert.equal(typeof getFlaticonEmoji, "function");
   assert.equal(Object.values(ICONS).some((icon) => /[\u{1F300}-\u{1FAFF}]/u.test(icon)), false);
 });
 

@@ -2,11 +2,12 @@ import { MessageFlags } from "discord.js";
 import { createGamePanel, gamePayload, renderWorkJobsPage } from "../game-ui.js";
 import { getCurrencyPurchases } from "../../db/currency-repository.js";
 import { WORK_JOBS, WORK_PROMOTION_THRESHOLDS } from "../work-catalog.js";
+import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 import { applyForJob, getMemberJob, resignFromJob, runJobShift } from "../../db/work-repository.js";
 
 function panel(title, description) {
   return gamePayload(createGamePanel({
-    title, description, eyebrow: "AVERO WORK", footer: "VIRTUAL COINS ONLY"
+    title: getFlaticonEmoji("tools", "🧰") + " " + title, description, eyebrow: "AVERO WORK", footer: "VIRTUAL COINS ONLY"
   }));
 }
 
@@ -35,7 +36,7 @@ export const workCommand = Object.freeze({
       const jobId = interaction.options.getString("job", true);
       const result = await applyForJob(prisma, interaction.guildId, interaction.user.id, jobId);
       const description = result.applied
-        ? "**" + result.job.name + "** · " + result.job.salary + " coins/shift\n" + result.job.description + "\n\nCareer progress: **" + (result.current.careerShifts ?? 0) + "** lifetime shifts. Complete five more shifts to unlock the next career."
+        ? getFlaticonEmoji("rocket", "🧰") + " **" + result.job.name + "** · " + result.job.salary + " coins/shift\n" + result.job.description + "\n\nCareer progress: **" + (result.current.careerShifts ?? 0) + "** lifetime shifts. Complete five more shifts to unlock the next career."
         : result.reason === "locked" ? "**Career locked** · This role requires **" + result.requiredShifts + "** lifetime shifts. You have **" + result.careerShifts + "**; complete **" + (result.requiredShifts - result.careerShifts) + "** more shifts."
         : result.reason === "employed" ? "You're already working as **" + result.current.jobId.replaceAll("_", " ") + "**. Resign first to change careers."
           : "You're already employed as **" + result.job.name + "**.";
@@ -61,8 +62,8 @@ export const workCommand = Object.freeze({
         bonusCoins: ownedTools.has("repair_kit") ? 5 : 0
       });
       const description = result.worked
-        ? "**+" + result.salary.toLocaleString("en-US") + " coins** · " + result.job.name + "\nWallet: **" + result.account.balance.toLocaleString("en-US") + "**\n" + result.current.shifts + " shifts · " + "★".repeat(result.current.promotions) + "☆".repeat(3 - result.current.promotions) +
-          (result.promoted ? "\n\n★ Promotion earned! Your next shift pays more." : "")
+        ? getFlaticonEmoji("coin-hand", "🪙") + " **+" + result.salary.toLocaleString("en-US") + " coins** · " + result.job.name + "\nWallet: **" + result.account.balance.toLocaleString("en-US") + "**\n" + result.current.shifts + " shifts · " + "★".repeat(result.current.promotions) + "☆".repeat(3 - result.current.promotions) +
+          (result.promoted ? "\n\n" + getFlaticonEmoji("rocket", "★") + " Promotion earned! Your next shift pays more." : "")
         : result.reason === "not_employed" ? "Apply for a career first with /work list."
           : "Next shift <t:" + Math.floor(result.nextAt.getTime() / 1000) + ":R>.";
       return interaction.reply(panel(result.worked ? "Shift complete" : "Work unavailable", description));

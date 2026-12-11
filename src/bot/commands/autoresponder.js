@@ -5,6 +5,7 @@ import {
   upsertAutoResponseMilestone, removeAutoResponseMilestone, toggleAutoResponseMilestone
 } from "../../db/autoresponder-repository.js";
 import { isValidMessageMilestone, MESSAGE_MILESTONE_STEP, MESSAGE_MILESTONE_MAX } from "../autoresponder/milestones.js";
+import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const MATCH_TYPES = ["exact", "contains", "starts_with", "ends_with", "attachment", "user_mention", "bot_mention"];
@@ -26,7 +27,7 @@ const idList = (value, label) => {
   return values;
 };
 const isAdmin = (interaction) => Boolean(interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild));
-const ephemeral = (content) => ({ content, flags: MessageFlags.Ephemeral });
+const ephemeral = (content) => ({ content: getFlaticonEmoji("megaphone", "📣") + " " + content, flags: MessageFlags.Ephemeral });
 const str = (i, name, required = false) => i.options.getString(name, required);
 const int = (i, name) => i.options.getInteger(name, false);
 const bool = (i, name) => i.options.getBoolean(name, false);
