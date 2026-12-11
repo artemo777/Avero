@@ -677,7 +677,7 @@ test("config dashboard groups compact monochrome controls inside its Components 
   const rows = panel.components.filter((component) => component.type === 1);
   assert.equal(rows.length, 5);
   const buttons = rows.flatMap((row) => row.components);
-  assert.equal(buttons.length, 13);
+  assert.equal(buttons.length, 12);
   assert.ok(buttons.every((button) => button.style === 2));
   assert.ok(buttons.some((button) => button.custom_id === "avero-config|diagnostics"));
   assert.ok(buttons.some((button) => button.custom_id === "avero-config|theme|mono"));
