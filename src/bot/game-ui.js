@@ -81,11 +81,13 @@ function flaticonEmoji(name, fallback = "") {
 }
 function collectibleButtonEmoji(itemId) {
   const emojis = { neon_badge: "verified-badge", vault_badge: "key", starlight_badge: "star", moonlit_token: "sparkle-cluster", prism_crown: "award", avero_relic: "trophy" };
-  return flaticonEmoji(emojis[itemId] ?? "award", "🏅");
+  const item = SHOP_ITEMS.find((candidate) => candidate.id === itemId);
+  return emojis[itemId] ? flaticonEmoji(emojis[itemId], item?.icon ?? "🏅") : (item?.icon ?? "🏅");
 }
 function collectibleIcon(item) {
   const icons = { neon_badge: "verified-badge", vault_badge: "key", starlight_badge: "star", moonlit_token: "sparkle-cluster", prism_crown: "award", avero_relic: "trophy" };
-  return getAssetSymbol(getRarityAssetId(item?.rarity)) + " " + flaticonEmoji(icons[item?.id] ?? "star", item?.icon ?? "");
+  const icon = icons[item?.id] ? flaticonEmoji(icons[item.id], item?.icon ?? "") : (item?.icon ?? "");
+  return getAssetSymbol(getRarityAssetId(item?.rarity)) + " " + icon;
 }
 
 export function componentId(userId, action, arg = "") {
