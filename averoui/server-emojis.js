@@ -1,43 +1,42 @@
 /**
  * Runtime registry for custom emojis available to Avero across its shared servers.
- * Match whole name tokens (not arbitrary substrings) so "common" never matches
- * "uncommon", and "coin" never accidentally selects "coinflip".
+ * Match complete name tokens so "common" never matches "uncommon".
  */
 const PURPOSE_ALIASES = Object.freeze({
-  coin: ["avero_coin_hand", "avero_piggy_bank", "goldenspincoin", "coin", "coins", "currency", "money", "gold", "wallet"],
+  coin: ["avero_coin_hand", "avero_piggy_bank", "avero_bank", "avero_payment", "avero_money_cycle", "avero_trend_up", "goldenspincoin", "coin", "coins", "currency", "money", "gold", "wallet"],
   "gem-currency": ["avero_gem_donation", "orbsparklegemstone", "gem_currency", "currency_gem", "crystal", "diamond", "gem"],
   "gem-common": ["orbsparklegemstone", "gem_common", "common_gem", "common"],
   "gem-rare": ["orbsparklegemstone", "gem_rare", "rare_gem", "rare"],
   "gem-epic": ["orbsparklegemstone", "gem_epic", "epic_gem", "epic"],
   "gem-legendary": ["orbsparklegemstone", "gem_legendary", "legendary_gem", "mythic_gem", "legendary", "mythic"],
   badge: ["avero_award", "avero_verified_badge", "bughunter", "badge", "medal", "achievement"],
-  "bughunter": ["bughunter"],
+  bughunter: ["bughunter"],
   "staff-member": ["staff"],
-  check: ["check"],
+  check: ["avero_shield_check", "avero_verified_badge", "check"],
   bullet: ["easydot_ids"],
-  "reward-sparkle": ["avero_sparkle_burst", "avero_star", "sparkle1", "reward", "sparkle", "star", "shiny", "milestone"],
-  loader: ["timersand", "loading", "loader", "spinner", "timer"],
-  timer: ["timer"],
-  cooldown: ["timersand", "timer"],
+  "reward-sparkle": ["avero_sparkle_burst", "avero_sparkle_cluster", "avero_star", "avero_lightning", "avero_flame", "sparkle1", "reward", "sparkle", "star", "shiny", "milestone"],
+  loader: ["avero_refresh", "avero_hourglass", "avero_clock", "avero_stopwatch", "timersand", "loading", "loader", "spinner", "timer"],
+  timer: ["avero_stopwatch", "avero_clock", "avero_hourglass", "timer"],
+  cooldown: ["avero_hourglass", "avero_stopwatch", "avero_clock", "timersand", "timer"],
   "brand-mark-svg": ["icon", "brand", "logo", "brand_mark", "avero_logo"],
-  success: ["avero_verified_badge", "avero_thumbs_up", "verify", "check", "success", "tick", "yes"],
-  win: ["avero_trophy", "avero_award", "platewwin", "win", "winner"],
-  error: ["slow_siren", "error", "cross", "fail"],
-  warning: ["exclamation", "slow_siren", "warning", "alert", "caution"],
-  info: ["icon", "info", "information"],
-  game: ["duck_lesgo", "game", "controller", "gaming"],
+  success: ["avero_shield_check", "avero_verified_badge", "avero_thumbs_up", "verify", "check", "success", "tick", "yes"],
+  win: ["avero_trophy", "avero_award", "avero_party_face", "platewwin", "win", "winner"],
+  error: ["slow_siren", "avero_warning", "error", "cross", "fail"],
+  warning: ["avero_warning", "avero_shield", "exclamation", "slow_siren", "warning", "alert", "caution"],
+  info: ["avero_lightbulb", "icon", "info", "information"],
+  game: ["avero_atom", "avero_grid", "avero_target", "duck_lesgo", "game", "controller", "gaming"],
   profile: ["avero_identity_card", "avero_user", "icon", "profile", "user", "member"],
-  crown: ["avero_trophy", "avero_award", "crown", "winner", "top"],
-  shop: ["avero_shopping_cart", "shop", "store", "shopping", "cart"],
-  inventory: ["avero_folder", "avero_document", "bag", "inventory", "backpack", "collection"],
-  daily: ["avero_calendar", "avero_stopwatch", "timer", "daily", "calendar", "gift", "streak"],
-  contracts: ["avero_checklist", "avero_verified_folder", "verify", "contract", "contracts", "quest", "mission"],
-  work: ["avero_tools", "avero_document", "timersand", "work", "toolbox", "briefcase", "career"],
-  scavenge: ["scavenge", "search", "magnifying_glass", "explore"],
-  guess: ["guess", "target", "dart", "bullseye"],
-  vault: ["unlock", "vault", "lock", "safe"],
-  collections: ["crown", "collections", "collection", "atlas", "map"],
-  settings: ["avero_settings", "avero_tools", "adminroleicon", "settings", "tools", "wrench", "gear", "configuration"],
+  crown: ["avero_trophy", "avero_award", "avero_star", "crown", "winner", "top"],
+  shop: ["avero_shopping_cart", "avero_payment", "shop", "store", "shopping", "cart"],
+  inventory: ["avero_folder", "avero_document", "avero_list", "avero_verified_folder", "bag", "inventory", "backpack", "collection"],
+  daily: ["avero_calendar", "avero_stopwatch", "avero_flame", "timer", "daily", "calendar", "gift", "streak"],
+  contracts: ["avero_checklist", "avero_verified_folder", "avero_document", "verify", "contract", "contracts", "quest", "mission"],
+  work: ["avero_tools", "avero_document", "avero_bank", "timersand", "work", "toolbox", "briefcase", "career"],
+  scavenge: ["avero_globe_share", "avero_wind", "avero_arrow_right", "scavenge", "search", "magnifying_glass", "explore"],
+  guess: ["avero_target", "guess", "target", "dart", "bullseye"],
+  vault: ["avero_key", "unlock", "vault", "lock", "safe"],
+  collections: ["avero_grid", "avero_star", "crown", "collections", "collection", "atlas", "map"],
+  settings: ["avero_settings", "avero_tools", "avero_palette", "adminroleicon", "settings", "tools", "wrench", "gear", "configuration"],
   rock: ["rock", "fist"],
   paper: ["paper", "hand"],
   scissors: ["scissors", "shears"],
@@ -47,17 +46,23 @@ const PURPOSE_ALIASES = Object.freeze({
   moonlit_token: ["moonlit_token", "avero_hoodie", "hoodie", "sweatshirt"],
   prism_crown: ["crown", "prism_crown", "profile_frame", "frame"],
   avero_relic: ["platewwin", "avero_relic", "founders_medal", "medal"],
-  support: ["dmforsupport_ids", "support", "helpdesk"],
-  "money-request": ["trade_ids", "transaction", "transfer"],
-  admin: ["adminroleicon", "admin", "administrator"],
-  moderator: ["bluemodroleicon", "moderator", "mod"],
+  support: ["avero_megaphone", "dmforsupport_ids", "support", "helpdesk"],
+  "money-request": ["avero_handshake", "avero_payment", "trade_ids", "transaction", "transfer"],
+  admin: ["avero_shield", "adminroleicon", "admin", "administrator"],
+  moderator: ["avero_shield_check", "bluemodroleicon", "moderator", "mod"],
   staff: ["staffroleicon", "staff"],
-  "staff-alert": ["alertastaff2000", "slow_siren"],
-  diagnostics: ["bhacker", "debug", "diagnostics"],
-  bughunter: ["bughunter"],
-  welcome: ["wavey"],
-  celebration: ["rainbowwemoji", "platewwin", "duck_lesgo"],
-  vip: ["vipgif"],
+  "staff-alert": ["avero_warning", "alertastaff2000", "slow_siren"],
+  diagnostics: ["avero_analytics", "avero_code", "avero_cloud_network", "bhacker", "debug", "diagnostics"],
+  ai: ["avero_atom", "avero_lightbulb", "avero_code", "avero_cloud_network"],
+  analytics: ["avero_analytics", "avero_trend_up"],
+  reputation: ["avero_heart", "avero_thumbs_up"],
+  welcome: ["avero_party_face", "avero_handshake", "wavey"],
+  celebration: ["avero_party_face", "avero_sparkle_burst", "rainbowwemoji", "platewwin", "duck_lesgo"],
+  announcement: ["avero_megaphone"],
+  palette: ["avero_palette"],
+  "pagination-next": ["avero_chevrons_right", "avero_arrow_right"],
+  "pagination-previous": ["avero_chevrons_left", "avero_arrow_down"],
+  vip: ["avero_star", "vipgif"],
 });
 
 let availableEmojis = [];
@@ -103,6 +108,13 @@ export function getServerEmoji(purpose, fallback = "") {
   }).filter((entry) => entry.score > 0)
     .sort((a, b) => b.score - a.score || a.emoji.name.localeCompare(b.emoji.name) || a.emoji.id.localeCompare(b.emoji.id));
   return ranked.length ? markup(ranked[0].emoji) : fallback;
+}
+
+/** Resolve one supplied Flaticon icon by its registry key (for example "lightbulb"). */
+export function getFlaticonEmoji(name, fallback = "") {
+  const key = normalize(name);
+  if (!key) return fallback;
+  return getServerEmoji("avero_" + key, fallback);
 }
 
 export function listServerEmojis() {
