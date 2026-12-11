@@ -292,7 +292,7 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
     const currencyIcon = item.currency === "gems" ? uiEmoji("gem-currency", "◆") : getAssetSymbol("coin");
     const rarityIcon = getServerEmoji(getRarityAssetId(item.rarity), getAssetSymbol(getRarityAssetId(item.rarity)));
     const weeklyLabel = activeCategory === "featured" ? " · WEEKLY PICK" : "";
-    return "**" + getServerEmoji(item.id, item.icon) + " " + item.name + "** · " + rarityIcon + " " + item.rarity + weeklyLabel + "\n" +
+    return "**" + collectibleButtonEmoji(item.id) + " " + item.name + "** · " + rarityIcon + " " + item.rarity + weeklyLabel + "\n" +
       currencyIcon + " **" + item.price.toLocaleString("en-US") + " " + unit + "** · " + status + "\n" + item.description;
   });
   const sectionButtons = pageItems.map((item) => {
@@ -501,9 +501,9 @@ export function renderScavenge(result, userId, route, item) {
     }));
   }
   const dropText = result.itemId && item
-    ? "\n\n" + flaticonEmoji("sparkle-burst", uiEmoji("reward-sparkle", "🎁")) + " **New collectible**\n" + getServerEmoji(item.id, item.icon) + " **" + item.name + "** · " + item.rarity + "\nAdded to your collection."
+    ? "\n\n" + flaticonEmoji("sparkle-burst", uiEmoji("reward-sparkle", "🎁")) + " **New collectible**\n" + collectibleButtonEmoji(item.id) + " **" + item.name + "** · " + item.rarity + "\nAdded to your collection."
     : result.duplicateItemId && item
-      ? "\n\n" + uiEmoji("reward-sparkle", "🔁") + " **Duplicate find** · " + getServerEmoji(item.id, item.icon) + " **" + item.name + "**\nConverted to **+" + result.bonus + " coins**."
+      ? "\n\n" + uiEmoji("reward-sparkle", "🔁") + " **Duplicate find** · " + collectibleButtonEmoji(item.id) + " **" + item.name + "**\nConverted to **+" + result.bonus + " coins**."
       : "";
   return gamePayload(createGamePanel({
     title: result.itemId ? "New find!" : "Run complete.",
