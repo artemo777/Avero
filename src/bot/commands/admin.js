@@ -161,8 +161,8 @@ export const adminCommand = Object.freeze({
         const emojis = await guild.emojis.fetch();
         const expected = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
         const installed = expected.filter((name) => emojis.some((emoji) => emoji.name === name));
-        const animatedServerCount = emojis.filter((emoji) => emoji.animated).length;
-        const averoAnimatedCount = emojis.filter((emoji) => expected.includes(emoji.name) && emoji.animated).length;
+        const animatedServerCount = emojis.filter((emoji) => emoji.animated).size;
+        const averoAnimatedCount = emojis.filter((emoji) => expected.includes(emoji.name) && emoji.animated).size;
         const otherAnimatedCount = Math.max(0, animatedServerCount - averoAnimatedCount);
         await interaction.editReply(response(
           getFlaticonEmoji("analytics", "📊") + " **Avero animated emoji status**\n" +
