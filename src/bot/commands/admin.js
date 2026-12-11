@@ -55,6 +55,23 @@ export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffe
   };
 }
 
+
+export async function clearServerEmojis(guild) {
+  if (!guild?.emojis?.fetch) throw new TypeError("A server emoji manager is required.");
+  const existing = await guild.emojis.fetch();
+  const deleted = [];
+  const failures = [];
+  for (const emoji of existing.values()) {
+    try {
+      await emoji.delete("Clear all custom emojis requested by a server administrator");
+      deleted.push(emoji.name);
+    } catch (error) {
+      failures.push({ name: emoji.name, message: String(error?.message ?? error).slice(0, 180) });
+    }
+  }
+  return { total: existing.size, deleted, failures, remaining: existing.size - deleted.length };
+}
+
 function response(content) {
   return { content: getFlaticonEmoji("shield", getServerEmoji("admin", "🔒")) + " " + content, flags: MessageFlags.Ephemeral, allowedMentions: { parse: [] } };
 }
@@ -79,7 +96,8 @@ export const adminCommand = Object.freeze({
         type: 1, name: "emojis", description: "Install or inspect Avero's animated server emoji set.",
         options: [
           { type: 3, name: "action", description: "Inspect installed icons or upload missing ones.", required: true,
-            choices: [{ name: "Status", value: "status" }, { name: "Sync missing emojis", value: "sync" }] }
+            choices: [{ name: "Status", value: "status" }, { name: "Sync missing emojis", value: "sync" }, { name: "Clear ALL server emojis", value: "clear-all" }] },
+          { type: 3, name: "confirmation", description: "For clear-all, type DELETE ALL EMOJIS exactly.", required: false, max_length: 30 }
         ]
       },
       {
@@ -123,7 +141,22 @@ export const adminCommand = Object.freeze({
         await interaction.reply(response("Avero needs the Manage Expressions permission to upload server emojis."));
         return;
       }
+      if (action === "clear-all" && interaction.options.getString("confirmation") !== "DELETE ALL EMOJIS") {
+        await interaction.reply(response("This deletes every custom emoji in this server, including emojis not uploaded by Avero. To proceed, select Clear ALL server emojis and set confirmation to DELETE ALL EMOJIS exactly."));
+        return;
+      }
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+      if (action === "clear-all") {
+        const result = await clearServerEmojis(guild);
+        await interaction.editReply(response(
+          "**Server emoji cleanup finished**\n" +
+          "Deleted: **" + result.deleted.length + "/" + result.total + "**\n" +
+          "Could not delete: **" + result.failures.length + "**\n" +
+          "Remaining: **" + result.remaining + "**" +
+          (result.failures.length ? "\nSome emojis may be integration-managed or otherwise unavailable to delete." : "")
+        ));
+        return;
+      }
       if (action === "status") {
         const emojis = await guild.emojis.fetch();
         const expected = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
