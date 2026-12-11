@@ -32,7 +32,7 @@ export function validatePanelRule(data) {
   if (!responseContent || responseContent.length > 1800) throw new RangeError("Responses must contain 1–1,800 characters.");
   if (!MATCHES.includes(data.matchType)) throw new TypeError("Choose a supported match type.");
   if (!RESPONSES.includes(data.responseType)) throw new TypeError("Choose a supported response type.");
-  if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) throw new TypeError("This match type requires trigger text.");
+  if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) throw new TypeError("This match type needs a Trigger value.");
   if (trigger.length > 200) throw new RangeError("Trigger text can contain up to 200 characters.");
   if (data.responseType === "random" && String(responseContent).split(/\s*\|\|\s*/).filter(Boolean).length < 2) throw new TypeError("Random responses need at least two choices separated by ||.");
   return { ...data, name, responseContent, trigger };
