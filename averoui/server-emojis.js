@@ -35,6 +35,7 @@ const PURPOSE_ALIASES = Object.freeze({
   scavenge: ["avero_globe_share", "avero_wind", "avero_arrow_right", "scavenge", "search", "magnifying_glass", "explore"],
   guess: ["avero_target", "guess", "target", "dart", "bullseye"],
   vault: ["avero_key", "unlock", "vault", "lock", "safe"],
+  unlock: ["avero_key", "unlock", "key"],
   collections: ["avero_grid", "avero_star", "crown", "collections", "collection", "atlas", "map"],
   settings: ["avero_settings", "avero_tools", "avero_palette", "adminroleicon", "settings", "tools", "wrench", "gear", "configuration"],
   rock: ["rock", "fist"],
