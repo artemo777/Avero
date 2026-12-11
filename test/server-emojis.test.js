@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getServerEmoji, listServerEmojis, setServerEmojis } from "../averoui/server-emojis.js";
+import { getFlaticonEmoji, getServerEmoji, listServerEmojis, setServerEmojis } from "../averoui/server-emojis.js";
+import { FLATICON_ICONS } from "../averoui/flaticon-icons.js";
 
 test("server emoji registry resolves semantic purposes and preserves animated markup", () => {
   setServerEmojis([
@@ -14,6 +15,24 @@ test("server emoji registry resolves semantic purposes and preserves animated ma
   assert.equal(getServerEmoji("success", "✔️"), "✔️");
   assert.equal(getServerEmoji("coin", "🪙"), "<:avero_coin:12345678901234567>");
   assert.equal(listServerEmojis().length, 3);
+});
+
+test("every supplied Flaticon key resolves to its native animated server emoji name", () => {
+  const entries = Object.keys(FLATICON_ICONS);
+  const emojis = entries.map((key, index) => ({
+    id: String(15700000000000000n + BigInt(index)),
+    name: "avero_" + key.replaceAll("-", "_"),
+    animated: true,
+    available: true
+  }));
+  setServerEmojis(emojis);
+  for (const [index, key] of entries.entries()) {
+    const expectedName = "avero_" + key.replaceAll("-", "_");
+    const expectedId = String(15700000000000000n + BigInt(index));
+    assert.equal(getFlaticonEmoji(key), "<a:" + expectedName + ":" + expectedId + ">");
+  }
+  assert.equal(getFlaticonEmoji("not-a-real-icon", "fallback"), "fallback");
+  setServerEmojis([]);
 });
 
 test("matches complete semantic tokens without confusing similar names", () => {
