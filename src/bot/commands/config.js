@@ -4,7 +4,7 @@ import {
   StringSelectMenuOptionBuilder, TextInputBuilder, TextInputStyle
 } from "discord.js";
 import { THEME } from "../../../averoui/theme.js";
-import { getServerEmoji } from "../../../averoui/server-emojis.js";
+import { getServerEmoji, getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 import { createGamePanel, gamePayload } from "../game-ui.js";
 import { getGuildSettings, updateGuildSettings, GUILD_PROFILE_THEMES } from "../../db/guild-settings-repository.js";
 import {
@@ -171,13 +171,13 @@ async function buildReactionPerksPanel(prisma, guildId, guildName) {
     { customId: "avero-config|reaction-back", label: "Back to config", style: ButtonStyle.Secondary }
   ];
   return gamePayload(createGamePanel({
-    title: getServerEmoji("staff", "🛡️") + " Reaction Perks",
+    title: getFlaticonEmoji("shield-check", getServerEmoji("staff", "🛡️")) + " Reaction Perks",
     eyebrow: "AVERO • CONFIG",
     description: "Settings for **" + guildName + "**. Avero reacts when a configured role member or individually selected member mentions someone.",
     color: THEME.colors.primary,
     sections: [
-      "**STATUS** · " + (settings.enabled ? getServerEmoji("success", "✓") + " Enabled" : getServerEmoji("staff-alert", "⚠️") + " Paused"),
-      "**" + getServerEmoji("moderator", "🛡️") + " ROLE & USER REACTIONS**\n" + perkLines,
+      "**STATUS** · " + (settings.enabled ? getFlaticonEmoji("shield-check", getServerEmoji("success", "✓")) + " Enabled" : getFlaticonEmoji("warning", getServerEmoji("staff-alert", "⚠️")) + " Paused"),
+      "**" + getFlaticonEmoji("shield", getServerEmoji("moderator", "🛡️")) + " ROLE & USER REACTIONS**\n" + perkLines,
       "**IGNORED CHANNELS**\n" + (settings.ignoredChannelIds.length ? settings.ignoredChannelIds.map((id) => "<#" + id + ">").join(", ") : "All text channels are eligible."),
       "**HOW IT WORKS**\nOnly messages that mention another user trigger reactions. Each matching role and individually selected member can have a different emoji. Duplicate emojis are added only once. You can pause the feature or exclude specific channels."
     ],
