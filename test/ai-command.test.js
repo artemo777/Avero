@@ -39,7 +39,7 @@ test("AI command defers privately and passes the slash prompt to the shared assi
   assert.equal(aiArgs.userId, "discord-user-42");
   assert.equal(aiArgs.commands, catalogue);
   assert.deepEqual(calls[1], ["edit", {
-    content: "Here is the explanation.",
+    content: "✨ Here is the explanation.",
     allowedMentions: { parse: [] }
   }]);
 });
