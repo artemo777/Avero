@@ -369,9 +369,9 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
   const completedSets = buildCollectionSetProgress(items.map((item) => item.id)).filter((set) => set.complete).length;
   const pageButtons = [
     { ...button(userId, "collection_first", "≪", "0"), disabled: currentPage === 0 },
-    { ...button(userId, "collection_prev", "Previous", String(Math.max(0, currentPage - 1)), ButtonStyle.Secondary, flaticonEmoji("chevrons-left", "‹")), disabled: currentPage === 0 },
-    button(userId, "inventory", "Refresh", String(currentPage), ButtonStyle.Secondary, flaticonEmoji("refresh", "↻")),
-    { ...button(userId, "collection_next", "Next", String(Math.min(pageCount - 1, currentPage + 1)), ButtonStyle.Secondary, flaticonEmoji("chevrons-right", "›")), disabled: currentPage === pageCount - 1 },
+    { ...button(userId, "collection_prev", "‹", String(Math.max(0, currentPage - 1)), ButtonStyle.Secondary, flaticonEmoji("chevrons-left", "‹")), disabled: currentPage === 0 },
+    button(userId, "inventory", "↻", String(currentPage), ButtonStyle.Secondary, flaticonEmoji("refresh", "↻")),
+    { ...button(userId, "collection_next", "›", String(Math.min(pageCount - 1, currentPage + 1)), ButtonStyle.Secondary, flaticonEmoji("chevrons-right", "›")), disabled: currentPage === pageCount - 1 },
     { ...button(userId, "collection_last", "≫", String(pageCount - 1)), disabled: currentPage === pageCount - 1 }
   ];
   return gamePayload(createGamePanel({
