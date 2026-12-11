@@ -90,6 +90,27 @@ function ruleModal(rule = null) {
   );
   return modal;
 }
+function advancedRuleModal(rule) {
+  const modal = new ModalBuilder().setCustomId(PREFIX + "advanced-save|" + rule.id).setTitle("Advanced rule settings");
+  modal.addComponents(
+    input("cooldown", "Server cooldown in seconds", rule.cooldownSeconds, TextInputStyle.Short, true, 6),
+    input("user_cooldown", "Per-user cooldown in seconds", rule.perUserCooldownSeconds, TextInputStyle.Short, true, 6),
+    input("priority", "Priority (-100 to 100)", rule.priority, TextInputStyle.Short, true, 4),
+    input("delete_after", "Delete response after seconds (0 = off)", rule.deleteAfterSeconds, TextInputStyle.Short, true, 6),
+    input("behavior", "case_sensitive=true; stop_on_match=true", "case_sensitive=" + rule.caseSensitive + "; stop_on_match=" + rule.stopOnMatch, TextInputStyle.Short, true, 100)
+  );
+  return modal;
+}
+function filterRuleModal(rule) {
+  const modal = new ModalBuilder().setCustomId(PREFIX + "filters-save|" + rule.id).setTitle("Channel and role filters");
+  modal.addComponents(
+    input("allowed_channels", "Allowed channel IDs (comma-separated)", (rule.allowedChannelIds ?? []).join(", "), TextInputStyle.Short, false, 1000),
+    input("ignored_channels", "Ignored channel IDs (comma-separated)", (rule.ignoredChannelIds ?? []).join(", "), TextInputStyle.Short, false, 1000),
+    input("allowed_roles", "Allowed role IDs (comma-separated)", (rule.allowedRoleIds ?? []).join(", "), TextInputStyle.Short, false, 1000),
+    input("ignored_roles", "Ignored role IDs (comma-separated)", (rule.ignoredRoleIds ?? []).join(", "), TextInputStyle.Short, false, 1000)
+  );
+  return modal;
+}
 function milestoneModal(entry = null) {
   const modal = new ModalBuilder().setCustomId(PREFIX + "milestone-save")
     .setTitle(entry ? "Edit message milestone" : "Set message milestone");
@@ -146,7 +167,7 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
     if (!rule) { await i.reply(fail("That rule no longer exists.")); return true; }
     const actions = new StringSelectMenuBuilder().setCustomId(PREFIX + "rule-do|" + rule.id).setPlaceholder("Choose an action").setMinValues(1).setMaxValues(1).addOptions([
       { label: "Edit rule", value: "edit" }, { label: rule.enabled ? "Pause rule" : "Enable rule", value: "toggle" },
-      { label: "Preview response", value: "test" }, { label: "Delete rule", value: "remove" }
+      { label: "Preview response", value: "test" }, { label: "Advanced settings", value: "advanced" }, { label: "Channel & role filters", value: "filters" }, { label: "Delete rule", value: "remove" }
     ]);
     await i.reply({ content: "**" + rule.name + "** · " + rule.id, components: [new ActionRowBuilder().addComponents(actions)], flags: MessageFlags.Ephemeral });
     return true;
@@ -156,6 +177,8 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
     const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((r) => r.id === ruleId);
     if (!rule) { await i.reply(fail("That rule no longer exists.")); return true; }
     if (selected === "edit") { await i.showModal(ruleModal(rule)); return true; }
+    if (selected === "advanced") { await i.showModal(advancedRuleModal(rule)); return true; }
+    if (selected === "filters") { await i.showModal(filterRuleModal(rule)); return true; }
     if (selected === "toggle") {
       await updateAutoResponseRule(prisma, i.guildId, ruleId, { enabled: !rule.enabled });
       await i.reply(fail("Rule **" + rule.name + "** " + (rule.enabled ? "paused." : "enabled.")));
@@ -237,6 +260,44 @@ export async function handleAutoresponderPanelModal(i, prisma) {
       });
       await i.reply(fail("Updated **" + valid.name + "**."));
     }
+    return true;
+  }
+  if (action === "advanced-save" || action === "filters-save") {
+    const current = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((r) => r.id === id);
+    if (!current) throw new Error("That rule no longer exists.");
+    const updates = {};
+    if (action === "advanced-save") {
+      const number = (field, min, max) => {
+        const raw = i.fields.getTextInputValue(field).trim();
+        const value = Number(raw);
+        if (!/^\\d+$/.test(raw) && !(field === "priority" && /^-?\\d+$/.test(raw))) throw new RangeError(field + " must be a whole number.");
+        if (!Number.isSafeInteger(value) || value < min || value > max) throw new RangeError(field + " is outside its allowed range.");
+        return value;
+      };
+      updates.cooldownSeconds = number("cooldown", 0, 86400);
+      updates.perUserCooldownSeconds = number("user_cooldown", 0, 86400);
+      updates.priority = number("priority", -100, 100);
+      updates.deleteAfterSeconds = number("delete_after", 0, 86400);
+      const behavior = i.fields.getTextInputValue("behavior").toLowerCase();
+      const caseMatch = behavior.match(/case_sensitive\\s*=\\s*(true|false)/);
+      const stopMatch = behavior.match(/stop_on_match\\s*=\\s*(true|false)/);
+      if (!caseMatch || !stopMatch) throw new TypeError("Behavior must include case_sensitive=true/false and stop_on_match=true/false.");
+      updates.caseSensitive = caseMatch[1] === "true";
+      updates.stopOnMatch = stopMatch[1] === "true";
+    } else {
+      const ids = (field) => {
+        const raw = i.fields.getTextInputValue(field).trim();
+        const values = [...new Set(raw.split(/[\\s,]+/).filter(Boolean))];
+        if (values.length > 50 || values.some((value) => !/^\\d{17,20}$/.test(value))) throw new TypeError(field + " must contain up to 50 valid Discord IDs.");
+        return values;
+      };
+      updates.allowedChannelIds = ids("allowed_channels");
+      updates.ignoredChannelIds = ids("ignored_channels");
+      updates.allowedRoleIds = ids("allowed_roles");
+      updates.ignoredRoleIds = ids("ignored_roles");
+    }
+    await updateAutoResponseRule(prisma, i.guildId, id, updates);
+    await i.reply(fail("Saved advanced settings for **" + current.name + "**."));
     return true;
   }
   if (action === "milestone-save") {
