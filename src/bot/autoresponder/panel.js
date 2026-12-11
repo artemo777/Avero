@@ -12,7 +12,6 @@ import {
   updateAutoResponseRule
 } from "../../db/autoresponder-repository.js";
 import { MESSAGE_MILESTONE_MAX, MESSAGE_MILESTONE_STEP, isValidMessageMilestone } from "./milestones.js";
-import { validateAutoResponseRule } from "../commands/autoresponder.js";
 
 const PREFIX = "avero-autoresponder|";
 const MATCHES = ["exact", "contains", "starts_with", "ends_with", "attachment", "user_mention", "bot_mention"];
@@ -24,6 +23,20 @@ const input = (id, label, value, style = TextInputStyle.Short, required = false,
 };
 const canManage = (i) => Boolean(i.memberPermissions?.has("ManageGuild") || i.memberPermissions?.has("Administrator"));
 const fail = (message) => ({ content: message, flags: MessageFlags.Ephemeral });
+
+function validatePanelRule(data) {
+  const name = String(data.name ?? "").trim();
+  const responseContent = String(data.responseContent ?? "").trim();
+  const trigger = String(data.trigger ?? "").trim();
+  if (!name || name.length > 50) throw new RangeError("Rule names must contain 1–50 characters.");
+  if (!responseContent || responseContent.length > 1800) throw new RangeError("Responses must contain 1–1,800 characters.");
+  if (!MATCHES.includes(data.matchType)) throw new TypeError("Choose a supported match type.");
+  if (!RESPONSES.includes(data.responseType)) throw new TypeError("Choose a supported response type.");
+  if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) throw new TypeError("This match type requires trigger text.");
+  if (trigger.length > 200) throw new RangeError("Trigger text can contain up to 200 characters.");
+  if (data.responseType === "random" && String(responseContent).split(/\\s*\\|\\|\\s*/).filter(Boolean).length < 2) throw new TypeError("Random responses need at least two choices separated by ||.");
+  return { ...data, name, responseContent, trigger };
+}
 
 function panel(title, description, sections, buttons) {
   return gamePayload(createGamePanel({
@@ -200,7 +213,7 @@ export async function handleAutoresponderPanelModal(i, prisma) {
     };
     if (!MATCHES.includes(data.matchType) || !RESPONSES.includes(data.responseType)) throw new TypeError("Use one of the listed match and response types.");
     if (data.responseType === "random") data.randomResponses = data.responseContent.split(/\s*\|\|\s*/).filter(Boolean).slice(0, 10);
-    const valid = validateAutoResponseRule(data);
+    const valid = validatePanelRule(data);
     if (id === "new") {
       if ((await listAutoResponseRules(prisma, i.guildId, { force: true })).length >= 50) throw new RangeError("This server has reached the 50-rule limit.");
       await createAutoResponseRule(prisma, i.guildId, valid);
