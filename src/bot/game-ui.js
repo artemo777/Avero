@@ -562,6 +562,22 @@ export function renderWork(result, userId) {
     footer: "CAREER SHIFT • REWARD ADDED TO YOUR GLOBAL WALLET", buttons: navButtons(userId, true)
   }));
 }
+export function renderPromotionAnnouncement(result, userId) {
+  if (!result?.promoted) return null;
+  const rank = ["", "Level I", "Level II", "Level III"][result.promotion] ?? "New level";
+  const comments = {
+    1: "Manager's note: Great start. Your consistency is already making a difference.",
+    2: "Manager's note: Excellent progress. You have earned the team's trust.",
+    3: "Manager's note: Outstanding work. You are now at the top rank."
+  };
+  return gamePayload(createGamePanel({
+    title: flaticonEmoji("trophy", "🏆") + " Promotion unlocked!",
+    eyebrow: "CAREER MILESTONE",
+    description: "<@" + userId + "> congratulations on reaching **" + rank + "** as **" + result.job.name + "**!\n\n-# " + (comments[result.promotion] ?? "Manager's note: Well earned. Keep up the great work."),
+    color: THEME.colors.success,
+    footer: "PROMOTION AWARDED"
+  }));
+}
 export async function runWork(prisma, guildId, userId) {
   const purchases = await getCurrencyPurchases(prisma, guildId, userId);
   const ownedTools = new Set(purchases.map((purchase) => purchase.itemId));
@@ -569,7 +585,9 @@ export async function runWork(prisma, guildId, userId) {
     cooldownMs: ownedTools.has("hourglass") ? 55 * 60 * 1000 : undefined,
     bonusCoins: ownedTools.has("repair_kit") ? 5 : 0
   });
-  return renderWork(result, userId);
+  const payload = renderWork(result, userId);
+  const promotionAnnouncement = renderPromotionAnnouncement(result, userId);
+  return promotionAnnouncement ? { ...payload, promotionAnnouncement } : payload;
 }
 export function renderDaily(result, userId, { reward = DAILY_REWARD, perk = null } = {}) {
   const perkLabel = perk?.flair ?? (perk?.label ? perk.label + " role" : "Role");
