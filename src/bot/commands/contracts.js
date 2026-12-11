@@ -2,6 +2,7 @@ import { MessageFlags } from "discord.js";
 import { THEME } from "../../../averoui/theme.js";
 import { createGamePanel, gamePayload } from "../game-ui.js";
 import { claimDailyContract, DAILY_CONTRACTS, getDailyContracts } from "../../db/currency-repository.js";
+import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 
 export const contractsCommand = Object.freeze({
   data: Object.freeze({
@@ -37,21 +38,21 @@ export const contractsCommand = Object.freeze({
     const snapshot = await getDailyContracts(prisma, interaction.guildId, interaction.user.id);
     let description = "Three daily goals. Finish them for bonus coins · resets at 00:00 UTC.";
     if (result?.claimed) {
-      description = "✦ **+" + result.amount + " coins** · " + DAILY_CONTRACTS.find((contract) => contract.id === selectedContract).title + " claimed.";
+      description = getFlaticonEmoji("sparkle-burst", "✦") + " **+" + result.amount + " coins** · " + DAILY_CONTRACTS.find((contract) => contract.id === selectedContract).title + " claimed.";
     } else if (result?.reason === "incomplete") {
       description = "Not quite yet · " + result.progress + "/" + result.target + ".";
     } else if (result?.reason === "already_claimed") {
       description = "You already claimed this one today.";
     }
     const sections = snapshot.contracts.map((contract) => {
-      const status = contract.claimed ? "✓ Claimed" : contract.complete
+      const status = contract.claimed ? getFlaticonEmoji("verified-badge", "✓") + " Claimed" : contract.complete
         ? "Ready to claim · `/contracts claim:" + contract.id + "`"
         : "In progress";
       return "**" + contract.title + "** · " + contract.progress + "/" + contract.target +
         "\n+" + contract.reward + " coins · " + status;
     });
     await interaction.reply(gamePayload(createGamePanel({
-      title: "Daily contracts",
+      title: getFlaticonEmoji("checklist", "📜") + " Daily contracts",
       eyebrow: "COINS",
       description,
       sections,
