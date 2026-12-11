@@ -6,6 +6,7 @@ import {
 } from "../../db/autoresponder-repository.js";
 import { isValidMessageMilestone, MESSAGE_MILESTONE_STEP, MESSAGE_MILESTONE_MAX } from "../autoresponder/milestones.js";
 import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
+import { buildAutoresponderPanel } from "../autoresponder/panel.js";
 
 const SNOWFLAKE = /^\d{17,20}$/;
 const MATCH_TYPES = ["exact", "contains", "starts_with", "ends_with", "attachment", "user_mention", "bot_mention"];
@@ -129,6 +130,7 @@ export const autoresponderCommand = Object.freeze({
     default_member_permissions: String(PermissionFlagsBits.ManageGuild),
     dm_permission: false,
     options: [
+      { type: 1, name: "panel", description: "Open the Avero autoresponder management panel." },
       { type: 1, name: "add", description: "Create an automatic response rule.", options: addEditOptions(true) },
       { type: 1, name: "edit", description: "Edit an existing rule.", options: [
         textOption("rule_id", "Rule ID from the list.", true, 30), ...addEditOptions(false)
@@ -169,6 +171,11 @@ export const autoresponderCommand = Object.freeze({
     }
     const group = interaction.options.getSubcommandGroup(false);
     const action = interaction.options.getSubcommand();
+    if (!group && action === "panel") {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+      await interaction.editReply(await buildAutoresponderPanel(prisma, interaction.guildId, interaction.guild.name));
+      return;
+    }
     if (group === "milestones") {
       if (action === "list") {
         const configured = await listAutoResponseMilestones(prisma, interaction.guildId);
