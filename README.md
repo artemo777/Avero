@@ -33,21 +33,25 @@ Avero can operate in any Discord server where it is installed and has the requir
    npm run db:migrate:deploy
    ```
 
-5. Register Avero's slash commands globally:
-
-   ```sh
-   npm run register:commands
-   ```
-
-   This replaces the application's global slash-command set. If the app has old server-scoped copies, set the optional `DISCORD_GUILD_ID` to one affected server before registration; the script removes only same-named legacy copies from that server. It does not register server-scoped commands. Global command updates can take time to appear in Discord.
-
-6. Start the Discord bot:
+5. Start the Discord bot:
 
    ```sh
    npm run bot
    ```
 
-The bot needs `DISCORD_TOKEN`. Global command registration also needs `DISCORD_CLIENT_ID`. Database features need `DATABASE_URL`. Never commit real credentials or your local `.env` file. Always verify that `DATABASE_URL` points to a development/test database before applying migrations.
+   **Slash commands are now registered automatically on every bot startup.** Avero publishes the complete command catalogue from `src/bot/commands/index.js` to Discord globally before connecting the gateway, and logs the count confirmed by Discord. If registration fails, the bot stops with an error instead of starting with stale commands. Global updates can take a little time to appear in Discord.
+
+   For eCloudserv (or another Node host), set the service startup command to `npm run bot`. Do **not** use `npm start` for the bot: `npm start` launches only Avero's separate HTTP health server.
+
+   Manual registration is still available when needed:
+
+   ```sh
+   npm run register:commands
+   ```
+
+   This replaces the application's global slash-command set. If the app has old server-scoped copies, set the optional `DISCORD_GUILD_ID` to one affected server before registration; the script removes only same-named legacy copies from that server. It does not register server-scoped commands.
+
+The bot needs `DISCORD_TOKEN` and `DISCORD_CLIENT_ID`. Database features need `DATABASE_URL`. Never commit real credentials or your local `.env` file. Always verify that `DATABASE_URL` points to a development/test database before applying migrations.
 
 ## Natural-language prefix and AI assistant
 
