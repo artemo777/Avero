@@ -35,6 +35,18 @@ test("every supplied Flaticon key resolves to its native animated server emoji n
   setServerEmojis([]);
 });
 
+test("semantic aliases prefer the most contextually specific uploaded icon", () => {
+  setServerEmojis([
+    { id: "15710000000000001", name: "avero_money_cycle", animated: true, available: true },
+    { id: "15710000000000002", name: "avero_coin_hand", animated: true, available: true },
+    { id: "15710000000000003", name: "avero_flame", animated: true, available: true },
+    { id: "15710000000000004", name: "avero_calendar", animated: true, available: true }
+  ]);
+  assert.equal(getServerEmoji("coin"), "<a:avero_coin_hand:15710000000000002>");
+  assert.equal(getServerEmoji("daily"), "<a:avero_calendar:15710000000000004>");
+  setServerEmojis([]);
+});
+
 test("matches complete semantic tokens without confusing similar names", () => {
   setServerEmojis([
     { id: "12345678901234570", name: "uncommon_gem", available: true },
