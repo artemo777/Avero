@@ -239,7 +239,7 @@ export function renderGames(userId) {
     button(userId, "collections", "Collection Atlas", "", ButtonStyle.Secondary, uiEmoji("collections", "🗺️"))
   ];
   return gamePayload(createGamePanel({
-    title: flaticonEmoji("atom", "🎮") + " Choose your game",
+    title: flaticonEmoji("grid", "🎮") + " Choose your game",
     description: getAssetSymbol("coin") + " **Coinflip** · heads or tails\n" + uiEmoji("guess", "🎯") + " **Guess** · pick 1–5\n" + uiEmoji("rock", "✊") + " **RPS** · choose your move\n" + uiEmoji("vault", "🔐") + " **Vault** · solve the daily code\n⛏️ **Mine Tiles** · uncover a tile for a small reward\n\n-# Free games · no wagers · eligible wins earn coins with no shared reward cooldown.",
     eyebrow: "GAMES",
     footer: "QUICK PLAY • FREE TO PLAY • COLLECTION ATLAS",
@@ -343,7 +343,7 @@ export async function renderWorkJobsPage(userId, page = 0) {
     { ...button(userId, "work_page", "Next ›", String(Math.min(pageCount - 1, currentPage + 1))), disabled: currentPage === pageCount - 1 }
   ] : [];
   return gamePayload(createGamePanel({
-    title: flaticonEmoji("rocket", "🧰") + " Available careers", eyebrow: "AVERO WORK · CAREER BOARD",
+    title: flaticonEmoji("tools", "🧰") + " Available careers", eyebrow: "AVERO WORK · CAREER BOARD",
     description: "Browse five roles at a time. Apply with `/work apply` and select a career.",
     sections, sectionThumbnails: [null, null, null, null, null, professor.filename],
     buttons, footer: "PAGE " + (currentPage + 1) + " OF " + pageCount + " · " + WORK_JOBS.length + " CAREERS"
@@ -692,7 +692,7 @@ export function renderRps(playerChoice, botChoice, userId, reward = null, reward
   const outcome = (tie ? "It's a tie!" : won ? uiEmoji("win", "✦") + " **You win this round!**" : "**Avero wins this round.**") + rewardText;
   const symbols = { rock: "✊", paper: "✋", scissors: "✌️" };
   return gamePayload(createGamePanel({
-    title: flaticonEmoji("atom", "✊") + " Duel deck — rock, paper, scissors",
+    title: flaticonEmoji("grid", "✊") + " Duel deck — rock, paper, scissors",
     description: "### " + symbols[playerChoice] + " You: " + LABELS[playerChoice] + "\n### " + symbols[botChoice] + " Avero: " + LABELS[botChoice] +
       "\n\n" + outcome + "\n\n**Play another round** · Free · No wagers",
     eyebrow: "DUEL DECK",
