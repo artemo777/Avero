@@ -1,6 +1,6 @@
 import { MessageFlags } from "discord.js";
 import { createPanel, ICONS, THEME } from "../../../averoui/index.js";
-import { getServerEmoji } from "../../../averoui/server-emojis.js";
+import { getServerEmoji, getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 
 export const pingCommand = Object.freeze({
   data: Object.freeze({
@@ -14,8 +14,8 @@ export const pingCommand = Object.freeze({
     const gatewayStatus = gatewayLatency >= 0 ? gatewayLatency + " ms" : "connecting";
 
     const panel = createPanel({
-      title: getServerEmoji("brand-mark-svg", ICONS.brand) + "  Pong",
-      description: getServerEmoji("success", ICONS.success) + "  **Online**  ·  Interaction `" + interactionLatency +
+      title: getFlaticonEmoji("atom", getServerEmoji("brand-mark-svg", ICONS.brand)) + "  Pong",
+      description: getFlaticonEmoji("shield-check", getServerEmoji("success", ICONS.success)) + "  **Online**  ·  Interaction `" + interactionLatency +
         " ms`  ·  Gateway `" + gatewayStatus + "`",
       accentColor: THEME.colors.success
     });
