@@ -24,6 +24,7 @@ export const coinflipCommand = Object.freeze({
       return;
     }
     if (!prisma) throw new Error("Coinflip requires a database client.");
-    await interaction.reply(await runCoinflip(prisma, interaction.guildId, call, interaction.user.id, settings?.currencyEnabled !== false));
+    await interaction.deferReply();
+    await interaction.editReply(await runCoinflip(prisma, interaction.guildId, call, interaction.user.id, settings?.currencyEnabled !== false));
   }
 });
