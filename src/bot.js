@@ -210,11 +210,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const gameActions = new Set(["games", "guess", "coinflip", "rps", "vault", "pick3_start", "pick3", "mine_start", "mine_pick"]);
       const currencyActions = new Set(["balance", "daily", "work", "scavenge", "shop", "shop_page", "shop_category", "buy", "inventory", "collections", "collections_page", "work_page", "collection_page", "collection_first", "collection_prev", "collection_next", "collection_last", "item", "equip_badge", "unequip_badge", "equip_frame", "unequip_frame", "equip_avatar_decoration", "unequip_avatar_decoration", "profile_accent", "profile_banner", "profile_avatar", "profile_frame", "profile_badges", "profile_bio", "profile_accent_select", "profile_banner_select", "profile_style_select", "profile_badges_select"]);
       if (gameActions.has(action) && !settings.gamesEnabled) {
-        await interaction.reply({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral });
+        await interaction.followUp({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral });
         return;
       }
       if (currencyActions.has(action) && !settings.currencyEnabled) {
-        await interaction.reply({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral });
+        await interaction.followUp({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral });
         return;
       }
       await handleGameComponent(interaction, { prisma, settings });
@@ -309,11 +309,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
     const prisma = needsDatabase ? getPrismaClient() : undefined;
     const settings = needsDatabase ? await getGuildSettings(prisma, interaction.guildId) : undefined;
     if (gameCommandNames.has(interaction.commandName) && !settings.gamesEnabled) {
-      await interaction.reply({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral });
+      await (interaction.deferred
+        ? interaction.editReply({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral })
+        : interaction.reply({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral }));
       return;
     }
     if (currencyCommandNames.has(interaction.commandName) && !settings.currencyEnabled) {
-      await interaction.reply({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral });
+      await (interaction.deferred
+        ? interaction.editReply({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral })
+        : interaction.reply({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral }));
       return;
     }
     const commandStartedAt = Date.now();
