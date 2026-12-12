@@ -321,8 +321,9 @@ export async function handleConfigButton(interaction, prisma) {
     return true;
   }
   if (action === "bonus-back") {
+    await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.update(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
     return true;
   }
   if (action === "diagnostics") {
@@ -331,8 +332,9 @@ export async function handleConfigButton(interaction, prisma) {
     return true;
   }
   if (action === "diagnostics-back") {
+    await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.update(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
     return true;
   }
   if (action === "theme") {
@@ -340,17 +342,19 @@ export async function handleConfigButton(interaction, prisma) {
       await interaction.reply({ content: "That profile theme is unavailable.", flags: MessageFlags.Ephemeral });
       return true;
     }
+    await interaction.deferUpdate();
     await updateGuildSettings(prisma, interaction.guildId, { profileTheme: value });
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.update(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
     return true;
   }
   if (action === "toggle-games" || action === "toggle-currency") {
+    await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
     const field = action === "toggle-games" ? "gamesEnabled" : "currencyEnabled";
     await updateGuildSettings(prisma, interaction.guildId, { [field]: !settings[field] });
     const next = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.update(buildConfigPanel(next, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(next, interaction.guild.name));
     return true;
   }
   if (action === "reaction-perks") {
@@ -373,9 +377,10 @@ export async function handleConfigButton(interaction, prisma) {
     return true;
   }
   if (action === "reaction-toggle") {
+    await interaction.deferUpdate();
     const settings = await getAutoReactionSettings(prisma, interaction.guildId);
     await updateAutoReactionSettings(prisma, interaction.guildId, { enabled: !settings.enabled });
-    await interaction.update(await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild.name));
+    await interaction.editReply(await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild.name));
     return true;
   }
   if (action === "reaction-add-user" || action === "reaction-remove-user") {
@@ -387,8 +392,9 @@ export async function handleConfigButton(interaction, prisma) {
     return true;
   }
   if (action === "reaction-back") {
+    await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.update(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
     return true;
   }
   if (!["games", "roles", "profile"].includes(action)) {

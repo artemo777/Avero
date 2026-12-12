@@ -134,7 +134,9 @@ test("contracts command labels progress as global member progress", async () => 
     guildId: "guild-1",
     user: { id: "user-1" },
     options: { getString: () => null },
-    reply: async (payload) => replies.push(payload)
+    deferReply: async () => {},
+      editReply: async (payload) => replies.push(payload),
+      reply: async (payload) => replies.push(payload)
   }, { prisma: createPrisma() });
 
   const panel = replies[0].components[0];
@@ -147,7 +149,9 @@ test("contracts command responds privately outside servers", async () => {
     guildId: null,
     user: { id: "user-1" },
     options: { getString: () => null },
-    reply: async (payload) => replies.push(payload)
+    deferReply: async () => {},
+      editReply: async (payload) => replies.push(payload),
+      reply: async (payload) => replies.push(payload)
   }, { prisma: createPrisma() });
 
   assert.deepEqual(replies[0], {

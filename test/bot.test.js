@@ -62,7 +62,9 @@ test("ping command uses a compact shared AveroUI Components V2 panel", async () 
   await pingCommand.execute({
     createdTimestamp: Date.now(),
     client: { ws: { ping: 38 } },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
   });
 
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
@@ -107,7 +109,9 @@ test("RPS is free to play and rewards wins without wagers", async () => {
     guildId: "12345678901234567",
     user: { id: "user-1" },
     options: { getString: () => "rock" },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
   }, { prisma });
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const text = panelText(response);
@@ -126,6 +130,8 @@ test("RPS rejects direct messages and invalid choices", async () => {
   const interaction = {
     guildId: null,
     options: { getString: () => "coinflip" },
+    deferReply: async () => {},
+    editReply: async (payload) => { replies.push(payload); },
     reply: async (payload) => { replies.push(payload); }
   };
   await rpsCommand.execute(interaction);
@@ -150,6 +156,8 @@ test("daily and guess commands reject direct messages privately", async () => {
     guildId: null,
     user: { id: "user-1" },
     options: { getInteger: () => 3 },
+    deferReply: async () => {},
+    editReply: async (payload) => { replies.push(payload); },
     reply: async (payload) => { replies.push(payload); }
   };
 
@@ -169,7 +177,9 @@ test("guess command rejects out-of-range input before touching the database", as
     guildId: "12345678901234567",
     user: { id: "user-1" },
     options: { getInteger: () => 6 },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
   }, { prisma: {} });
 
   assert.deepEqual(response, {
@@ -319,7 +329,9 @@ test("games hub uses a compact text-only Components V2 panel with all game contr
 
 test("help command groups the real commands into a compact Components V2 panel", async () => {
   let response;
-  await helpCommand.execute({ reply: async (payload) => { response = payload; } });
+  await helpCommand.execute({ deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; } });
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const text = panelText(response);
   assert.match(text, /Avero commands/);
@@ -453,7 +465,9 @@ test("profile editor selections persist and refresh accent, banner, frame, decor
       values,
       isStringSelectMenu: () => true,
       update: async (payload) => { response = payload; },
-      reply: async (payload) => { response = payload; }
+      deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
     }, { prisma });
     assert.equal(handled, true);
     verify();
@@ -469,7 +483,9 @@ test("daily Vault button opens the current puzzle clues from the games hub", asy
     customId: "avero|user-1|vault",
     user: { id: "user-1" },
     guildId: "12345678901234567",
-    reply: async (payload) => { response = payload; },
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; },
     update: async (payload) => { response = payload; }
   }, { prisma: {} });
   assert.equal(handled, true);
@@ -485,7 +501,9 @@ test("daily Vault hub panel explains when currency rewards are paused", async ()
     customId: "avero|user-1|vault",
     user: { id: "user-1" },
     guildId: "12345678901234567",
-    reply: async (payload) => { response = payload; },
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; },
     update: async (payload) => { response = payload; }
   }, { prisma: {}, settings: { gamesEnabled: true, currencyEnabled: false } });
   assert.match(panelText(response), /Currency rewards are paused/);
@@ -520,7 +538,9 @@ test("collection atlas button opens the member's set progress", async () => {
     customId: "avero|user-1|collections",
     user: { id: "user-1" },
     guildId: "12345678901234567",
-    reply: async (payload) => { response = payload; },
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; },
     update: async (payload) => { response = payload; }
   }, {
     prisma: { currencyPurchase: { findMany: async () => [{ itemId: "moonlit_token" }] } }
@@ -587,7 +607,9 @@ test("malformed, stale, and unknown game controls receive a private fallback res
       customId,
       user: { id: "user-1" },
       guildId: "12345678901234567",
-      reply: async (payload) => { response = payload; }
+      deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
     }, { prisma: {} });
 
     assert.equal(handled, true, customId);
@@ -600,14 +622,17 @@ test("malformed, stale, and unknown game controls receive a private fallback res
 
 test("setup command reports channel permissions, feature status and first steps privately", async () => {
   let response;
+  let deferredOptions;
   const granted = new Set([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]);
   await setupCommand.execute({
     appPermissions: { has: (permission) => granted.has(permission) },
+    deferReply: async (options) => { deferredOptions = options; },
+    editReply: async (payload) => { response = payload; },
     reply: async (payload) => { response = payload; }
   }, {
     settings: { gamesEnabled: true, currencyEnabled: false }
   });
-  assert.equal(response.flags, MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
+  assert.equal(deferredOptions.flags, MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
   const text = panelText(response);
   assert.match(text, /Server setup/);
   assert.ok(text.includes("/games"));
@@ -649,7 +674,9 @@ test("title purchases return a compact ephemeral Components V2 panel", async () 
     options: {
       getString: (name) => name === "action" ? "buy" : "main_character"
     },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
   }, { prisma });
 
   assert.equal(response.flags, MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
@@ -691,7 +718,9 @@ test("profile bio modal cannot bypass a currency pause applied after opening the
     customId: "avero-profile-bio|user-1",
     user: { id: "user-1" },
     fields: { getTextInputValue: () => "Updated bio" },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
   }, prisma, { currencyEnabled: false });
   assert.equal(handled, true);
   assert.deepEqual(response, {
@@ -707,7 +736,9 @@ test("profile command blocks bio and banner edits while currency is paused but l
   await profileEditCommand.execute({
     guildId: "guild-1", user: { id: "user-1" },
     options: { getUser: () => null, getAttachment: () => null, getString: () => "New bio" },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
   }, { prisma, settings: { currencyEnabled: false } });
   assert.deepEqual(response, {
     content: "Currency is paused by this server's admins. Profile customization is unavailable right now.",

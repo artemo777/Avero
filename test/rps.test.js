@@ -17,7 +17,9 @@ function makeInteraction({ guildId = "guild-1", choice = "rock" } = {}) {
         assert.equal(name, "choice");
         return choice;
       } },
-      reply: async (payload) => { response = payload; }
+      deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
     },
     getResponse: () => response
   };

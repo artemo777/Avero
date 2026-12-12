@@ -190,6 +190,7 @@ export const adminCommand = Object.freeze({
     const reason = interaction.options.getString("reason") ?? null;
 
     if (subcommand === "inspect") {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const [accounts, purchases] = await Promise.all([
         prisma.currencyAccount.findMany({
           where: { userId: target.id },
@@ -207,7 +208,7 @@ export const adminCommand = Object.freeze({
       const updated = globalAccount?.updatedAt
         ? new Date(globalAccount.updatedAt).toISOString().replace("T", " ").slice(0, 16) + " UTC"
         : "no global wallet row";
-      await interaction.reply(response(
+      await interaction.editReply(response(
         "**Economy records · " + target.username + "**\n" +
         "Global wallet: **" + getFlaticonEmoji("bank", getServerEmoji("coin", "🪙")) + " " + (globalAccount?.balance ?? 0).toLocaleString("en-US") + "** coins · **" +
         getFlaticonEmoji("gem-donation", getServerEmoji("gem-currency", "◆")) + " " + (globalAccount?.gemBalance ?? 0).toLocaleString("en-US") + "** gems\n" +
@@ -232,16 +233,17 @@ export const adminCommand = Object.freeze({
         await interaction.reply(response("That item is not in the Avero shop."));
         return;
       }
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const result = await adjustAdminInventory(
         prisma, interaction.guildId, target.id, interaction.user.id, item.id, action, reason
       );
       if (!result.updated) {
-        await interaction.reply(response(result.reason === "already_owned"
+        await interaction.editReply(response(result.reason === "already_owned"
           ? target.username + " already owns " + item.name + "."
           : target.username + " does not own " + item.name + "."));
         return;
       }
-      await interaction.reply(response(
+      await interaction.editReply(response(
         (action === "grant" ? "Granted " : "Removed ") + item.name + " " +
         (action === "grant" ? "to " : "from ") + target.username + ". This action was recorded."
       ));

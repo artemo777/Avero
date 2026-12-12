@@ -52,6 +52,8 @@ function interactionFor({ userId = "11111111111111111", memberUser = null, membe
           reason: null
         })[name] ?? null
       },
+      deferReply: async () => {},
+      editReply: async (payload) => replies.push(payload),
       reply: async (payload) => replies.push(payload)
     }
   };

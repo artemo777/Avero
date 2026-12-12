@@ -12,6 +12,7 @@ export const inventoryCommand = Object.freeze({
       await interaction.reply({ content: "Your Avero collection is available inside a server.", flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.reply(await renderInventory(prisma, interaction.guildId, interaction.user.id));
+    await interaction.deferReply();
+    await interaction.editReply(await renderInventory(prisma, interaction.guildId, interaction.user.id));
   }
 });

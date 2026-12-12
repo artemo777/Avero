@@ -88,7 +88,7 @@ function reputationConfirmation(giver, target, value, reason = null) {
 
 async function showProfile(interaction, prisma, user) {
   const summary = await getReputationSummary(prisma, interaction.guildId, user.id);
-  await interaction.reply(profilePayload(user, summary));
+  await interaction.editReply(profilePayload(user, summary));
 }
 
 export const reputationCommand = Object.freeze({
@@ -124,6 +124,7 @@ export const reputationCommand = Object.freeze({
     if (action === "profile") {
       const target = await getTargetUser(interaction);
       if (target.id !== interaction.user.id && !await interaction.guild.members.fetch(target.id).catch(() => null)) throw new RangeError("That account is not a member of this server.");
+      await interaction.deferReply();
       await showProfile(interaction, prisma, target);
       return;
     }
@@ -134,7 +135,7 @@ export const reputationCommand = Object.freeze({
         target = await getTargetUser(interaction);
       } catch (error) {
         if (error instanceof RangeError || error instanceof TypeError) {
-          await interaction.reply({ content: error.message, flags: MessageFlags.Ephemeral });
+          await interaction.editReply({ content: error.message });
           return;
         }
         throw error;
@@ -150,6 +151,7 @@ export const reputationCommand = Object.freeze({
       }
       const type = interaction.options.getString("type");
       const value = type === "positive" ? 1 : -1;
+      await interaction.deferReply();
       let result;
       try {
         result = await giveReputation(prisma, {
@@ -164,15 +166,16 @@ export const reputationCommand = Object.freeze({
         throw error;
       }
       if (!result.ok) {
-        await interaction.reply({ content: "You've already given reputation recently. You can vote again <t:" + Math.floor(result.retryAt.getTime() / 1000) + ":R>.", flags: MessageFlags.Ephemeral });
+        await interaction.editReply({ content: "You've already given reputation recently. You can vote again <t:" + Math.floor(result.retryAt.getTime() / 1000) + ":R>.", flags: MessageFlags.Ephemeral });
         return;
       }
-      await interaction.reply(reputationConfirmation(interaction.user, target, value, interaction.options.getString("reason")));
+      await interaction.editReply(reputationConfirmation(interaction.user, target, value, interaction.options.getString("reason")));
       return;
     }
     if (action === "history") {
       const target = await getTargetUser(interaction);
-      await interaction.reply(historyPayload(target, await getReputationHistory(prisma, interaction.guildId, target.id)));
+      await interaction.deferReply();
+      await interaction.editReply(historyPayload(target, await getReputationHistory(prisma, interaction.guildId, target.id)));
       return;
     }
 

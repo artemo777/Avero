@@ -49,7 +49,9 @@ function makeInteraction({ guildId = "guild-1", guess = 3 } = {}) {
         assert.equal(name, "number");
         return guess;
       } },
-      reply: async (payload) => { response = payload; }
+      deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
     },
     getResponse: () => response
   };

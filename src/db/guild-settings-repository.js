@@ -49,9 +49,43 @@ function validateSettings(input) {
   }
   return data;
 }
+const SETTINGS_CACHE_TTL_MS = 5000;
+const settingsCaches = new WeakMap();
+
+function getSettingsCache(prisma) {
+  let cache = settingsCaches.get(prisma);
+  if (!cache) {
+    cache = new Map();
+    settingsCaches.set(prisma, cache);
+  }
+  return cache;
+}
+
 export async function getGuildSettings(prisma, guildId) {
   const key = requireGuildId(guildId);
-  return prisma.guildSettings.upsert({ where: { guildId: key }, create: { guildId: key, ...DEFAULTS }, update: {} });
+  const cache = getSettingsCache(prisma);
+  const cached = cache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.value;
+
+  const pending = cache.get(key + ":pending");
+  if (pending) return pending;
+
+  const request = (async () => {
+    const existing = await prisma.guildSettings.findUnique({ where: { guildId: key } });
+    if (existing) return existing;
+    return prisma.guildSettings.upsert({
+      where: { guildId: key },
+      create: { guildId: key, ...DEFAULTS },
+      update: {}
+    });
+  })().then((settings) => {
+    cache.set(key, { value: settings, expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS });
+    return settings;
+  }).finally(() => {
+    if (cache.get(key + ":pending") === request) cache.delete(key + ":pending");
+  });
+  cache.set(key + ":pending", request);
+  return request;
 }
 export async function updateGuildSettings(prisma, guildId, input) {
   const key = requireGuildId(guildId);
@@ -61,7 +95,9 @@ export async function updateGuildSettings(prisma, guildId, input) {
   const nextMin = data.workMinReward ?? current.workMinReward;
   const nextMax = data.workMaxReward ?? current.workMaxReward;
   if (nextMin > nextMax) throw new RangeError("Work minimum reward cannot exceed the maximum.");
-  return prisma.guildSettings.update({ where: { guildId: key }, data });
+  const saved = await prisma.guildSettings.update({ where: { guildId: key }, data });
+  getSettingsCache(prisma).set(key, { value: saved, expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS });
+  return saved;
 }
 export const GUILD_SETTINGS_DEFAULTS = DEFAULTS;
 export const GUILD_PROFILE_THEMES = Object.freeze(["violet", "ocean", "sunset", "mint", "mono"]);

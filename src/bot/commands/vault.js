@@ -24,9 +24,10 @@ export const vaultCommand = Object.freeze({
     }
     const guess = interaction.options.getString("code");
     if (guess === null || guess === undefined) {
+      await interaction.deferReply();
       const purchases = prisma ? await getCurrencyPurchases(prisma, interaction.guildId, interaction.user.id) : [];
       const hasNotebook = purchases.some((purchase) => purchase.itemId === "field_notebook");
-      await interaction.reply(renderVaultChallenge(createVaultChallenge(interaction.guildId, now), interaction.user.id, { hasNotebook, rewardsEnabled: settings?.currencyEnabled !== false }));
+      await interaction.editReply(renderVaultChallenge(createVaultChallenge(interaction.guildId, now), interaction.user.id, { hasNotebook, rewardsEnabled: settings?.currencyEnabled !== false }));
       return;
     }
     if (!prisma) throw new Error("Vault command requires a database client.");
@@ -35,6 +36,7 @@ export const vaultCommand = Object.freeze({
       return;
     }
 
+    await interaction.deferReply();
     const challenge = createVaultChallenge(interaction.guildId, now);
     const won = guess === challenge.code;
     const attempt = await submitDailyVaultAttempt(
@@ -46,14 +48,14 @@ export const vaultCommand = Object.freeze({
       { cooldownMs: GUESS_REWARD_COOLDOWN_MS, now, currencyEnabled: settings?.currencyEnabled !== false }
     );
     if (!attempt.submitted) {
-      await interaction.reply({
+      await interaction.editReply({
         content: "You have already submitted today's Vault code. The next puzzle is available at 00:00 UTC.",
         flags: MessageFlags.Ephemeral
       });
       return;
     }
 
-    await interaction.reply(renderVault({
+    await interaction.editReply(renderVault({
       guess,
       challenge,
       won,

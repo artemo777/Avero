@@ -32,7 +32,9 @@ test("achievements show global milestone progress and unique collection counts",
     guildId: "guild-1",
     user: { id: "user-1", username: "Ada" },
     options: { getUser: () => null },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
   }, { prisma });
 
   const text = panelText(response);
@@ -53,7 +55,9 @@ test("achievements reject direct messages privately", async () => {
   let response;
   await achievementsCommand.execute({
     guildId: null,
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
   }, { prisma: {} });
 
   assert.deepEqual(response, {

@@ -27,6 +27,7 @@ export const rpsCommand = Object.freeze({
       return;
     }
     if (!prisma) throw new Error("Rock-paper-scissors requires a database client.");
-    await interaction.reply(await runRps(prisma, interaction.guildId, playerChoice, interaction.user.id, settings?.currencyEnabled !== false));
+    await interaction.deferReply();
+    await interaction.editReply(await runRps(prisma, interaction.guildId, playerChoice, interaction.user.id, settings?.currencyEnabled !== false));
   }
 });

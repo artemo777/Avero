@@ -13,6 +13,7 @@ export const setupCommand = Object.freeze({
   data: Object.freeze({ name: "setup", description: "Check Avero's setup in this server." }),
   async execute(interaction, { settings, prisma } = {}) {
     if (!settings) throw new Error("Setup command requires server settings.");
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
     const permissions = interaction.appPermissions;
     const permissionLines = REQUIRED_PERMISSIONS.map(([label, permission]) => {
       const available = Boolean(permissions?.has(permission));
@@ -52,6 +53,6 @@ export const setupCommand = Object.freeze({
       footer: getFlaticonEmoji("lightbulb", getServerEmoji("info", "ℹ️")) + " RUN /HELP FOR THE FULL COMMAND LIST",
       separators: true
     }));
-    await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+    await interaction.editReply(payload);
   }
 });

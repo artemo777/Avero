@@ -12,6 +12,8 @@ export const balanceCommand = Object.freeze({
       await interaction.reply({ content: "Currency can only be used inside a server.", flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.reply(await renderBalance(prisma, interaction.guildId, interaction.user.id));
+    // Balance lookup can involve a cold SQLite connection; acknowledge immediately.
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    await interaction.editReply(await renderBalance(prisma, interaction.guildId, interaction.user.id));
   }
 });

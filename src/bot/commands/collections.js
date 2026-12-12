@@ -22,7 +22,8 @@ export const collectionsCommand = Object.freeze({
       return;
     }
     const target = interaction.options.getUser("member") ?? interaction.user;
-    await interaction.reply(await renderCollectionSets(
+    await interaction.deferReply();
+    await interaction.editReply(await renderCollectionSets(
       prisma,
       interaction.guildId,
       target.id,

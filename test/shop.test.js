@@ -200,6 +200,8 @@ test("shop and buy commands require database context and reject direct messages"
     guildId: null,
     user: { id: "user-4" },
     options: { getString: () => SHOP_ITEMS[0].id },
+    async deferReply() {},
+    async editReply(payload) { replies.push(payload); },
     async reply(payload) { replies.push(payload); }
   };
   await shopCommand.execute(interaction, { prisma: createFakePrisma() });
@@ -219,6 +221,8 @@ test("inventory displays owned collectibles and handles an empty collection", as
   const interaction = {
     guildId: "lightx",
     user: { id: "user-5" },
+    async deferReply() {},
+    async editReply(payload) { replies.push(payload); },
     async reply(payload) { replies.push(payload); }
   };
 
@@ -228,6 +232,8 @@ test("inventory displays owned collectibles and handles an empty collection", as
   const emptyInteraction = {
     ...interaction,
     user: { id: "user-without-items" },
+    async deferReply() {},
+    async editReply(payload) { replies.push(payload); },
     async reply(payload) { replies.push(payload); }
   };
   await inventoryCommand.execute(emptyInteraction, { prisma });
