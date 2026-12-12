@@ -815,7 +815,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       const page = Number(parsed.arg);
       if (!Number.isInteger(page) || page < 0 || page > 100) return unavailable();
       const titlePayload = await renderTitlesPage(prisma, interaction.guildId, interaction.user, interaction.user.id, page);
-      await interaction.editReply(titlePayload);
+      await updateGameMessage(interaction, titlePayload);
       return true;
     }
     case "achievements_page": {
@@ -824,7 +824,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       if (!targetId || !Number.isInteger(page) || page < 0 || page > 100) return unavailable();
       const target = await interaction.client.users.fetch(targetId);
       const achievementPayload = await renderAchievementsPage(prisma, interaction.guildId, target, interaction.user.id, page);
-      await interaction.editReply(achievementPayload);
+      await updateGameMessage(interaction, achievementPayload);
       return true;
     }
     case "collections_page": {
