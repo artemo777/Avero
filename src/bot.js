@@ -194,6 +194,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
     if (!interaction.customId.startsWith("avero|")) return;
     try {
+      const componentAction = interaction.customId.split("|")[2];
+      if (componentAction === "profile_bio") {
+        await handleGameComponent(interaction, { prisma: getPrismaClient(), settings: { currencyEnabled: true } });
+        return;
+      }
       await interaction.deferUpdate();
       if (!interaction.guildId) {
         await interaction.reply({ content: "Avero games and currency are available inside a server.", flags: MessageFlags.Ephemeral });
