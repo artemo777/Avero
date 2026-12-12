@@ -766,9 +766,18 @@ export async function runRps(prisma, guildId, playerChoice, userId, rewardsEnabl
     : null;
   return renderRps(playerChoice, botChoice, userId, reward, rewardsEnabled);
 }
+async function respondGameError(interaction, payload) {
+  return interaction.deferred || interaction.replied
+    ? interaction.followUp(payload)
+    : interaction.reply(payload);
+}
+async function updateGameMessage(interaction, payload) {
+  return interaction.deferred ? interaction.editReply(payload) : interaction.update(payload);
+}
+
 export async function handleGameComponent(interaction, { prisma, settings } = {}) {
   const unavailable = async () => {
-    await interaction.reply({
+    await respondGameError(interaction, {
       content: "That Avero control is no longer available. Run the command again to open a fresh panel.",
       flags: MessageFlags.Ephemeral
     });
@@ -777,11 +786,11 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
   const parsed = readComponentId(interaction.customId);
   if (!parsed) return unavailable();
   if (parsed.userId !== interaction.user.id) {
-    await interaction.reply({ content: "These controls belong to the person who opened this Avero panel. Run the command to open your own.", flags: MessageFlags.Ephemeral });
+    await respondGameError(interaction, { content: "These controls belong to the person who opened this Avero panel. Run the command to open your own.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (!interaction.guildId) {
-    await interaction.reply({ content: "Avero games and currency are available inside a server.", flags: MessageFlags.Ephemeral });
+    await respondGameError(interaction, { content: "Avero games and currency are available inside a server.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (!prisma) throw new Error("Game component requires a database client.");
@@ -806,7 +815,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       const page = Number(parsed.arg);
       if (!Number.isInteger(page) || page < 0 || page > 100) return unavailable();
       const titlePayload = await renderTitlesPage(prisma, interaction.guildId, interaction.user, interaction.user.id, page);
-      await interaction.update(titlePayload);
+      await updateGameMessage(interaction, titlePayload);
       return true;
     }
     case "achievements_page": {
@@ -815,7 +824,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       if (!targetId || !Number.isInteger(page) || page < 0 || page > 100) return unavailable();
       const target = await interaction.client.users.fetch(targetId);
       const achievementPayload = await renderAchievementsPage(prisma, interaction.guildId, target, interaction.user.id, page);
-      await interaction.update(achievementPayload);
+      await updateGameMessage(interaction, achievementPayload);
       return true;
     }
     case "collections_page": {
@@ -837,7 +846,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     case "collection_last": {
       const page = Number(parsed.arg);
       if (!Number.isInteger(page) || page < 0 || page > 100) {
-        await interaction.reply({ content: "That collection page is invalid.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "That collection page is invalid.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = await renderInventory(prisma, interaction.guildId, interaction.user.id, page);
@@ -866,12 +875,12 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     case "equip_badge": {
       const item = SHOP_ITEMS.find((candidate) => candidate.id === parsed.arg);
       if (!item || item.category !== "badges") {
-        await interaction.reply({ content: "That badge is no longer available.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "That badge is no longer available.", flags: MessageFlags.Ephemeral });
         return true;
       }
       const result = await equipProfileBadge(prisma, interaction.guildId, interaction.user.id, item.id);
       if (!result.equipped) {
-        await interaction.reply({ content: result.reason === "showcase_full"
+        await respondGameError(interaction, { content: result.reason === "showcase_full"
           ? "Your profile already showcases five badges. Remove one in your profile settings before adding another."
           : "You can only equip a badge you own. Unlock it in the shop first.", flags: MessageFlags.Ephemeral });
         return true;
@@ -887,7 +896,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     case "equip_frame": {
       const result = await equipProfileFrame(prisma, interaction.guildId, interaction.user.id, parsed.arg);
       if (!result.equipped) {
-        await interaction.reply({ content: "You can only equip a profile frame you own. Unlock it in the shop first.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "You can only equip a profile frame you own. Unlock it in the shop first.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, parsed.arg, 0, "inventory");
@@ -903,7 +912,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       const itemId = parsed.action === "unequip_avatar_decoration" ? null : parsed.arg;
       const result = await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { equippedAvatarDecorationId: itemId });
       if (!result.updated) {
-        await interaction.reply({ content: "You can only equip an avatar decoration you own.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "You can only equip an avatar decoration you own.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, parsed.arg, 0, "inventory");
@@ -941,7 +950,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
           ? (await unequipProfileFrame(prisma, interaction.guildId, interaction.user.id), { equipped: true })
           : await equipProfileFrame(prisma, interaction.guildId, interaction.user.id, itemId);
         if (!result.equipped) {
-          await interaction.reply({ content: "You can only equip a profile frame you own.", flags: MessageFlags.Ephemeral });
+          await respondGameError(interaction, { content: "You can only equip a profile frame you own.", flags: MessageFlags.Ephemeral });
           return true;
         }
       } else if (kind === "deco") {
@@ -949,7 +958,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
           equippedAvatarDecorationId: itemId === "none" ? null : itemId
         });
         if (!result.updated) {
-          await interaction.reply({ content: "You can only equip an avatar decoration you own.", flags: MessageFlags.Ephemeral });
+          await respondGameError(interaction, { content: "You can only equip an avatar decoration you own.", flags: MessageFlags.Ephemeral });
           return true;
         }
       } else return unavailable();
@@ -961,7 +970,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       const titleId = interaction.values[0] === "none" ? null : interaction.values[0];
       const result = await equipMemberTitle(prisma, interaction.guildId, interaction.user.id, titleId);
       if (!result.equipped) {
-        await interaction.reply({ content: "You need to unlock that title before equipping it.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "You need to unlock that title before equipping it.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = await renderProfilePayload(prisma, interaction.guildId, interaction.user);
@@ -972,7 +981,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       const badgeIds = interaction.values.filter((id) => id !== "none");
       const result = await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileShowcaseBadgeIds: badgeIds });
       if (!result.updated) {
-        await interaction.reply({ content: "You can only showcase badges you own.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "You can only showcase badges you own.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = await renderProfilePayload(prisma, interaction.guildId, interaction.user);
@@ -1005,7 +1014,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       const current = options.indexOf(profile?.equippedAvatarDecorationId ?? null);
       const next = options[(current + 1) % options.length];
       if (next && !owned.length) {
-        await interaction.reply({ content: "Unlock an avatar decoration in /shop first.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "Unlock an avatar decoration in /shop first.", flags: MessageFlags.Ephemeral });
         return true;
       }
       await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { equippedAvatarDecorationId: next });
@@ -1040,7 +1049,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     case "buy": {
       const item = SHOP_ITEMS.find((candidate) => candidate.id === parsed.arg);
       if (!item) {
-        await interaction.reply({ content: "That collectible is no longer available.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "That collectible is no longer available.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = renderBuy(await purchaseCurrencyItem(prisma, interaction.guildId, interaction.user.id, item.id, item.price, { currency: item.currency ?? "coins" }), item, interaction.user.id);
@@ -1070,7 +1079,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       if (!sessionId || !Number.isInteger(tile) || tile < 0 || tile >= MINE_SIZE * MINE_SIZE) return unavailable();
       const session = await getActiveGameSession(prisma, interaction.guildId, interaction.user.id, sessionId);
       if (!session || session.gameId !== "mine") {
-        await interaction.reply({ content: "That mine round expired or was already played. Start a fresh round.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "That mine round expired or was already played. Start a fresh round.", flags: MessageFlags.Ephemeral });
         return true;
       }
       const turn = resolveMineTurn({ tile, revealed: session.payload.revealed, oreByTile: session.payload.oreByTile });
@@ -1081,11 +1090,11 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
         : await completeGameSession(prisma, interaction.guildId, interaction.user.id, sessionId, { activityType: "mine_play" });
       if (rewardValue > 0 && rewardsEnabled && !result.awarded && result.reason === "cooldown") await completeGameSession(prisma, interaction.guildId, interaction.user.id, sessionId, { activityType: "mine_play" });
       if (rewardValue > 0 && rewardsEnabled && !result.awarded && result.reason !== "cooldown") {
-        await interaction.reply({ content: "That round could not be settled. Start a fresh round.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "That round could not be settled. Start a fresh round.", flags: MessageFlags.Ephemeral });
         return true;
       }
       if ((rewardValue === 0 || !rewardsEnabled) && result.count !== 1) {
-        await interaction.reply({ content: "That round expired or was already played. Start a fresh round.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "That round expired or was already played. Start a fresh round.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = gamePayload(createGamePanel({
@@ -1114,7 +1123,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       if (!sessionId || !Number.isInteger(choice) || choice < 1 || choice > 3) return unavailable();
       const session = await getActiveGameSession(prisma, interaction.guildId, interaction.user.id, sessionId);
       if (!session || session.gameId !== "pick3") {
-        await interaction.reply({ content: "That round expired or was already played. Start a fresh round.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "That round expired or was already played. Start a fresh round.", flags: MessageFlags.Ephemeral });
         return true;
       }
       const won = choice === session.payload.star;
@@ -1123,12 +1132,12 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
         ? await settleGameSessionReward(prisma, interaction.guildId, interaction.user.id, sessionId, 8, { type: "pick3_reward", activityType: "pick3_play", cooldownMs: GUESS_REWARD_COOLDOWN_MS })
         : await completeGameSession(prisma, interaction.guildId, interaction.user.id, sessionId, { activityType: "pick3_play" });
       if ((!won || !rewardsEnabled) && result.count !== 1) {
-        await interaction.reply({ content: "That round expired or was already played. Start a fresh round.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "That round expired or was already played. Start a fresh round.", flags: MessageFlags.Ephemeral });
         return true;
       }
       const awarded = won && result.awarded;
       if (won && rewardsEnabled && !awarded && result.reason !== "cooldown") {
-        await interaction.reply({ content: "That round could not be settled because it is no longer available. Start a fresh round.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "That round could not be settled because it is no longer available. Start a fresh round.", flags: MessageFlags.Ephemeral });
         return true;
       }
       if (won && rewardsEnabled && !awarded && result.reason === "cooldown") {
@@ -1146,7 +1155,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     case "guess": {
       const guess = Number(parsed.arg);
       if (!Number.isInteger(guess) || guess < 1 || guess > 5) {
-        await interaction.reply({ content: "Choose a number from 1 to 5.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "Choose a number from 1 to 5.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = await runGuess(prisma, interaction.guildId, interaction.user.id, guess, settings?.currencyEnabled !== false);
@@ -1154,7 +1163,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     }
     case "coinflip":
       if (parsed.arg !== "heads" && parsed.arg !== "tails") {
-        await interaction.reply({ content: "Choose heads or tails.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "Choose heads or tails.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = await runCoinflip(prisma, interaction.guildId, parsed.arg, interaction.user.id, settings?.currencyEnabled !== false);
@@ -1169,14 +1178,14 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     }
     case "rps":
       if (!CHOICES.includes(parsed.arg)) {
-        await interaction.reply({ content: "Choose rock, paper, or scissors.", flags: MessageFlags.Ephemeral });
+        await respondGameError(interaction, { content: "Choose rock, paper, or scissors.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = await runRps(prisma, interaction.guildId, parsed.arg, interaction.user.id, settings?.currencyEnabled !== false);
       break;
     default: return unavailable();
   }
-  await interaction.update({
+  await updateGameMessage(interaction, {
     components: payload.components,
     files: payload.files ?? [],
     attachments: []

@@ -9,9 +9,17 @@ export async function listAutoResponseRules(prisma, guildId, { force = false } =
   const key = validGuildId(guildId);
   const cached = ruleCache.get(key);
   if (!force && cached && cached.expiresAt > Date.now()) return cached.value;
-  const rules = await prisma.autoResponseRule.findMany({ where: { guildId: key }, orderBy: [{ priority: "desc" }, { createdAt: "asc" }] });
-  ruleCache.set(key, { value: rules, expiresAt: Date.now() + CACHE_TTL_MS });
-  return rules;
+  try {
+    const rules = await prisma.autoResponseRule.findMany({ where: { guildId: key }, orderBy: [{ priority: "desc" }, { createdAt: "asc" }] });
+    ruleCache.set(key, { value: rules, expiresAt: Date.now() + CACHE_TTL_MS, staleUntil: Date.now() + 5 * 60 * 1000 });
+    return rules;
+  } catch (error) {
+    if (cached && (cached.staleUntil ?? 0) > Date.now()) {
+      console.warn("Autoresponder using recently cached rules while the database is unavailable for guild " + key + ".");
+      return cached.value;
+    }
+    throw error;
+  }
 }
 export async function createAutoResponseRule(prisma, guildId, data) {
   const key = validGuildId(guildId);

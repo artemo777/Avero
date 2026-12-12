@@ -12,6 +12,10 @@ function panel(title, description) {
 }
 
 
+async function respondWork(interaction, payload) {
+  return interaction.deferred ? respondWork(interaction, payload) : interaction.reply(payload);
+}
+
 export const workCommand = Object.freeze({
   data: Object.freeze({
     name: "work",
@@ -27,11 +31,11 @@ export const workCommand = Object.freeze({
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Work command requires a database client.");
     if (!interaction.guildId) {
-      await interaction.reply({ content: "Work is available inside a server.", flags: MessageFlags.Ephemeral });
+      await respondWork(interaction, { content: "Work is available inside a server.", flags: MessageFlags.Ephemeral });
       return;
     }
     const action = interaction.options.getSubcommand();
-    if (action === "list") return interaction.reply(await renderWorkJobsPage(interaction.user.id, 0));
+    if (action === "list") return respondWork(interaction, await renderWorkJobsPage(interaction.user.id, 0));
     if (action === "apply") {
       const jobId = interaction.options.getString("job", true);
       const result = await applyForJob(prisma, interaction.guildId, interaction.user.id, jobId);
@@ -40,19 +44,19 @@ export const workCommand = Object.freeze({
         : result.reason === "locked" ? "**Career locked** · This role requires **" + result.requiredShifts + "** lifetime shifts. You have **" + result.careerShifts + "**; complete **" + (result.requiredShifts - result.careerShifts) + "** more shifts."
         : result.reason === "employed" ? "You're already working as **" + result.current.jobId.replaceAll("_", " ") + "**. Resign first to change careers."
           : "You're already employed as **" + result.job.name + "**.";
-      return interaction.reply(panel(result.applied ? "Application accepted" : "Already employed", description));
+      return respondWork(interaction, panel(result.applied ? "Application accepted" : "Already employed", description));
     }
     if (action === "info") {
       const current = await getMemberJob(prisma, interaction.guildId, interaction.user.id);
-      if (!current) return interaction.reply(panel("No active job", "Browse /work list and apply for a career to get started."));
+      if (!current) return respondWork(interaction, panel("No active job", "Browse /work list and apply for a career to get started."));
       const job = WORK_JOBS.find((entry) => entry.id === current.jobId);
       const next = WORK_PROMOTION_THRESHOLDS[current.promotions] ?? null;
       const stars = "★".repeat(current.promotions) + "☆".repeat(3 - current.promotions);
-      return interaction.reply(panel(job.name + " " + stars, current.shifts + " shifts completed · " + current.promotions + "/3 promotions\nSalary: " + Math.round(job.salary * (1 + current.promotions * 0.15)) + " coins/shift\n" + (next ? (next - current.shifts) + " shifts to next promotion." : "Top rank reached.")));
+      return respondWork(interaction, panel(job.name + " " + stars, current.shifts + " shifts completed · " + current.promotions + "/3 promotions\nSalary: " + Math.round(job.salary * (1 + current.promotions * 0.15)) + " coins/shift\n" + (next ? (next - current.shifts) + " shifts to next promotion." : "Top rank reached.")));
     }
     if (action === "resign") {
       const result = await resignFromJob(prisma, interaction.guildId, interaction.user.id);
-      return interaction.reply(panel(result.resigned ? "Career ended" : "No active job", result.resigned ? "You left your role. Your completed-shift history ends here." : "You don't have a job to resign from."));
+      return respondWork(interaction, panel(result.resigned ? "Career ended" : "No active job", result.resigned ? "You left your role. Your completed-shift history ends here." : "You don't have a job to resign from."));
     }
     if (action === "shift") {
       const purchases = await getCurrencyPurchases(prisma, interaction.guildId, interaction.user.id);
@@ -66,7 +70,7 @@ export const workCommand = Object.freeze({
           (result.promoted ? "\n\n" + getFlaticonEmoji("rocket", "★") + " Promotion earned! Your next shift pays more." : "")
         : result.reason === "not_employed" ? "Apply for a career first with /work list."
           : "Next shift <t:" + Math.floor(result.nextAt.getTime() / 1000) + ":R>.";
-      await interaction.reply(panel(result.worked ? "Shift complete" : "Work unavailable", description));
+      await respondWork(interaction, panel(result.worked ? "Shift complete" : "Work unavailable", description));
       const promotionAnnouncement = renderPromotionAnnouncement(result, interaction.user.id);
       if (promotionAnnouncement) await interaction.followUp(promotionAnnouncement);
       return;
