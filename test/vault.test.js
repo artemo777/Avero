@@ -42,7 +42,9 @@ function interactionFor(code, guildId = "guild-1") {
       guildId,
       user: { id: "user-1" },
       options: { getString: () => code },
-      reply: async (payload) => { response = payload; }
+      deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
     },
     response: () => response
   };
