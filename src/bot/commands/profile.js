@@ -242,6 +242,10 @@ export async function downloadProfileBanner(attachment) {
   return { bytes, contentType };
 }
 
+async function respondProfile(interaction, payload) {
+  return interaction.deferred ? respondProfile(interaction, payload) : interaction.reply(payload);
+}
+
 export const profileCommand = Object.freeze({
   data: Object.freeze({
     name: "profile",
@@ -251,12 +255,12 @@ export const profileCommand = Object.freeze({
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Profile command requires a database client.");
     if (!interaction.guildId) {
-      await interaction.editReply({ content: "Profiles are available inside a server.", flags: MessageFlags.Ephemeral });
+      await respondProfile(interaction, { content: "Profiles are available inside a server.", flags: MessageFlags.Ephemeral });
       return;
     }
     const target = interaction.options.getUser("member") ?? interaction.user;
     const payload = await renderProfilePayload(prisma, interaction.guildId, target, interaction.user.id, false);
-    await interaction.editReply(payload);
+    await respondProfile(interaction, payload);
   }
 });
 
@@ -273,18 +277,18 @@ export const profileEditCommand = Object.freeze({
   async execute(interaction, { prisma, settings } = {}) {
     if (!prisma) throw new Error("Profile command requires a database client.");
     if (!interaction.guildId) {
-      await interaction.editReply({ content: "Profiles are available inside a server.", flags: MessageFlags.Ephemeral });
+      await respondProfile(interaction, { content: "Profiles are available inside a server.", flags: MessageFlags.Ephemeral });
       return;
     }
     const target = interaction.options.getUser("member") ?? interaction.user;
     const upload = interaction.options.getAttachment?.("banner") ?? null;
     const bio = interaction.options.getString?.("bio") ?? null;
     if ((upload || bio !== null) && settings?.currencyEnabled === false) {
-      await interaction.editReply({ content: "Currency is paused by this server's admins. Profile customization is unavailable right now.", flags: MessageFlags.Ephemeral });
+      await respondProfile(interaction, { content: "Currency is paused by this server's admins. Profile customization is unavailable right now.", flags: MessageFlags.Ephemeral });
       return;
     }
     if ((upload || bio !== null) && target.id !== interaction.user.id) {
-      await interaction.editReply({ content: "You can only upload a banner to your own profile.", flags: MessageFlags.Ephemeral });
+      await respondProfile(interaction, { content: "You can only upload a banner to your own profile.", flags: MessageFlags.Ephemeral });
       return;
     }
     if (bio !== null) {
@@ -299,11 +303,11 @@ export const profileEditCommand = Object.freeze({
         });
         if (!result.updated) throw new Error("The custom banner could not be saved.");
       } catch (error) {
-        await interaction.editReply({ content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't save that banner. Please try another image.", flags: MessageFlags.Ephemeral });
+        await respondProfile(interaction, { content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't save that banner. Please try another image.", flags: MessageFlags.Ephemeral });
         return;
       }
     }
-    await interaction.editReply(await renderProfilePayload(prisma, interaction.guildId, target, interaction.user.id, target.id === interaction.user.id));
+    await respondProfile(interaction, await renderProfilePayload(prisma, interaction.guildId, target, interaction.user.id, target.id === interaction.user.id));
   }
 });
 
@@ -325,11 +329,11 @@ export function showProfileBioModal(interaction) {
 export async function handleProfileBioModal(interaction, prisma, settings = {}) {
   const [, ownerId] = interaction.customId.split("|");
   if (ownerId !== interaction.user.id) {
-    await interaction.editReply({ content: "That profile editor belongs to another member.", flags: MessageFlags.Ephemeral });
+    await respondProfile(interaction, { content: "That profile editor belongs to another member.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (settings.currencyEnabled === false) {
-    await interaction.editReply({ content: "Currency is paused by this server's admins. Profile customization is unavailable right now.", flags: MessageFlags.Ephemeral });
+    await respondProfile(interaction, { content: "Currency is paused by this server's admins. Profile customization is unavailable right now.", flags: MessageFlags.Ephemeral });
     return true;
   }
   const bio = interaction.fields.getTextInputValue("bio");
