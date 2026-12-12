@@ -18,6 +18,12 @@ import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
 
+// eCloudserv may launch this file directly via MAIN_FILE.
+// Keep the bot offline during the database cutover, regardless of entrypoint.
+if (process.env.AVERO_MAINTENANCE_MODE === "true") {
+  console.log("[Avero] Maintenance mode enabled; Discord bot is not starting.");
+  await import("./server.js");
+} else {
 installConsoleLogger();
 const bootStartedAt = Date.now();
 log.system("Avero starting", "Node", process.version);
@@ -356,4 +362,6 @@ try {
   process.exitCode = 1;
   await client.destroy();
   await disconnectPrismaClient().catch(() => {});
+}
+
 }
