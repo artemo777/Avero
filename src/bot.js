@@ -201,7 +201,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
       await interaction.deferUpdate();
       if (!interaction.guildId) {
-        await interaction.reply({ content: "Avero games and currency are available inside a server.", flags: MessageFlags.Ephemeral });
+        await interaction.followUp({ content: "Avero games and currency are available inside a server.", flags: MessageFlags.Ephemeral });
         return;
       }
       const prisma = getPrismaClient();
@@ -297,8 +297,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 
   try {
-    if (["work", "profile", "daily"].includes(interaction.commandName)) {
-      await interaction.deferReply();
+    if (["work", "daily", "profile", "profile-edit"].includes(interaction.commandName)) {
+      await interaction.deferReply({
+        ...(interaction.commandName === "profile" || interaction.commandName === "profile-edit"
+          ? { flags: MessageFlags.IsComponentsV2 }
+          : {})
+      });
     }
     // Database-backed commands receive a shared Prisma client. Keep this explicit so newly added economy/profile commands cannot silently miss injection.
     const needsDatabase = !["ping", "help", "ai"].includes(interaction.commandName);
