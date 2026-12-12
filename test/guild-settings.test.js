@@ -6,9 +6,15 @@ import { getDailyRewardForMember, getRolePerk } from "../src/bot/role-perks.js";
 function fakePrisma() {
   let record = null;
   let upsertCalls = 0;
+  let findCalls = 0;
   return {
     get upsertCalls() { return upsertCalls; },
+    get findCalls() { return findCalls; },
     guildSettings: {
+      async findUnique() {
+        findCalls += 1;
+        return record ? { ...record } : null;
+      },
       async upsert({ create }) {
         upsertCalls += 1;
         if (!record) record = { ...create };
@@ -27,6 +33,7 @@ test("guild settings reads are coalesced and briefly cached per Prisma client", 
   const first = await getGuildSettings(prisma, "12345678901234567");
   const second = await getGuildSettings(prisma, "12345678901234567");
   assert.deepEqual(second, first);
+  assert.equal(prisma.findCalls, 1);
   assert.equal(prisma.upsertCalls, 1);
 });
 
