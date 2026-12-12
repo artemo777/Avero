@@ -354,6 +354,14 @@ const shutdown = async (signal) => {
 process.once("SIGINT", () => void shutdown("SIGINT"));
 process.once("SIGTERM", () => void shutdown("SIGTERM"));
 
+// Open the database connection before Discord begins delivering interactions.
+try {
+  await getPrismaClient().$connect();
+  log.ok("Database connection ready");
+} catch (error) {
+  console.error("Database pre-connect failed; database-backed commands may fail until the connection is restored:", error?.message ?? error);
+}
+
 try {
   await client.login(config.token);
 } catch (error) {
