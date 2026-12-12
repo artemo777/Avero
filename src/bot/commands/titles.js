@@ -133,13 +133,14 @@ export const titlesCommand = Object.freeze({
         await interaction.reply({ content: "That title is earned through a milestone, not bought.", flags: MessageFlags.Ephemeral });
         return;
       }
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
       const result = await purchaseMemberTitle(prisma, interaction.guildId, interaction.user.id, selected.id, selected.price);
       const message = result.purchased
         ? "Unlocked **" + selected.name + "** for **" + getServerEmoji("coin", "🪙") + " " + selected.price.toLocaleString("en-US") + " coins**."
         : result.reason === "owned"
           ? "You already own **" + selected.name + "**."
           : "You need **" + getServerEmoji("coin", "🪙") + " " + selected.price.toLocaleString("en-US") + " coins**. Your balance is **" + getServerEmoji("coin", "🪙") + " " + (result.account?.balance ?? 0).toLocaleString("en-US") + "**.";
-      await interaction.reply({
+      await interaction.editReply({
         ...gamePayload(createGamePanel({
           title: getFlaticonEmoji("trophy", "🏆") + " Title shop",
           eyebrow: "PROFILE TITLES",
@@ -152,8 +153,9 @@ export const titlesCommand = Object.freeze({
     }
 
     if (action === "equip") {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const result = await equipMemberTitle(prisma, interaction.guildId, interaction.user.id, selected.id);
-      await interaction.reply({
+      await interaction.editReply({
         content: result.equipped ? "Your profile title is now **" + selected.name + "**." : "Unlock that title before equipping it.",
         flags: MessageFlags.Ephemeral
       });
@@ -161,12 +163,14 @@ export const titlesCommand = Object.freeze({
     }
 
     if (action === "unequip") {
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       await equipMemberTitle(prisma, interaction.guildId, interaction.user.id, null);
-      await interaction.reply({ content: "Your profile title has been removed.", flags: MessageFlags.Ephemeral });
+      await interaction.editReply({ content: "Your profile title has been removed.", flags: MessageFlags.Ephemeral });
       return;
     }
 
-    await interaction.reply(await renderTitlesPage(prisma, interaction.guildId, interaction.user, interaction.user.id));
+    await interaction.deferReply();
+    await interaction.editReply(await renderTitlesPage(prisma, interaction.guildId, interaction.user, interaction.user.id));
 
   }
 });
