@@ -19,6 +19,7 @@ export const askCommand = Object.freeze({
       await interaction.reply({ content: "You can only request coins from another member.", flags: MessageFlags.Ephemeral });
       return;
     }
+    await interaction.deferReply();
     try {
       const request = await createMoneyRequest(prisma, interaction.guildId, interaction.user.id, target.id, interaction.options.getInteger("amount", true));
       const payload = gamePayload(createGamePanel({
@@ -31,9 +32,9 @@ export const askCommand = Object.freeze({
           { customId: "avero-ask|" + request.id + "|decline", label: "Decline", style: 2 }
         ]
       }));
-      await interaction.reply({ ...payload, allowedMentions: { users: [target.id] } });
+      await interaction.editReply({ ...payload, allowedMentions: { users: [target.id] } });
     } catch (error) {
-      await interaction.reply({ content: error.message, flags: MessageFlags.Ephemeral });
+      await interaction.editReply({ content: error.message });
     }
   }
 });
