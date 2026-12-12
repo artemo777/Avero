@@ -255,9 +255,6 @@ export const profileCommand = Object.freeze({
       return;
     }
     const target = interaction.options.getUser("member") ?? interaction.user;
-    // A profile render includes several database reads and image encoding. Acknowledge
-    // immediately so Discord does not expire the interaction while that work runs.
-    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
     const payload = await renderProfilePayload(prisma, interaction.guildId, target, interaction.user.id, false);
     await interaction.editReply(payload);
   }
