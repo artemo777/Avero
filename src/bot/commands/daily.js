@@ -17,7 +17,7 @@ export const dailyCommand = Object.freeze({
       return;
     }
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    const { amount, perk } = getDailyRewardForMember(settings.dailyReward ?? DAILY_REWARD, settings, interaction.member);
+    const { amount, perk, gemBonus } = getDailyRewardForMember(settings.dailyReward ?? DAILY_REWARD, settings, interaction.member);
     const result = await claimDailyReward(prisma, interaction.guildId, interaction.user.id, {
       amount, gemBonus, cooldownMs: DAILY_COOLDOWN_MS
     });
