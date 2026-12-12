@@ -334,7 +334,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "diagnostics-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.update(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
     return true;
   }
   if (action === "theme") {
