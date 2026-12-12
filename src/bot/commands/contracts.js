@@ -29,6 +29,7 @@ export const contractsCommand = Object.freeze({
       return;
     }
 
+    await interaction.deferReply();
     const selectedContract = interaction.options.getString("claim");
     let result = null;
     if (selectedContract) {
@@ -51,7 +52,7 @@ export const contractsCommand = Object.freeze({
       return "**" + contract.title + "** · " + contract.progress + "/" + contract.target +
         "\n+" + contract.reward + " coins · " + status;
     });
-    await interaction.reply(gamePayload(createGamePanel({
+    await interaction.editReply(gamePayload(createGamePanel({
       title: getFlaticonEmoji("checklist", "📜") + " Daily contracts",
       eyebrow: "COINS",
       description,
