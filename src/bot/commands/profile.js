@@ -290,6 +290,7 @@ export const profileEditCommand = Object.freeze({
       await interaction.reply({ content: "You can only upload a banner to your own profile.", flags: MessageFlags.Ephemeral });
       return;
     }
+    await interaction.deferReply({ flags: MessageFlags.IsComponentsV2 });
     if (bio !== null) {
       await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileBio: bio.trim().toLowerCase() === "clear" ? null : bio.trim() || null });
     }
@@ -302,11 +303,11 @@ export const profileEditCommand = Object.freeze({
         });
         if (!result.updated) throw new Error("The custom banner could not be saved.");
       } catch (error) {
-        await interaction.reply({ content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't save that banner. Please try another image.", flags: MessageFlags.Ephemeral });
+        await interaction.editReply({ content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't save that banner. Please try another image." });
         return;
       }
     }
-    await interaction.reply(await renderProfilePayload(prisma, interaction.guildId, target, interaction.user.id, target.id === interaction.user.id));
+    await interaction.editReply(await renderProfilePayload(prisma, interaction.guildId, target, interaction.user.id, target.id === interaction.user.id));
   }
 });
 
