@@ -129,7 +129,6 @@ client.on(Events.MessageCreate, async (message) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
-  await serverEmojiRefresh.catch(() => {});
   if (interaction.isButton() && interaction.customId.startsWith("avero-rep|")) {
     try {
       await handleReputationComponent(interaction, getPrismaClient());
