@@ -70,11 +70,15 @@ export async function getGuildSettings(prisma, guildId) {
   const pending = cache.get(key + ":pending");
   if (pending) return pending;
 
-  const request = prisma.guildSettings.upsert({
-    where: { guildId: key },
-    create: { guildId: key, ...DEFAULTS },
-    update: {}
-  }).then((settings) => {
+  const request = (async () => {
+    const existing = await prisma.guildSettings.findUnique({ where: { guildId: key } });
+    if (existing) return existing;
+    return prisma.guildSettings.upsert({
+      where: { guildId: key },
+      create: { guildId: key, ...DEFAULTS },
+      update: {}
+    });
+  })().then((settings) => {
     cache.set(key, { value: settings, expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS });
     return settings;
   }).finally(() => {
