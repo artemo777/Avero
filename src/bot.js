@@ -123,7 +123,6 @@ client.on(Events.MessageCreate, async (message) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
-  await serverEmojiRefresh.catch(() => {});
   if (interaction.isButton() && interaction.customId.startsWith("avero-rep|")) {
     try {
       await handleReputationComponent(interaction, getPrismaClient());
@@ -195,6 +194,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
     if (!interaction.customId.startsWith("avero|")) return;
     try {
+      await interaction.deferUpdate();
       if (!interaction.guildId) {
         await interaction.reply({ content: "Avero games and currency are available inside a server.", flags: MessageFlags.Ephemeral });
         return;
@@ -292,6 +292,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 
   try {
+    if (["work", "profile", "daily"].includes(interaction.commandName)) {
+      await interaction.deferReply();
+    }
     // Database-backed commands receive a shared Prisma client. Keep this explicit so newly added economy/profile commands cannot silently miss injection.
     const needsDatabase = !["ping", "help", "ai"].includes(interaction.commandName);
     const prisma = needsDatabase ? getPrismaClient() : undefined;
