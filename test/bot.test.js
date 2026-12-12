@@ -622,16 +622,17 @@ test("malformed, stale, and unknown game controls receive a private fallback res
 
 test("setup command reports channel permissions, feature status and first steps privately", async () => {
   let response;
+  let deferredOptions;
   const granted = new Set([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]);
   await setupCommand.execute({
     appPermissions: { has: (permission) => granted.has(permission) },
-    deferReply: async () => {},
-      editReply: async (payload) => { response = payload; },
-      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
+    deferReply: async (options) => { deferredOptions = options; },
+    editReply: async (payload) => { response = payload; },
+    reply: async (payload) => { response = payload; }
   }, {
     settings: { gamesEnabled: true, currencyEnabled: false }
   });
-  assert.equal(response.flags, MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
+  assert.equal(deferredOptions.flags, MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
   const text = panelText(response);
   assert.match(text, /Server setup/);
   assert.ok(text.includes("/games"));
