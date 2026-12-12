@@ -16,11 +16,13 @@ export const dailyCommand = Object.freeze({
       await interaction.reply({ content: "Currency can only be used inside a server.", flags: MessageFlags.Ephemeral });
       return;
     }
+    // Acknowledge before database reads/writes so Discord's interaction token stays valid.
+    await interaction.deferReply();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    const { amount, perk } = getDailyRewardForMember(settings.dailyReward ?? DAILY_REWARD, settings, interaction.member);
+    const { amount, gemBonus, perk } = getDailyRewardForMember(settings.dailyReward ?? DAILY_REWARD, settings, interaction.member);
     const result = await claimDailyReward(prisma, interaction.guildId, interaction.user.id, {
       amount, gemBonus, cooldownMs: DAILY_COOLDOWN_MS
     });
-    await interaction.reply(renderDaily(result, interaction.user.id, { reward: amount, perk, gemBonus }));
+    await interaction.editReply(renderDaily(result, interaction.user.id, { reward: amount, perk, gemBonus }));
   }
 });
