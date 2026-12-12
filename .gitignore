@@ -1,4 +1,10 @@
 node_modules/
+
+# Local SQLite databases and migration data must never be committed.
+data/
+*.sqlite
+*.sqlite3
+*.db
 .env
 .env.*
 !.env.example
