@@ -21,6 +21,6 @@ export const dailyCommand = Object.freeze({
     const result = await claimDailyReward(prisma, interaction.guildId, interaction.user.id, {
       amount, gemBonus, cooldownMs: DAILY_COOLDOWN_MS
     });
-    await interaction.reply(renderDaily(result, interaction.user.id, { reward: amount, perk, gemBonus }));
+    await interaction.editReply(renderDaily(result, interaction.user.id, { reward: amount, perk, gemBonus }));
   }
 });
