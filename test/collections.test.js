@@ -26,7 +26,9 @@ test("collections command renders route-linked set progress for a global member"
     guildId: "guild-1",
     user: { id: "user-1", username: "Ada" },
     options: { getUser: () => null },
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
   }, { prisma });
 
   const panel = response.components[0].toJSON();
@@ -46,7 +48,9 @@ test("collections command rejects direct messages privately", async () => {
   let response;
   await collectionsCommand.execute({
     guildId: null,
-    reply: async (payload) => { response = payload; }
+    deferReply: async () => {},
+      editReply: async (payload) => { response = payload; },
+      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; }
   }, { prisma: {} });
   assert.deepEqual(response, {
     content: "Avero collection sets are available inside a server.",
