@@ -83,6 +83,7 @@ export const achievementsCommand = Object.freeze({
       return;
     }
     const target = interaction.options.getUser("member") ?? interaction.user;
-    await interaction.reply(await renderAchievementsPage(prisma, interaction.guildId, target, interaction.user.id));
+    await interaction.deferReply();
+    await interaction.editReply(await renderAchievementsPage(prisma, interaction.guildId, target, interaction.user.id));
   }
 });
