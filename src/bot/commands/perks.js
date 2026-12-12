@@ -12,6 +12,7 @@ export const perksCommand = Object.freeze({
       await interaction.reply({ content: "Role perks are available inside a server.", flags: MessageFlags.Ephemeral });
       return;
     }
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
     const settings = await getGuildSettings(prisma, interaction.guildId);
     const perk = getRolePerk(settings, interaction.member);
     const customBonuses = (Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules : [])
@@ -35,6 +36,6 @@ export const perksCommand = Object.freeze({
       footer: "FIRST MATCHING CONFIGURED ROLE BONUS APPLIES • DAILY REWARDS",
       separators: true
     }));
-    await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+    await interaction.editReply(payload);
   }
 });
