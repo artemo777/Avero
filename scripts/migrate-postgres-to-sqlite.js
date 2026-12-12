@@ -1,4 +1,4 @@
-import { open, stat } from "node:fs/promises";
+import { mkdir, open, stat } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
@@ -81,6 +81,9 @@ async function main() {
   if (!sourceUrl) throw new Error("DATABASE_URL (PostgreSQL source) is required.");
   if (!targetUrl) throw new Error("SQLITE_DATABASE_URL (new SQLite destination) is required.");
   const targetPath = sqliteFilePath(targetUrl);
+
+  // Ensure the parent directory exists before reserving the new database file.
+  await mkdir(path.dirname(targetPath), { recursive: true });
 
   try {
     await stat(targetPath);
