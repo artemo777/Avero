@@ -5,9 +5,12 @@ import { getDailyRewardForMember, getRolePerk } from "../src/bot/role-perks.js";
 
 function fakePrisma() {
   let record = null;
+  let upsertCalls = 0;
   return {
+    get upsertCalls() { return upsertCalls; },
     guildSettings: {
       async upsert({ create }) {
+        upsertCalls += 1;
         if (!record) record = { ...create };
         return { ...record };
       },
@@ -18,6 +21,14 @@ function fakePrisma() {
     }
   };
 }
+
+test("guild settings reads are coalesced and briefly cached per Prisma client", async () => {
+  const prisma = fakePrisma();
+  const first = await getGuildSettings(prisma, "12345678901234567");
+  const second = await getGuildSettings(prisma, "12345678901234567");
+  assert.deepEqual(second, first);
+  assert.equal(prisma.upsertCalls, 1);
+});
 
 test("guild settings are created with safe defaults and remain server-scoped", async () => {
   const prisma = fakePrisma();
