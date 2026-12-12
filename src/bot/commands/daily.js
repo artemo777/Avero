@@ -5,6 +5,10 @@ import { getDailyRewardForMember } from "../role-perks.js";
 import { renderDaily } from "../game-ui.js";
 import { DAILY_REWARD, DAILY_COOLDOWN_MS } from "../economy-rules.js";
 
+async function respondDaily(interaction, payload) {
+  return interaction.deferred ? respondDaily(interaction, payload) : interaction.reply(payload);
+}
+
 export const dailyCommand = Object.freeze({
   data: Object.freeze({
     name: "daily",
@@ -21,6 +25,6 @@ export const dailyCommand = Object.freeze({
     const result = await claimDailyReward(prisma, interaction.guildId, interaction.user.id, {
       amount, gemBonus, cooldownMs: DAILY_COOLDOWN_MS
     });
-    await interaction.editReply(renderDaily(result, interaction.user.id, { reward: amount, perk, gemBonus }));
+    await respondDaily(interaction, renderDaily(result, interaction.user.id, { reward: amount, perk, gemBonus }));
   }
 });
