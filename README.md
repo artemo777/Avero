@@ -107,9 +107,36 @@ The collectible shop is the foundation for Avero profile customization. Member-o
 
 Profile frames and badges are global member cosmetics. Open `/inventory`, select an owned badge or cosmetic, then use its Equip action. Only owned items can be equipped; the selected badge and frame are shown on `/profile`. Either selection can be removed from the same item detail panel.
 
-## Reaction perks\n\nConfigure `/config` → **Reaction Perks** to assign a reaction emoji to a role or an individual member. Role perks apply to every member with that role; personal perks apply only to the selected member. Choose a built-in Unicode emoji, a server custom emoji, or paste any Unicode/shared custom emoji. You can add or edit multiple targets, remove individual targets, pause the feature globally, and exclude or re-allow specific text channels. Avero only reacts when the configured member sends a message that mentions another user, and duplicate emojis are added once.\n\n## Persistence
+## Reaction perks\n\nConfigure `/config` → **Reaction Perks** to assign a reaction emoji to a role or an individual member. Role perks apply to every member with that role; personal perks apply only to the selected member. Choose a built-in Unicode emoji, a server custom emoji, or paste any Unicode/shared custom emoji. You can add or edit multiple targets, remove individual targets, pause the feature globally, and exclude or re-allow specific text channels. Avero only reacts when the configured member sends a message that mentions another user, and duplicate emojis are added once.\n\n## Local SQLite persistence and safe cutover
 
-Avero uses PostgreSQL through Prisma. `MemberProfile`, `CurrencyAccount`, `MemberJob`, and `MemberTitle` use a reserved global scope keyed by Discord user ID. `CurrencyAccount` stores the one global wallet and shared cooldown timestamps. `CurrencyTransaction` records the member's global history. `CurrencyPurchase` stores global collectible ownership. `DailyContractClaim` prevents daily contract and Vault rewards from being claimed more than once per member and UTC date. `GuildSettings` and `MoneyRequest` origin metadata remain guild-scoped. Database migrations must be applied explicitly to the intended database; they are not applied automatically.
+Avero includes a separate SQLite Prisma schema and client. SQLite is intended to run locally on the bot host's **persistent disk**, not an ephemeral container filesystem. The PostgreSQL database remains the active source until a controlled data copy and verification have completed.
+
+### Before switching production
+
+1. **Keep the bot on PostgreSQL.** Leave `AVERO_DB_PROVIDER=postgresql` (the default) and do not point the running bot at a new empty SQLite file.
+2. **Choose a persistent absolute path** on the host volume, for example `/home/container/data/avero.sqlite`. Confirm that this directory survives container reinstall/redeploy and has enough free disk space. Do not use `/tmp`, the project checkout, or an ephemeral working directory.
+3. **Stop the Avero bot** to prevent writes during the final copy. Take an independent PostgreSQL backup/snapshot first.
+4. Set `SQLITE_DATABASE_URL=file:/home/container/data/avero.sqlite` in the host environment (or local `.env`). The destination file must not already exist; the migration refuses to overwrite it.
+5. With the bot still stopped and `DATABASE_URL` still pointing at PostgreSQL, run:
+   ```sh
+   npm install
+   npm run db:migrate:sqlite
+   ```
+   The script creates the SQLite schema, copies every persisted model in a consistent PostgreSQL snapshot, and checks row counts, record checksums, and key aggregates. It exits unsuccessfully on a mismatch. Do not start Avero on a destination that did not complete all checks.
+6. Only after a successful copy, set `AVERO_DB_PROVIDER=sqlite` and keep `SQLITE_DATABASE_URL` pointed at that same persistent file. Keep the PostgreSQL backup and source database intact.
+7. Start Avero and verify the startup log reports `provider: sqlite` (the log prints a non-secret target fingerprint, not the file path). Smoke-test profiles, balances, daily rewards, work/careers, purchases, settings, autoresponder rules, reputation, and game sessions before considering cutover complete.
+
+### Backups and rollback
+
+Back up the SQLite database file regularly, and take a consistent backup while Avero is stopped (or use SQLite's supported online backup mechanism). Keep multiple dated backups off the host as well as on the persistent volume. Monitor free disk space.
+
+The PostgreSQL source is **not** automatically synchronized after cutover. If you switch back to PostgreSQL after members have written new data to SQLite, those new writes will not exist in PostgreSQL. Stop the bot and reconcile/restore from a known backup before rollback; never switch providers casually or delete either database.
+
+The migration command is intentionally explicit and refuses to overwrite an existing destination. It copies data; it does not delete or modify the PostgreSQL source.
+
+## Persistence
+
+Avero uses Prisma with PostgreSQL by default and supports a separate SQLite client for local persistence after the verified cutover above. `MemberProfile`, `CurrencyAccount`, `MemberJob`, and `MemberTitle` use a reserved global scope keyed by Discord user ID. `CurrencyAccount` stores the one global wallet and shared cooldown timestamps. `CurrencyTransaction` records the member's global history. `CurrencyPurchase` stores global collectible ownership. `DailyContractClaim` prevents daily contract and Vault rewards from being claimed more than once per member and UTC date. `GuildSettings` and `MoneyRequest` origin metadata remain guild-scoped. Database migrations must be applied explicitly to the intended database; they are not applied automatically. `MemberProfile`, `CurrencyAccount`, `MemberJob`, and `MemberTitle` use a reserved global scope keyed by Discord user ID. `CurrencyAccount` stores the one global wallet and shared cooldown timestamps. `CurrencyTransaction` records the member's global history. `CurrencyPurchase` stores global collectible ownership. `DailyContractClaim` prevents daily contract and Vault rewards from being claimed more than once per member and UTC date. `GuildSettings` and `MoneyRequest` origin metadata remain guild-scoped. Database migrations must be applied explicitly to the intended database; they are not applied automatically.
 
 ## Shared AveroUI assets
 
