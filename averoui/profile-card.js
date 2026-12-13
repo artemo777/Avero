@@ -592,7 +592,7 @@ export async function renderAnimatedProfileCard(options = {}) {
       }
     }
     if (options.frame && options.avatarDecoration) {
-      const decorationColor = cosmeticColor(options.avatarDecoration, colorHex(options.accentColor));
+      const decorationColor = accent;
       ctx.save();
       ctx.strokeStyle = decorationColor;
       ctx.fillStyle = decorationColor;
