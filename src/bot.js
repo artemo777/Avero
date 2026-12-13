@@ -137,7 +137,13 @@ client.on(Events.MessageCreate, async (message) => {
 client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.isButton() && interaction.customId.startsWith("avero-rep|")) {
     try {
-      await handleReputationComponent(interaction, getPrismaClient());
+      const action = interaction.customId.split("|")[1];
+      // The negative-vote action opens a modal and must remain the initial response.
+      // Other reputation buttons can be acknowledged before any member/SQLite lookups.
+      const componentInteraction = action === "negative"
+        ? interaction
+        : await acknowledgeComponentUpdate(interaction);
+      await handleReputationComponent(componentInteraction, getPrismaClient());
     } catch (error) {
       console.error("Reputation component failed:", error);
       const payload = { content: "Avero couldn't process that reputation action. Please try again.", flags: MessageFlags.Ephemeral };
@@ -149,9 +155,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isUserSelectMenu() || interaction.isChannelSelectMenu()) {
     if (interaction.isButton() && interaction.customId.startsWith("avero-ask|")) {
       try {
+        const acknowledgedInteraction = await acknowledgeComponentUpdate(interaction);
         const prisma = getPrismaClient();
         const settings = await getGuildSettings(prisma, interaction.guildId);
-        await handleMoneyRequestButton(interaction, prisma, settings);
+        await handleMoneyRequestButton(acknowledgedInteraction, prisma, settings);
       } catch (error) {
         console.error("Money request response failed:", error);
         await interaction.reply({ content: "Avero could not process that request. Please try again.", flags: MessageFlags.Ephemeral }).catch(() => {});
@@ -246,7 +253,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } catch (error) {
       console.error("Reputation modal failed:", error);
       const payload = { content: error instanceof RangeError || error instanceof TypeError ? error.message : "Avero couldn't save that reputation vote.", flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;
@@ -318,7 +326,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
       ? await acknowledgeProfileCommand(interaction, MessageFlags.IsComponentsV2)
       : interaction.commandName === "profile-edit"
         ? await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral)
-        : interaction;
+        : interaction.commandName === "rep"
+          ? await acknowledgeProfileCommand(interaction, interaction.options.getSubcommand() === "give" ? MessageFlags.Ephemeral : undefined)
+          : interaction;
 
     // Database-backed commands receive a shared Prisma client. Keep this explicit so newly added economy/profile commands cannot silently miss injection.
     const needsDatabase = !["ping", "help", "ai"].includes(interaction.commandName);
