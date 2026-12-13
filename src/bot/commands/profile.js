@@ -84,7 +84,7 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
   const selectedBadgeIds = Array.isArray(profile?.profileShowcaseBadgeIds) && profile.profileShowcaseBadgeIds.length
     ? profile.profileShowcaseBadgeIds
     : (profile?.equippedBadgeItemId ? [profile.equippedBadgeItemId] : []);
-  const badges = selectedBadgeIds.map((id) => ownedBadges.find((item) => item.id === id)).filter(Boolean);
+  const badges = selectedBadgeIds.map((id) => ownedBadges.find((item) => item.id === id)).filter(Boolean).slice(0, 5);
   const accent = profile?.profileAccentColor ?? PROFILE_ACCENTS[0];
   const banner = PROFILE_BANNERS.includes(profile?.profileBanner) ? profile.profileBanner : "midnight";
   const cardOptions = {
