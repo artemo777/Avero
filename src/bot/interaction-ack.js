@@ -17,3 +17,23 @@ export async function acknowledgeComponentUpdate(interaction) {
     }
   });
 }
+
+/**
+ * Acknowledge the two profile commands before the dispatcher performs SQLite
+ * settings lookups. Preserve their existing response formats and make the
+ * command's own deferReply call idempotent.
+ */
+export async function acknowledgeProfileCommand(interaction, flags) {
+  if (!interaction || typeof interaction.deferReply !== "function") {
+    throw new TypeError("A Discord chat-input interaction is required.");
+  }
+  await interaction.deferReply({ flags });
+  return new Proxy(interaction, {
+    get(target, property) {
+      if (property === "deferReply") return async () => target;
+      if (property === "reply") return (...args) => target.editReply(...args);
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    }
+  });
+}
