@@ -268,32 +268,66 @@ export async function renderProfileCard({
     const safeName = String(username).slice(0, 48);
     ctx.font = "700 " + fitText(ctx, safeName, 760, 58) + "px sans-serif";
     ctx.textBaseline = "alphabetic";
-    ctx.fillText(safeName, textX, 220, 760);
-    ctx.fillStyle = "rgba(255,255,255,0.72)";
-    ctx.font = "500 23px sans-serif";
-    ctx.fillText(title ? String(title).slice(0, 46) : "No title equipped", textX + 2, 264);
+    ctx.fillText(safeName, textX, 205, 620);
+    const nameWidth = Math.min(620, ctx.measureText(safeName).width);
+    const visibleBadges = Array.isArray(badges) ? badges.slice(0, 5) : [];
+    visibleBadges.forEach((badge, index) => {
+      const size = 38;
+      const x = Math.min(WIDTH - 92, textX + nameWidth + 18 + index * 44);
+      const y = 172;
+      const gradient = ctx.createLinearGradient(x, y, x + size, y + size);
+      const colors = Array.isArray(badge.colors) ? badge.colors : [0x8b7cff, 0x3c2b85];
+      gradient.addColorStop(0, colorHex(colors[0]));
+      gradient.addColorStop(1, colorHex(colors[1]));
+      ctx.save();
+      ctx.shadowColor = colorHex(colors[0]);
+      ctx.shadowBlur = 12;
+      ctx.fillStyle = gradient;
+      ctx.beginPath(); ctx.arc(x + size / 2, y + size / 2, size / 2 - 1, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = "rgba(255,255,255,0.9)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.font = "700 22px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.fillText(String(badge.icon ?? "✦"), x + size / 2, y + size / 2 + 1);
+      ctx.restore();
+    });
+    ctx.fillStyle = "rgba(255,255,255,0.84)";
+    ctx.font = "600 22px sans-serif";
+    ctx.fillText(title ? String(title).slice(0, 46) : "Avero member", textX + 2, 252);
   }
 
 
   if (bio) {
-    ctx.fillStyle = "rgba(255,255,255,0.68)";
-    ctx.font = "500 18px sans-serif";
-    const safeBio = String(bio).replaceAll(String.fromCharCode(10), " ").replaceAll(String.fromCharCode(13), " ").slice(0, 100);
-    ctx.fillText(safeBio, textX + 2, 350, 760);
+    const safeBio = String(bio).replaceAll(String.fromCharCode(10), " ").replaceAll(String.fromCharCode(13), " ").slice(0, 120);
+    rounded(ctx, textX, 300, 790, 64, 18);
+    ctx.fillStyle = "rgba(5,9,20,0.76)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.22)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#f4f6ff";
+    ctx.font = "600 21px sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText(safeBio, textX + 20, 332, 748);
   }
 
   // Compact premium stat tiles with clear hierarchy.
   const statY = 402;
   const statItems = [
     { label: "COINS", value: Number(coins).toLocaleString("en-US"), icon: "◆" },
-    { label: "COLLECTIBLES", value: String(collectionCount), icon: "✦" },
+    { label: "COLLECTION", value: String(collectionCount) + " items", icon: "✦" },
     { label: "GAMES PLAYED", value: Number(gamesPlayed).toLocaleString("en-US"), icon: "◈" },
     { label: "DAILY STREAK", value: String(dailyStreak) + " days", icon: "↗" }
   ];
   statItems.forEach((item, index) => {
     const x = textX + index * 202;
     rounded(ctx, x, statY, 184, 76, 18);
-    ctx.fillStyle = "rgba(9,12,20,0.48)";
+    ctx.fillStyle = "rgba(5,8,18,0.76)";
     ctx.fill();
     ctx.strokeStyle = "rgba(255,255,255,0.11)";
     ctx.lineWidth = 1;
@@ -303,7 +337,7 @@ export async function renderProfileCard({
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(item.icon, x + 16, statY + 25);
-    ctx.fillStyle = "rgba(255,255,255,0.52)";
+    ctx.fillStyle = "rgba(255,255,255,0.78)";
     ctx.font = "700 12px sans-serif";
     ctx.fillText(item.label, x + 44, statY + 25);
     ctx.fillStyle = "#f7f8fc";
