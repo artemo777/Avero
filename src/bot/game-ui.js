@@ -276,9 +276,10 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
   ]);
   const activeCategory = SHOP_CATEGORIES.some((entry) => entry.id === category) ? category : "all";
   const featuredItems = getWeeklyFeaturedItems();
-  const filteredItems = activeCategory === "all" ? SHOP_ITEMS :
-    activeCategory === "featured" ? featuredItems :
-    SHOP_ITEMS.filter((item) =>
+  const visibleShopItems = SHOP_ITEMS.filter((item) => !item.hidden);
+  const filteredItems = activeCategory === "all" ? visibleShopItems :
+    activeCategory === "featured" ? featuredItems.filter((item) => !item.hidden) :
+    visibleShopItems.filter((item) =>
       activeCategory === "coins" ? item.currency === "coins" :
       activeCategory === "gems" ? item.currency === "gems" : item.category === activeCategory
     );
