@@ -40,7 +40,7 @@ const ACCENT_LABELS = new Map([
 ]);
 const PROFILE_ACCENT_EMOJIS = new Map(PROFILE_ACCENTS.map((color, index) => {
   const markup = getServerEmoji("accent-" + PROFILE_ACCENT_PRESETS[index], "🌌");
-  const match = markup.match(/^<a?:([a-zA-Z0-9_]+):(\\d+)>$/);
+  const match = markup.match(/^<a?:([a-zA-Z0-9_]+):(\d+)>$/);
   return [color, match ? { id: match[2], name: match[1], animated: markup.startsWith("<a:") } : { name: ["🌌","❄️","🔥","🌸","🍀","☀️","🔮","🌊","🌹","💠","🫧","🪙","🌙","❄️","🪸","🌿","🪻","❤️","☁️","✨","🌊","🪷","⚙️","🤍"][index] }];
 }));
 function profileBadgeEmoji(item) {
