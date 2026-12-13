@@ -973,7 +973,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       const badgeIds = interaction.values.filter((id) => id !== "none");
       const result = await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileShowcaseBadgeIds: badgeIds });
       if (!result.updated) {
-        await interaction.reply({ content: "You can only showcase badges you own.", flags: MessageFlags.Ephemeral });
+        await interaction.reply({ content: "Only badges you've unlocked through achievements can be showcased.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = await renderProfilePayload(prisma, interaction.guildId, interaction.user);
