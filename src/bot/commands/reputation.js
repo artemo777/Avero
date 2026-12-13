@@ -11,6 +11,13 @@ const DARK = 0x343840;
 const fmt = (value) => Number(value ?? 0).toLocaleString("en-US");
 const repId = (action, targetId = "") => ["avero-rep", action, targetId].filter(Boolean).join("|");
 const repEmoji = (purpose, fallback) => getServerEmoji(purpose, fallback);
+const repButtonEmoji = (purpose, fallback) => {
+  const value = repEmoji(purpose, fallback);
+  const match = value.match(/^<a?:([a-zA-Z0-9_]+):(\\d+)>$/);
+  return match
+    ? { id: match[2], name: match[1], animated: value.startsWith("<a:") }
+    : { name: value };
+};
 
 function profilePayload(target, summary, note = "") {
   const embed = new EmbedBuilder()
@@ -28,9 +35,9 @@ function profilePayload(target, summary, note = "") {
     .setThumbnail(target.displayAvatarURL({ size: 128 }))
     .setFooter({ text: "One reputation vote per member every 24 hours • Server-scoped" });
   const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(repId("give", target.id)).setLabel("+ Give rep").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(repId("negative", target.id)).setLabel("− Give rep").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(repId("history", target.id)).setLabel("History").setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId(repId("give", target.id)).setLabel("Give positive").setEmoji(repButtonEmoji("reputation-positive", "🟩")).setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(repId("negative", target.id)).setLabel("Give negative").setEmoji(repButtonEmoji("reputation-negative", "🟥")).setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(repId("history", target.id)).setLabel("History").setEmoji(repButtonEmoji("reputation", "♥")).setStyle(ButtonStyle.Secondary)
   );
   return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
 }
@@ -48,7 +55,7 @@ function historyPayload(target, history) {
       .setDescription(lines.join("\n").slice(0, 4000))
       .setFooter({ text: "Showing the latest " + history.length + " reputation votes" })],
     components: [new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(repId("profile", target.id)).setLabel("Back to profile").setStyle(ButtonStyle.Secondary)
+      new ButtonBuilder().setCustomId(repId("profile", target.id)).setLabel("Back to profile").setEmoji(repButtonEmoji("reputation", "♥")).setStyle(ButtonStyle.Secondary)
     )],
     allowedMentions: { parse: [] }
   };
