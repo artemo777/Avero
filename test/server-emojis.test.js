@@ -116,14 +116,21 @@ test("Avero shared emoji names map to their matching command purposes", () => {
   setServerEmojis([]);
 });
 
-test("reputation purposes resolve the dedicated Avero heart, positive, and warning emojis", () => {
+test("reputation purposes resolve the dedicated Avero heart, positive, and negative-vote emojis", () => {
   setServerEmojis([
     { id: "15720000000000001", name: "avero_heart", animated: true, available: true },
     { id: "15720000000000002", name: "avero_thumbs_up", animated: true, available: true },
-    { id: "15720000000000003", name: "avero_warning", animated: true, available: true }
+    { id: "15720000000000003", name: "avero_thumbs_down", animated: true, available: true }
   ]);
   assert.equal(getServerEmoji("reputation", "♥"), "<a:avero_heart:15720000000000001>");
   assert.equal(getServerEmoji("reputation-positive", "🟩"), "<a:avero_thumbs_up:15720000000000002>");
-  assert.equal(getServerEmoji("reputation-negative", "🟥"), "<a:avero_warning:15720000000000003>");
+  assert.equal(getServerEmoji("reputation-negative", "👎"), "<a:avero_thumbs_down:15720000000000003>");
   setServerEmojis([]);
+});
+
+
+test("reputation negative icon falls back to a real Unicode thumbs-down when no custom emoji exists", () => {
+  setServerEmojis([]);
+  assert.equal(getServerEmoji("reputation-negative", "👎"), "👎");
+  assert.equal(getServerEmoji("reputation-positive", "👍"), "👍");
 });
