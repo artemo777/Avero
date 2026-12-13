@@ -46,7 +46,7 @@ export const SCAVENGE_ROUTES = Object.freeze([
     id: "garden",
     name: "Moonlit Garden",
     description: "Follow the lantern path and look for rare celestial keepsakes.",
-    items: Object.freeze([{ id: "moonlit_token", weight: 60 }, { id: "prism_crown", weight: 30 }, { id: "avero_relic", weight: 10 }])
+    items: Object.freeze([{ id: "moonlit_token", weight: 50 }, { id: "nebula_cape", weight: 30 }, { id: "hourglass", weight: 20 }])
   })
 ]);
 export function getScavengeDropChance(ownedTools = []) {
@@ -58,7 +58,7 @@ export function buildScavengeSearchPool(route, ownedTools = []) {
   const tools = ownedTools instanceof Set ? ownedTools : new Set(ownedTools);
   const pool = route.items.map((entry) => ({ ...entry }));
   if (tools.has("library_card")) pool.push(
-    { id: "star_pin", weight: 6 }, { id: "tiny_trophy", weight: 3 }, { id: "comet_trail", weight: 2 }
+    { id: "crystal_horns", weight: 6 }, { id: "celestial_rings", weight: 3 }, { id: "comet_trail", weight: 2 }
   );
   if (tools.has("starlight_compass")) {
     for (const entry of pool) {
