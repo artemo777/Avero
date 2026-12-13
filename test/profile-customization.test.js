@@ -24,7 +24,7 @@ test("profile canvas customization persists the supported visual settings", asyn
   assert.equal(saved.update.profileBanner, "aurora");
   assert.equal(saved.update.profileBio, "A little about me");
   assert.equal(saved.update.equippedAvatarDecorationId, "halo_ring");
-  assert.deepEqual(saved.update.profileShowcaseBadgeIds, ["neon_badge", "vault_badge"]);
+  assert.deepEqual(saved.update.profileShowcaseBadgeIds, ["badge_first_shift", "badge_regular"]);
 });
 
 test("profile customization requires ownership of avatar decorations and showcase badges", async () => {
