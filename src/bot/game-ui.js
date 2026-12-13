@@ -489,7 +489,7 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       ...(source === "shop" ? [] : [button(userId, "shop", "Browse shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))])
     ]
   });
-  if (owned && item.category === "cosmetics") {
+  if (item.category === "cosmetics") {
     const accentPresets = [
       { label: "Aurora · violet / cyan", value: String(0x8b7cff) },
       { label: "Glacier · ice / blue", value: String(0x65a9ff) },
@@ -500,7 +500,7 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
     ];
     panel.addActionRowComponents(new ActionRowBuilder().addComponents(
       new StringSelectMenuBuilder()
-        .setCustomId("avero|" + userId + "|cosmetic_accent_select|" + item.id)
+        .setCustomId("avero|" + userId + "|cosmetic_accent_select|" + item.id + ":" + source)
         .setPlaceholder("Choose an accent gradient for your profile decor")
         .addOptions(accentPresets.map((preset) => ({
           label: preset.label,
@@ -943,7 +943,8 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       const color = Number(interaction.values[0]);
       if (!PROFILE_ACCENTS.includes(color)) return unavailable();
       await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileAccentColor: color });
-      payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, interaction.customId.split("|")[3], 0, "inventory");
+      const [itemId, source] = interaction.customId.split("|")[3].split(":");
+      payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, itemId, 0, source === "shop" ? "shop" : "inventory");
       break;
     }
     case "profile_banner_select": {
