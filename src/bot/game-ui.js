@@ -453,9 +453,9 @@ export async function renderCollectionSets(prisma, guildId, userId, controlUserI
 }
 export async function renderItemDetails(prisma, guildId, userId, itemId, page = 0, source = "inventory") {
   const item = SHOP_ITEMS.find((candidate) => candidate.id === itemId);
-  if (!item) return gamePayload(createGamePanel({
-    title: flaticonEmoji("warning", "⚠️") + " Collectible unavailable",
-    description: "That item is no longer in the Avero catalog.",
+  if (!item || item.hidden) return gamePayload(createGamePanel({
+    title: flaticonEmoji("archive", "📦") + " Legacy collectible archived",
+    description: item?.hidden ? "This retired badge is no longer available in the shop. Historical purchase records are preserved." : "That item is no longer in the Avero catalog.",
     eyebrow: "COLLECTION",
     buttons: [button(userId, source === "shop" ? "shop" : "inventory", source === "shop" ? "Back to shop" : "Back to collection", source === "shop" ? "" : String(page), ButtonStyle.Primary)]
   }));
