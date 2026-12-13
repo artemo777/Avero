@@ -404,7 +404,7 @@ export async function renderProfileCard({
 
   // Profile frames now wrap the full card, not the avatar ring.
   if (frame) {
-    const frameColor = frameColors[frame] ?? accent;
+    const frameColor = accentGradient;
     ctx.save();
     ctx.strokeStyle = frameColor;
     ctx.lineWidth = 8;
