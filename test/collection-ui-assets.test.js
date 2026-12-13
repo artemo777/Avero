@@ -23,6 +23,7 @@ function fakePrisma(itemIds = [], balance = 800) {
     },
     memberTitle: {
       records: new Map(),
+      findMany: async () => [...prisma.memberTitle.records.values()],
       findUnique: async ({ where }) => {
         const key = where.guildId_userId_titleId.titleId;
         return prisma.memberTitle.records.get(key) ?? null;
