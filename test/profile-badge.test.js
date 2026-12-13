@@ -44,8 +44,8 @@ test("badge equip appends an earned badge without exceeding five", async () => {
   const added = await equipProfileBadge(prisma, "guild-1", "user-1", "badge_champion");
   assert.equal(added.equipped, true);
   assert.deepEqual(added.profile.profileShowcaseBadgeIds, [...existing, "badge_champion"]);
-  const full = fakePrisma({ earned: [...existing, "badge_champion"], profile: { profileShowcaseBadgeIds: [...existing, "badge_champion"] } });
-  assert.deepEqual(await equipProfileBadge(full, "guild-1", "user-1", "badge_champion"), { equipped: false, reason: "showcase_full" });
+  const full = fakePrisma({ earned: [...existing, "badge_champion", "badge_month_streak"], profile: { profileShowcaseBadgeIds: [...existing, "badge_champion"] } });
+  assert.deepEqual(await equipProfileBadge(full, "guild-1", "user-1", "badge_month_streak"), { equipped: false, reason: "showcase_full" });
 });
 
 test("badge removal removes only the selected achievement badge", async () => {
