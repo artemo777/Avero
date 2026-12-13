@@ -153,7 +153,7 @@ test("profile rendering keeps a legacy equipped badge when the showcase array is
     currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }] },
     memberProfile: { findUnique: async () => ({ equippedBadgeItemId: "neon_badge", profileShowcaseBadgeIds: [] }) },
     currencyTransaction: { groupBy: async () => [] },
-    memberTitle: { findMany: async () => [] }
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create }
   };
   const target = {
     id: "user-1",
@@ -175,7 +175,7 @@ test("profile rendering serves an animated GIF when only an avatar decoration is
     currencyPurchase: { findMany: async () => [{ itemId: "halo_ring" }] },
     memberProfile: { findUnique: async () => ({ equippedAvatarDecorationId: "halo_ring" }) },
     currencyTransaction: { groupBy: async () => [] },
-    memberTitle: { findMany: async () => [] }
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create }
   };
   const target = {
     id: "user-1",
@@ -195,7 +195,7 @@ test("static profile frames remain PNGs and keep the member identity outside the
     currencyPurchase: { findMany: async () => [{ itemId: "auric_sigil_frame" }] },
     memberProfile: { findUnique: async () => ({ equippedFrameItemId: "auric_sigil_frame" }) },
     currencyTransaction: { groupBy: async () => [] },
-    memberTitle: { findMany: async () => [] }
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create }
   };
   const target = {
     id: "user-1",
@@ -223,7 +223,7 @@ test("profile style selector paginates all owned cosmetics within Discord's 25-o
     currencyPurchase: { findMany: async () => purchases },
     memberProfile: { findUnique: async () => ({}) },
     currencyTransaction: { groupBy: async () => [] },
-    memberTitle: { findMany: async () => [] }
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create }
   };
   const target = { id: "user-1", username: "Tester", globalName: "Tester", displayAvatarURL: () => null };
   const response = await renderProfilePayload(prisma, "guild-1", target);
