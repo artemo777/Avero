@@ -862,7 +862,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       payload = await renderInventory(prisma, interaction.guildId, interaction.user.id, page);
       break;
     }
-    case "shop_color": {\n      const [itemId, colorText] = String(parsed.arg ?? "").split(":");\n      const color = Number(colorText);\n      if (!PROFILE_ACCENTS.includes(color)) return unavailable();\n      payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, itemId, 0, "shop", color);\n      break;\n    }\n    case "shop_color": {
+    case "shop_color": {
       const [itemId, colorText] = String(parsed.arg ?? "").split(":");
       const color = Number(colorText);
       if (!PROFILE_ACCENTS.includes(color)) return unavailable();
