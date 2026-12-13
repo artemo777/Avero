@@ -20,42 +20,58 @@ const repButtonEmoji = (purpose, fallback) => {
 };
 
 function profilePayload(target, summary, note = "") {
+  const net = Number(summary.net ?? 0);
+  const scoreLabel = net > 0 ? "Positive standing" : net < 0 ? "Needs improvement" : "Neutral standing";
   const embed = new EmbedBuilder()
-    .setColor(DARK)
-    .setAuthor({ name: repEmoji("reputation", "♥") + " AVERO • REPUTATION" })
+    .setColor(net > 0 ? 0x36a879 : net < 0 ? 0xc46b72 : DARK)
+    .setAuthor({ name: "AVERO  /  MEMBER REPUTATION" })
     .setTitle((target.globalName ?? target.username) + "'s reputation")
     .setDescription([
       note,
-      "**" + fmt(summary.net) + "** net reputation",
-      "",
-      repEmoji("reputation-positive", "👍") + " Positive received: **" + fmt(summary.positive) + "**",
-      repEmoji("reputation-negative", "👎") + " Negative received: **" + fmt(summary.negative) + "**",
-      "Total votes: **" + fmt(summary.total) + "**"
-    ].filter(Boolean).join("\n"))
+      "## " + (net > 0 ? "+" : "") + fmt(net),
+      scoreLabel,
+      "A server-scoped score based on recorded member feedback."
+    ].filter(Boolean).join("\\n"))
+    .addFields(
+      { name: "Positive", value: "**" + fmt(summary.positive) + "** received", inline: true },
+      { name: "Negative", value: "**" + fmt(summary.negative) + "** received", inline: true },
+      { name: "Total votes", value: "**" + fmt(summary.total) + "**", inline: true }
+    )
     .setThumbnail(target.displayAvatarURL({ size: 128 }))
-    .setFooter({ text: "One reputation vote per member every 24 hours • Server-scoped" });
+    .setFooter({ text: "One vote per member every 24 hours  •  This server only" });
   const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(repId("give", target.id)).setLabel("Give positive").setEmoji(repButtonEmoji("reputation-positive", "👍")).setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(repId("give", target.id)).setLabel("Give positive").setEmoji(repButtonEmoji("reputation-positive", "👍")).setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(repId("negative", target.id)).setLabel("Give negative").setEmoji(repButtonEmoji("reputation-negative", "👎")).setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(repId("history", target.id)).setLabel("History").setEmoji(repButtonEmoji("reputation", "♥")).setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId(repId("history", target.id)).setLabel("View history").setEmoji("🕘").setStyle(ButtonStyle.Secondary)
   );
   return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
 }
 
 function historyPayload(target, history) {
-  const lines = history.length ? history.map((vote) =>
-    (vote.value > 0 ? repEmoji("reputation-positive", "👍") + " **+1**" : repEmoji("reputation-negative", "👎") + " **−1**") +
-    " from <@" + vote.giverId + ">" +
-    (vote.reason ? " — " + vote.reason : "") +
-    " · <t:" + Math.floor(vote.createdAt.getTime() / 1000) + ":R>"
-  ) : ["No reputation activity yet."];
+  const embed = new EmbedBuilder()
+    .setColor(DARK)
+    .setAuthor({ name: "AVERO  /  REPUTATION ACTIVITY" })
+    .setTitle((target.globalName ?? target.username) + "'s reputation history")
+    .setDescription(history.length
+      ? "Recent reputation votes recorded for this member in this server."
+      : "No reputation activity has been recorded for this member yet.")
+    .setThumbnail(target.displayAvatarURL({ size: 128 }))
+    .setFooter({ text: "Latest " + history.length + " of up to 25 recorded votes" });
+  if (history.length) {
+    embed.addFields(history.slice(0, 10).map((vote, index) => ({
+      name: (vote.value > 0 ? "Positive  •  +1" : "Negative  •  −1") + "  ·  " + (index + 1),
+      value: [
+        "From <@" + vote.giverId + ">",
+        vote.reason ? "Reason: " + vote.reason : null,
+        "<t:" + Math.floor(vote.createdAt.getTime() / 1000) + ":f>  ·  <t:" + Math.floor(vote.createdAt.getTime() / 1000) + ":R>"
+      ].filter(Boolean).join("\\n").slice(0, 1024),
+      inline: false
+    })));
+  }
   return {
-    embeds: [new EmbedBuilder().setColor(DARK).setAuthor({ name: repEmoji("reputation", "♥") + " AVERO • REPUTATION HISTORY" })
-      .setTitle((target.globalName ?? target.username) + "'s recent reputation")
-      .setDescription(lines.join("\n").slice(0, 4000))
-      .setFooter({ text: "Showing the latest " + history.length + " reputation votes" })],
+    embeds: [embed],
     components: [new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(repId("profile", target.id)).setLabel("Back to profile").setEmoji(repButtonEmoji("reputation", "♥")).setStyle(ButtonStyle.Secondary)
+      new ButtonBuilder().setCustomId(repId("profile", target.id)).setLabel("Back to reputation").setEmoji("↩️").setStyle(ButtonStyle.Secondary)
     )],
     allowedMentions: { parse: [] }
   };
@@ -81,8 +97,8 @@ async function getTargetUser(interaction, optionName = "member") {
 function reputationConfirmation(giver, target, value, reason = null) {
   const positive = value > 0;
   return { embeds: [new EmbedBuilder().setColor(positive ? 0x38b779 : 0xc65c67)
-    .setAuthor({ name: (positive ? repEmoji("reputation", "♥") : repEmoji("reputation-negative", "👎")) + " AVERO • REPUTATION UPDATE" })
-    .setTitle((positive ? repEmoji("reputation-positive", "👍") : repEmoji("reputation-negative", "⚠️")) + " " + (positive ? "Reputation awarded" : "Reputation recorded"))
+    .setAuthor({ name: "AVERO  /  REPUTATION UPDATE" })
+    .setTitle(positive ? "Positive reputation awarded" : "Negative reputation recorded")
     .setDescription((positive ? "A positive reputation point has been awarded to " : "A negative reputation point has been recorded for ") + target + ".")
     .addFields(
       { name: "Given by", value: giver.toString(), inline: true },
