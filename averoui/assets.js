@@ -140,9 +140,9 @@ const COLLECTIBLE_ASSETS = Object.freeze({
 });
 
 const CATEGORY_ASSETS = Object.freeze({
-  badges: "collectible-neon-badge",
+  badges: "collectible-archive-key",
   cosmetics: "collectible-prism-crown",
-  tools: "collectible-vault-badge",
+  tools: "collectible-archive-key",
   coins: "coin"
 });
 
