@@ -6,14 +6,15 @@ import { commands } from "./bot/commands/index.js";
 import { loadBotConfig } from "./bot/config.js";
 import { getPrismaClient, disconnectPrismaClient } from "./db/client.js";
 import { handleGameComponent } from "./bot/game-ui.js";
-import { getGuildSettings } from "./db/guild-settings-repository.js";
+import { getGuildSettings, warmGuildSettingsCache } from "./db/guild-settings-repository.js";
+import { acknowledgeComponentUpdate, acknowledgeProfileCommand } from "./bot/interaction-ack.js";
 import { handleConfigButton, handleConfigModal, handleConfigSelect, AVERO_SUPPORT_URL } from "./bot/commands/config.js";
 import { handleMoneyRequestButton } from "./bot/ask-ui.js";
 import { handleAutoReactionMessage } from "./bot/auto-reactions.js";
 import { handleAutoResponseMessage } from "./bot/autoresponder/engine.js";
 import { handleMemberMessageMilestone } from "./bot/autoresponder/milestones.js";
 import { handleAutoresponderPanelButton, handleAutoresponderPanelSelect, handleAutoresponderPanelModal } from "./bot/autoresponder/panel.js";
-import { handleProfileBioModal } from "./bot/commands/profile.js";
+import { handleProfileBioModal, showProfileBioModal } from "./bot/commands/profile.js";
 import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
@@ -46,6 +47,7 @@ try {
   process.exit(1);
 }
 let serverEmojiRefresh = Promise.resolve();
+let guildSettingsWarmup = Promise.resolve();
 const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
 const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks"]);
 async function refreshAveroServerEmojis(client) {
@@ -76,8 +78,12 @@ client.once(Events.ClientReady, async (readyClient) => {
   });
   log.ok("Gateway connected", readyClient.user.tag);
   log.ok("Startup complete in", ((Date.now() - bootStartedAt) / 1000).toFixed(2) + "s", "|", commandMap.size, "commands");
+  // Prime server settings while the gateway comes online so the first command does not
+  // pay the cold SQLite read + default-row creation latency.
+  guildSettingsWarmup = warmGuildSettingsCache(getPrismaClient(), readyClient.guilds.cache.keys())
+    .catch((error) => console.error("Guild settings warm-up failed:", error));
   serverEmojiRefresh = refreshAveroServerEmojis(readyClient);
-  await serverEmojiRefresh;
+  await Promise.all([serverEmojiRefresh, guildSettingsWarmup]);
 });
 
 client.on(Events.MessageCreate, async (message) => {
@@ -204,20 +210,28 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await interaction.reply({ content: "Avero games and currency are available inside a server.", flags: MessageFlags.Ephemeral });
         return;
       }
-      const prisma = getPrismaClient();
-      const settings = await getGuildSettings(prisma, interaction.guildId);
       const action = interaction.customId.split("|")[2];
+      // Opening a modal must be the initial acknowledgement; deferUpdate would make
+      // Discord reject showModal. The modal submit performs the current feature check.
+      if (action === "profile_bio") {
+        await showProfileBioModal(interaction);
+        return;
+      }
+      const acknowledgedInteraction = await acknowledgeComponentUpdate(interaction);
+      const prisma = getPrismaClient();
+      await guildSettingsWarmup;
+      const settings = await getGuildSettings(prisma, interaction.guildId);
       const gameActions = new Set(["games", "guess", "coinflip", "rps", "vault", "pick3_start", "pick3", "mine_start", "mine_pick"]);
-      const currencyActions = new Set(["balance", "daily", "work", "scavenge", "shop", "shop_page", "shop_category", "buy", "inventory", "collections", "collections_page", "work_page", "collection_page", "collection_first", "collection_prev", "collection_next", "collection_last", "item", "equip_badge", "unequip_badge", "equip_frame", "unequip_frame", "equip_avatar_decoration", "unequip_avatar_decoration", "profile_accent", "profile_banner", "profile_avatar", "profile_frame", "profile_badges", "profile_bio", "profile_accent_select", "profile_banner_select", "profile_style_select", "profile_badges_select"]);
+      const currencyActions = new Set(["balance", "daily", "work", "scavenge", "shop", "shop_page", "shop_category", "buy", "inventory", "collections", "collections_page", "work_page", "collection_page", "collection_first", "collection_prev", "collection_next", "collection_last", "item", "equip_badge", "unequip_badge", "equip_frame", "unequip_frame", "equip_avatar_decoration", "unequip_avatar_decoration", "profile_accent", "profile_banner", "profile_avatar", "profile_frame", "profile_badges", "profile_accent_select", "profile_banner_select", "profile_style_select", "profile_badges_select"]);
       if (gameActions.has(action) && !settings.gamesEnabled) {
-        await interaction.reply({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral });
+        await acknowledgedInteraction.followUp({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral });
         return;
       }
       if (currencyActions.has(action) && !settings.currencyEnabled) {
-        await interaction.reply({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral });
+        await acknowledgedInteraction.followUp({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral });
         return;
       }
-      await handleGameComponent(interaction, { prisma, settings });
+      await handleGameComponent(acknowledgedInteraction, { prisma, settings });
     } catch (error) {
       console.error("Game component failed:", error);
       const payload = { content: "Avero could not complete that action. Please try again.", flags: MessageFlags.Ephemeral };
@@ -297,20 +311,30 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 
   try {
+    // Profile rendering and editing both touch SQLite before their command
+    // handlers can otherwise acknowledge. Defer first, preserving each
+    // command's response format and visibility.
+    const commandInteraction = interaction.commandName === "profile"
+      ? await acknowledgeProfileCommand(interaction, MessageFlags.IsComponentsV2)
+      : interaction.commandName === "profile-edit"
+        ? await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral)
+        : interaction;
+
     // Database-backed commands receive a shared Prisma client. Keep this explicit so newly added economy/profile commands cannot silently miss injection.
     const needsDatabase = !["ping", "help", "ai"].includes(interaction.commandName);
     const prisma = needsDatabase ? getPrismaClient() : undefined;
+    if (needsDatabase) await guildSettingsWarmup;
     const settings = needsDatabase ? await getGuildSettings(prisma, interaction.guildId) : undefined;
     if (gameCommandNames.has(interaction.commandName) && !settings.gamesEnabled) {
-      await interaction.reply({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral });
+      await commandInteraction.reply({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral });
       return;
     }
     if (currencyCommandNames.has(interaction.commandName) && !settings.currencyEnabled) {
-      await interaction.reply({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral });
+      await commandInteraction.reply({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral });
       return;
     }
     const commandStartedAt = Date.now();
-    await command.execute(interaction, { prisma, settings, commands });
+    await command.execute(commandInteraction, { prisma, settings, commands });
     log.info("/" + interaction.commandName, ((Date.now() - commandStartedAt) + "ms"), "guild:" + interaction.guildId);
   } catch (error) {
     console.error("Command execution failed (" + interaction.commandName + "):", error);

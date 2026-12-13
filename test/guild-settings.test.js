@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getGuildSettings, updateGuildSettings } from "../src/db/guild-settings-repository.js";
+import { getGuildSettings, updateGuildSettings, warmGuildSettingsCache } from "../src/db/guild-settings-repository.js";
 import { getDailyRewardForMember, getRolePerk } from "../src/bot/role-perks.js";
 
 function fakePrisma() {
@@ -35,6 +35,17 @@ test("guild settings reads are coalesced and briefly cached per Prisma client", 
   assert.deepEqual(second, first);
   assert.equal(prisma.findCalls, 1);
   assert.equal(prisma.upsertCalls, 1);
+});
+
+test("guild settings warm-up loads each unique server once", async () => {
+  const prisma = fakePrisma();
+  const warmed = await warmGuildSettingsCache(prisma, [
+    "12345678901234567", "12345678901234567", "12345678901234568"
+  ]);
+  assert.equal(warmed, 2);
+  assert.equal(prisma.findCalls, 2);
+  await getGuildSettings(prisma, "12345678901234567");
+  assert.equal(prisma.findCalls, 2);
 });
 
 test("guild settings are created with safe defaults and remain server-scoped", async () => {
