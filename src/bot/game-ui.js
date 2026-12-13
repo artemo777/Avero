@@ -456,10 +456,11 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       const isAnimated = isCosmetic && item.animated !== false;
       const previewOptions = {
         username: "Avero Preview", renderScale: 0.35, previewFrames: 4,
-        title: item.name, accentColor: 0x8b7cff,
+        title: item.name, accentColor: profile?.profileAccentColor ?? 0x8b7cff,
         frame: isCosmetic && !AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
         avatarDecoration: isCosmetic && AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
         badges: item.category === "badges" ? [{ name: item.name, png: await renderRegisteredAsset(getCollectibleAssetId(item.id), 64) }] : [],
+        showBadges: false,
         coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
       };
       const previewBuffer = isCosmetic
