@@ -8,7 +8,7 @@ export const COLLECTION_SETS = Object.freeze([
     icon: "📚",
     title: "Archive Keeper",
     description: "Recover the lost records and preserve Avero's earliest relics.",
-    itemIds: Object.freeze(["neon_badge", "vault_badge", "avero_relic"])
+    itemIds: Object.freeze(["archive_key", "library_card", "field_notebook"])
   }),
   Object.freeze({
     id: "neon-circuit",
@@ -17,7 +17,7 @@ export const COLLECTION_SETS = Object.freeze([
     icon: "🌆",
     title: "Circuit Breaker",
     description: "Assemble the brightest artifacts from the city after dark.",
-    itemIds: Object.freeze(["neon_badge", "starlight_badge", "prism_crown"])
+    itemIds: Object.freeze(["aurora_frame", "circuit_pulse_frame", "starlight_frame"])
   }),
   Object.freeze({
     id: "moonlit-relics",
@@ -26,7 +26,7 @@ export const COLLECTION_SETS = Object.freeze([
     icon: "🌙",
     title: "Moonlit Curator",
     description: "Gather the rare keepsakes hidden along the lantern path.",
-    itemIds: Object.freeze(["moonlit_token", "prism_crown", "avero_relic"])
+    itemIds: Object.freeze(["moonlit_token", "nebula_cape", "hourglass"])
   })
 ]);
 
