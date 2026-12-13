@@ -66,56 +66,18 @@ export const ASSETS = Object.freeze({
   collectible_rose_gold_frame: Object.freeze({ id: "collectible-rose-gold-frame", kind: "svg", path: "icons/collectible-rose-gold-frame.svg", description: "Original Rose Gold Frame shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
   collectible_professor_badge: Object.freeze({ id: "collectible-professor-badge", kind: "svg", path: "icons/collectible-professor-badge.svg", description: "Original Professor's Assistant shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
   collectible_night_owl_badge: Object.freeze({ id: "collectible-night-owl-badge", kind: "svg", path: "icons/collectible-night-owl-badge.svg", description: "Original Night Owl shop collectible artwork", uses: Object.freeze(["shop", "inventory", "item-details"]) }),
-  badge_neon: Object.freeze({ id: "collectible-neon-badge", kind: "svg", path: "icons/collectible-neon-badge.svg", description: "Original Avero Enamel Pin achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_vault: Object.freeze({ id: "collectible-vault-badge", kind: "svg", path: "icons/collectible-vault-badge.svg", description: "Original Archive Key achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_starlight: Object.freeze({ id: "collectible-starlight-badge", kind: "svg", path: "icons/collectible-starlight-badge.svg", description: "Original Signal Keeper achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_avero_relic: Object.freeze({ id: "collectible-avero_relic-badge", kind: "svg", path: "icons/collectible-avero_relic-badge.svg", description: "Original Founder's Crest achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_star_pin: Object.freeze({ id: "collectible-star_pin-badge", kind: "svg", path: "icons/collectible-star_pin-badge.svg", description: "Original Star Pin achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_tiny_trophy: Object.freeze({ id: "collectible-tiny_trophy-badge", kind: "svg", path: "icons/collectible-tiny_trophy-badge.svg", description: "Original Tiny Trophy achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_crystal: Object.freeze({ id: "collectible-crystal-badge", kind: "svg", path: "icons/collectible-crystal-badge.svg", description: "Original Crystal Scholar achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_golden_owl: Object.freeze({ id: "collectible-golden_owl-badge", kind: "svg", path: "icons/collectible-golden_owl-badge.svg", description: "Original Golden Owl achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_starter: Object.freeze({ id: "collectible-starter-badge", kind: "svg", path: "icons/collectible-starter-badge.svg", description: "Original Tiny Trailblazer achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_paper_star: Object.freeze({ id: "collectible-paper_star-badge", kind: "svg", path: "icons/collectible-paper_star-badge.svg", description: "Original Paper Star achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_sleepy_cloud: Object.freeze({ id: "collectible-sleepy_cloud-badge", kind: "svg", path: "icons/collectible-sleepy_cloud-badge.svg", description: "Original Sleepy Cloud achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_professor: Object.freeze({ id: "collectible-professor-badge", kind: "svg", path: "icons/collectible-professor-badge.svg", description: "Original Professor's Assistant achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_night_owl: Object.freeze({ id: "collectible-night_owl-badge", kind: "svg", path: "icons/collectible-night_owl-badge.svg", description: "Original Night Owl achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_first_victory: Object.freeze({ id: "collectible-first_victory-badge", kind: "svg", path: "icons/collectible-first_victory-badge.svg", description: "Original First Victory achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_daily_flame: Object.freeze({ id: "collectible-daily_flame-badge", kind: "svg", path: "icons/collectible-daily_flame-badge.svg", description: "Original Daily Flame achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_game_master: Object.freeze({ id: "collectible-game_master-badge", kind: "svg", path: "icons/collectible-game_master-badge.svg", description: "Original Game Master achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_grand_strategist: Object.freeze({ id: "collectible-grand_strategist-badge", kind: "svg", path: "icons/collectible-grand_strategist-badge.svg", description: "Original Grand Strategist achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_collector_mark: Object.freeze({ id: "collectible-collector_mark-badge", kind: "svg", path: "icons/collectible-collector_mark-badge.svg", description: "Original Collector's Mark achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_community_heart: Object.freeze({ id: "collectible-community_heart-badge", kind: "svg", path: "icons/collectible-community_heart-badge.svg", description: "Original Community Heart achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_lucky_compass: Object.freeze({ id: "collectible-lucky_compass-badge", kind: "svg", path: "icons/collectible-lucky_compass-badge.svg", description: "Original Lucky Compass achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_vaultbreaker: Object.freeze({ id: "collectible-vaultbreaker-badge", kind: "svg", path: "icons/collectible-vaultbreaker-badge.svg", description: "Original Vaultbreaker achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_career_artisan: Object.freeze({ id: "collectible-career_artisan-badge", kind: "svg", path: "icons/collectible-career_artisan-badge.svg", description: "Original Career Artisan achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_quest_complete: Object.freeze({ id: "collectible-quest_complete-badge", kind: "svg", path: "icons/collectible-quest_complete-badge.svg", description: "Original Quest Complete achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_veteran_crest: Object.freeze({ id: "collectible-veteran_crest-badge", kind: "svg", path: "icons/collectible-veteran_crest-badge.svg", description: "Original Veteran Crest achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  badge_festival_ticket: Object.freeze({ id: "collectible-festival_ticket-badge", kind: "svg", path: "icons/collectible-festival_ticket-badge.svg", description: "Original Festival Ticket achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  mascotProfessor: Object.freeze({ id: "mascot-professor", kind: "svg", path: "icons/mascot-professor.svg", description: "Original Avero chibi professor mascot", uses: Object.freeze(["welcome", "help", "profile", "loading"]) }),
-  gamesHero: Object.freeze({ id: "games-hero", kind: "canvas", renderer: "renderAveroCanvas", description: "Generated Avero games and coins hero artwork", uses: Object.freeze(["games"]) })
-});
-
-const ASSET_SYMBOLS = Object.freeze({
-  coin: "◉", "gem-common": "◇", "gem-rare": "⬡", "gem-epic": "✧",
-  "gem-legendary": "✦", badge: "⬢", "reward-sparkle": "✧", loader: "◌", "brand-mark-svg": "◈"
-});
-
-export function getAssetSymbol(id) {
-  const asset = getAsset(id);
-  if (!asset) return "·";
-  return getServerEmoji(asset.id, ASSET_SYMBOLS[asset.id] ?? asset.value ?? "·");
-}
-
-export function getRarityAssetId(rarity) {
-  const key = String(rarity ?? "").toLowerCase();
-  if (key === "common") return "gem-common";
-  if (["uncommon", "rare"].includes(key)) return "gem-rare";
-  if (key === "epic") return "gem-epic";
-  if (["legendary", "mythic"].includes(key)) return "gem-legendary";
-  return "badge";
-}
-
-const COLLECTIBLE_ASSETS = Object.freeze({
+  collectibleFirstVictoryBadge: Object.freeze({ id: "collectible-first-victory-badge", kind: "svg", path: "icons/collectible-first-victory-badge.svg", description: "Original First Victory Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleDailyFlameBadge: Object.freeze({ id: "collectible-daily-flame-badge", kind: "svg", path: "icons/collectible-daily-flame-badge.svg", description: "Original Daily Flame Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleGameMasterBadge: Object.freeze({ id: "collectible-game-master-badge", kind: "svg", path: "icons/collectible-game-master-badge.svg", description: "Original Game Master Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleGrandStrategistBadge: Object.freeze({ id: "collectible-grand-strategist-badge", kind: "svg", path: "icons/collectible-grand-strategist-badge.svg", description: "Original Grand Strategist Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleCollectorMarkBadge: Object.freeze({ id: "collectible-collector-mark-badge", kind: "svg", path: "icons/collectible-collector-mark-badge.svg", description: "Original Collector Mark Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleCommunityHeartBadge: Object.freeze({ id: "collectible-community-heart-badge", kind: "svg", path: "icons/collectible-community-heart-badge.svg", description: "Original Community Heart Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleLuckyCompassBadge: Object.freeze({ id: "collectible-lucky-compass-badge", kind: "svg", path: "icons/collectible-lucky-compass-badge.svg", description: "Original Lucky Compass Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleVaultbreakerBadge: Object.freeze({ id: "collectible-vaultbreaker-badge", kind: "svg", path: "icons/collectible-vaultbreaker-badge.svg", description: "Original Vaultbreaker Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleCareerArtisanBadge: Object.freeze({ id: "collectible-career-artisan-badge", kind: "svg", path: "icons/collectible-career-artisan-badge.svg", description: "Original Career Artisan Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleQuestCompleteBadge: Object.freeze({ id: "collectible-quest-complete-badge", kind: "svg", path: "icons/collectible-quest-complete-badge.svg", description: "Original Quest Complete Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleVeteranCrestBadge: Object.freeze({ id: "collectible-veteran-crest-badge", kind: "svg", path: "icons/collectible-veteran-crest-badge.svg", description: "Original Veteran Crest Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
+  collectibleFestivalTicketBadge: Object.freeze({ id: "collectible-festival-ticket-badge", kind: "svg", path: "icons/collectible-festival-ticket-badge.svg", description: "Original Festival Ticket Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
   neon_badge: "collectible-neon-badge",
   vault_badge: "collectible-vault-badge",
   starlight_badge: "collectible-starlight-badge",
@@ -185,6 +147,52 @@ const COLLECTIBLE_ASSETS = Object.freeze({
   quest_complete_badge: "collectible-quest_complete-badge",
   veteran_crest_badge: "collectible-veteran_crest-badge",
   festival_ticket_badge: "collectible-festival_ticket-badge"
+});
+
+const CATEGORY_ASSETS = Object.freeze({
+  badges: "collectible-neon-badge",
+  cosmetics: "collectible-prism-crown",
+  tools: "collectible-vault-badge",
+  coins: "coin"
+});
+
+export function getCollectibleAssetId(itemId, category = null) {
+  return COLLECTIBLE_ASSETS[String(itemId ?? "")] ?? CATEGORY_ASSETS[category] ?? "badge";
+}
+
+export function getAsset(id) {
+  return Object.values(ASSETS).find((asset) => asset.id === id) ?? null;
+}
+
+export function listAssets({ kind } = {}) {
+  const entries = Object.values(ASSETS);
+  return kind ? entries.filter((asset) => asset.kind === kind) : entries;
+}const COLLECTIBLE_ASSETS = Object.freeze({
+  neon_badge: "collectible-neon-badge",
+  vault_badge: "collectible-vault-badge",
+  starlight_badge: "collectible-starlight-badge",
+  avero_relic: "collectible-avero-relic",
+  star_pin: "collectible-star-pin",
+  tiny_trophy: "collectible-tiny-trophy",
+  crystal_badge: "collectible-crystal-badge",
+  golden_owl: "collectible-golden-owl",
+  starter_badge: "collectible-starter-badge",
+  paper_star: "collectible-paper-star",
+  sleepy_cloud: "collectible-sleepy-cloud",
+  professor_badge: "collectible-professor-badge",
+  night_owl_badge: "collectible-night-owl-badge",
+  first_victory_badge: "collectible-first-victory-badge",
+  daily_flame_badge: "collectible-daily-flame-badge",
+  game_master_badge: "collectible-game-master-badge",
+  grand_strategist_badge: "collectible-grand-strategist-badge",
+  collector_mark_badge: "collectible-collector-mark-badge",
+  community_heart_badge: "collectible-community-heart-badge",
+  lucky_compass_badge: "collectible-lucky-compass-badge",
+  vaultbreaker_badge: "collectible-vaultbreaker-badge",
+  career_artisan_badge: "collectible-career-artisan-badge",
+  quest_complete_badge: "collectible-quest-complete-badge",
+  veteran_crest_badge: "collectible-veteran-crest-badge",
+  festival_ticket_badge: "collectible-festival-ticket-badge"
 });
 
 const CATEGORY_ASSETS = Object.freeze({
