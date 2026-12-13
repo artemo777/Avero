@@ -28,15 +28,15 @@ function profilePayload(target, summary, note = "") {
       note,
       "**" + fmt(summary.net) + "** net reputation",
       "",
-      repEmoji("reputation-positive", "🟩") + " Positive received: **" + fmt(summary.positive) + "**",
-      repEmoji("reputation-negative", "🟥") + " Negative received: **" + fmt(summary.negative) + "**",
+      repEmoji("reputation-positive", "👍") + " Positive received: **" + fmt(summary.positive) + "**",
+      repEmoji("reputation-negative", "👎") + " Negative received: **" + fmt(summary.negative) + "**",
       "Total votes: **" + fmt(summary.total) + "**"
     ].filter(Boolean).join("\n"))
     .setThumbnail(target.displayAvatarURL({ size: 128 }))
     .setFooter({ text: "One reputation vote per member every 24 hours • Server-scoped" });
   const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(repId("give", target.id)).setLabel("Give positive").setEmoji(repButtonEmoji("reputation-positive", "🟩")).setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(repId("negative", target.id)).setLabel("Give negative").setEmoji(repButtonEmoji("reputation-negative", "🟥")).setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(repId("give", target.id)).setLabel("Give positive").setEmoji(repButtonEmoji("reputation-positive", "👍")).setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder().setCustomId(repId("negative", target.id)).setLabel("Give negative").setEmoji(repButtonEmoji("reputation-negative", "👎")).setStyle(ButtonStyle.Secondary),
     new ButtonBuilder().setCustomId(repId("history", target.id)).setLabel("History").setEmoji(repButtonEmoji("reputation", "♥")).setStyle(ButtonStyle.Secondary)
   );
   return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
@@ -44,7 +44,7 @@ function profilePayload(target, summary, note = "") {
 
 function historyPayload(target, history) {
   const lines = history.length ? history.map((vote) =>
-    (vote.value > 0 ? repEmoji("reputation-positive", "🟩") + " **+1**" : repEmoji("reputation-negative", "🟥") + " **−1**") +
+    (vote.value > 0 ? repEmoji("reputation-positive", "👍") + " **+1**" : repEmoji("reputation-negative", "👎") + " **−1**") +
     " from <@" + vote.giverId + ">" +
     (vote.reason ? " — " + vote.reason : "") +
     " · <t:" + Math.floor(vote.createdAt.getTime() / 1000) + ":R>"
@@ -81,8 +81,8 @@ async function getTargetUser(interaction, optionName = "member") {
 function reputationConfirmation(giver, target, value, reason = null) {
   const positive = value > 0;
   return { embeds: [new EmbedBuilder().setColor(positive ? 0x38b779 : 0xc65c67)
-    .setAuthor({ name: (positive ? repEmoji("reputation", "♥") : repEmoji("reputation-negative", "⚠️")) + " AVERO • REPUTATION UPDATE" })
-    .setTitle((positive ? repEmoji("reputation-positive", "✓") : repEmoji("reputation-negative", "⚠️")) + " " + (positive ? "Reputation awarded" : "Reputation recorded"))
+    .setAuthor({ name: (positive ? repEmoji("reputation", "♥") : repEmoji("reputation-negative", "👎")) + " AVERO • REPUTATION UPDATE" })
+    .setTitle((positive ? repEmoji("reputation-positive", "👍") : repEmoji("reputation-negative", "⚠️")) + " " + (positive ? "Reputation awarded" : "Reputation recorded"))
     .setDescription((positive ? "A positive reputation point has been awarded to " : "A negative reputation point has been recorded for ") + target + ".")
     .addFields(
       { name: "Given by", value: giver.toString(), inline: true },
@@ -216,7 +216,7 @@ export async function handleReputationPrefix(message, prisma) {
       return true;
     }
     await message.reply({
-      content: (value > 0 ? repEmoji("reputation-positive", "🟩") + " " : repEmoji("reputation-negative", "🟥") + " ") + message.author + " gave " + (value > 0 ? "positive" : "negative") +
+      content: (value > 0 ? repEmoji("reputation-positive", "👍") + " " : repEmoji("reputation-negative", "👎") + " ") + message.author + " gave " + (value > 0 ? "positive" : "negative") +
         " reputation to " + member + "." + (value < 0 ? "\nReason: " + reason : ""),
       allowedMentions: { users: [message.author.id, member.id] }
     });
@@ -255,7 +255,7 @@ export async function handleReputationComponent(interaction, prisma) {
       return;
     }
     const target = await resolveUser(interaction, targetId);
-    await interaction.update(profilePayload(target, await getReputationSummary(prisma, interaction.guildId, targetId), repEmoji("reputation-positive", "🟩") + " Your positive reputation was recorded."));
+    await interaction.update(profilePayload(target, await getReputationSummary(prisma, interaction.guildId, targetId), repEmoji("reputation-positive", "👍") + " Your positive reputation was recorded."));
     return;
   }
   if (action === "profile") {
@@ -289,7 +289,7 @@ export async function handleReputationModal(interaction, prisma) {
   }
   const target = await resolveUser(interaction, targetId);
   await interaction.editReply({
-    content: repEmoji("reputation-negative", "🟥") + " Negative reputation recorded for " + target + ". Reason: " + reason,
+    content: repEmoji("reputation-negative", "👎") + " Negative reputation recorded for " + target + ". Reason: " + reason,
     allowedMentions: { users: [targetId] }
   });
   return true;

@@ -229,7 +229,7 @@ test("shop category select and pagination preserve the selected category", async
   let panel = updated.components[0].toJSON();
   let text = panelText(updated);
   assert.match(text, /Aurora Frame/);
-  assert.doesNotMatch(text, /Avero Enamel Pin/);
+  assert.doesNotMatch(text, /Circuit Vanguard/);
   assert.ok(panel.components.some((component) => component.type === 1 && component.components.some((child) => child.type === 3 && child.options.some((option) => option.value === "gems" && option.default))));
 
   interaction.customId = "avero|user-1|shop_page|all:1";
@@ -375,7 +375,7 @@ test("profile command combines wallet and collection data", async () => {
 });
 
 
-test("profile lists all owned badges but displays only the selected medal beside the external identity header", async () => {
+test("profile lists selected badge count while rendering its PNG icon beside the member name", async () => {
   let response;
   const prisma = {
     currencyAccount: { findUnique: async () => ({ balance: 250 }) },
@@ -396,10 +396,10 @@ test("profile lists all owned badges but displays only the selected medal beside
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   assert.equal(response.files.length, 1);
   assert.equal(response.files[0].name, "profile-card.png");
-  assert.match(panelText(response), /Archive Key/);
+  assert.match(panelText(response), /1\/5 badge icons shown/);
 });
 
-test("profile shows the equipped collectible medal beside the external identity header", async () => {
+test("profile shows the equipped collectible badge icon beside the member name", async () => {
   let response;
   const prisma = {
     currencyAccount: { findUnique: async () => ({ balance: 250 }) },
@@ -422,7 +422,7 @@ test("profile shows the equipped collectible medal beside the external identity 
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   assert.equal(response.files.length, 1);
   assert.equal(response.files[0].name, "profile-card.png");
-  assert.match(panelText(response), /Avero Enamel Pin/);
+  assert.match(panelText(response), /1\/5 badge icons shown/);
 });
 
 test("profile editor selections persist and refresh accent, banner, frame, decoration, title, and badges", async () => {

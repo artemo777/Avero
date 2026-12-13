@@ -58,7 +58,7 @@ const PURPOSE_ALIASES = Object.freeze({
   analytics: ["avero_analytics", "avero_trend_up"],
   reputation: ["avero_heart", "avero_thumbs_up", "heart", "reputation"],
   "reputation-positive": ["avero_thumbs_up", "thumbs_up", "positive_rep", "rep_positive", "upvote"],
-  "reputation-negative": ["avero_warning", "warning", "negative_rep", "rep_negative", "downvote"],
+  "reputation-negative": ["avero_thumbs_down", "thumbs_down", "negative_rep", "rep_negative", "downvote"],
   welcome: ["avero_party_face", "avero_handshake", "wavey"],
   celebration: ["avero_party_face", "avero_sparkle_burst", "rainbowwemoji", "platewwin", "duck_lesgo"],
   announcement: ["avero_megaphone"],

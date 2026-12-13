@@ -131,7 +131,7 @@ test("negative reputation modal acknowledges before member and database work", a
 test("reputation panel buttons use the dedicated animated Avero emojis", async () => {
   setServerEmojis([
     { id: "15730000000000001", name: "avero_thumbs_up", animated: true, available: true },
-    { id: "15730000000000002", name: "avero_warning", animated: true, available: true },
+    { id: "15730000000000002", name: "avero_thumbs_down", animated: true, available: true },
     { id: "15730000000000003", name: "avero_heart", animated: true, available: true }
   ]);
   const { interaction, replies } = interactionFor({ action: "profile", userIdOption: null });
