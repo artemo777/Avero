@@ -188,7 +188,7 @@ test("search tools improve the finding pool without mutating shared route odds",
   assert.equal(getScavengeDropChance([]), 12);
   assert.equal(getScavengeDropChance(["lucky_compass"]), 18);
   assert.equal(expanded.length, base.length + 3);
-  assert.ok(expanded.some((entry) => entry.id === "star_pin"));
+  assert.ok(expanded.some((entry) => entry.id === "crystal_horns"));
   assert.ok(expanded.find((entry) => entry.id === "prism_crown").weight > base.find((entry) => entry.id === "prism_crown").weight);
   assert.deepEqual(route.items.map((entry) => entry.weight), base.map((entry) => entry.weight));
 });
