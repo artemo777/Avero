@@ -17,7 +17,7 @@ export const COLLECTION_SETS = Object.freeze([
     icon: "🌆",
     title: "Circuit Breaker",
     description: "Assemble the brightest artifacts from the city after dark.",
-    itemIds: Object.freeze(["aurora_frame", "circuit_pulse_frame", "starlight_frame"])
+    itemIds: Object.freeze(["prism_crown", "aurora_frame", "starlight_frame"])
   }),
   Object.freeze({
     id: "moonlit-relics",
