@@ -178,11 +178,11 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
       profileSelect(viewerId, "profile_badges_select", "Choose up to 5 showcased badges", badgeOptions,
         ownedBadges.length ? { minValues: 0, maxValues: Math.min(5, ownedBadges.length) } : { minValues: 1, maxValues: 1, disabled: true })
     );
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent([
       "## QUICK CUSTOMIZATION",
       "-# Choose an accent, banner, frame, decoration, title, or up to five badge icons. Your card preview updates when you make a selection.",
       "-# Custom banner: **/profile-edit banner:** · Bio: **/profile-edit bio:**."
-    ));
+    ].join("\\n")));
   }
   return {
     flags: MessageFlags.IsComponentsV2,
