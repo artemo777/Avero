@@ -13,7 +13,7 @@ const repId = (action, targetId = "") => ["avero-rep", action, targetId].filter(
 const repEmoji = (purpose, fallback) => getServerEmoji(purpose, fallback);
 const repButtonEmoji = (purpose, fallback) => {
   const value = repEmoji(purpose, fallback);
-  const match = value.match(/^<a?:([a-zA-Z0-9_]+):(\\d+)>$/);
+  const match = value.match(/^<a?:([a-zA-Z0-9_]+):(\d+)>$/);
   return match
     ? { id: match[2], name: match[1], animated: value.startsWith("<a:") }
     : { name: value };
