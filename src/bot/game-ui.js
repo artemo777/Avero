@@ -436,7 +436,7 @@ export async function renderCollectionSets(prisma, guildId, userId, controlUserI
   return gamePayload(createGamePanel({
     title: flaticonEmoji("grid", "🗺️") + " The Collection Atlas",
     eyebrow: "AVERO • COLLECTION ATLAS",
-    description: "**" + completed + " / " + sets.length + " themed sets completed**\nCollect through the shop or the matching expedition. Set titles are cosmetic milestones and never add coins.",
+    description: "**" + completed + " / " + sets.length + " themed sets completed**\nAchievement badges and collectible sets live together here. Complete milestones in /achievements and showcase up to five on /profile.",
     sections,
     color: completed === sets.length ? THEME.colors.success : THEME.colors.primary,
     buttons: [
