@@ -78,7 +78,7 @@ test("shop catalogue entries resolve to local product artwork", () => {
     assert.ok(getCollectibleAssetId(item.id, item.category), item.id + " has a category artwork fallback");
   }
   assert.equal(getCollectibleAssetId("neon_badge"), "collectible-neon-badge");
-  assert.equal(getCollectibleAssetId("other_badge", "badges"), "collectible-neon-badge");
+  assert.equal(getCollectibleAssetId("other_badge", "badges"), "collectible-archive-key");
   assert.equal(getCollectibleAssetId("other_cosmetic", "cosmetics"), "collectible-prism-crown");
   assert.equal(getCollectibleAssetId("other_tool", "tools"), "collectible-vault-badge");
   assert.equal(getCollectibleAssetId("other_coin", "coins"), "coin");
