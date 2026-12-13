@@ -248,7 +248,7 @@ export async function handleReputationComponent(interaction, prisma) {
       return;
     }
     const target = await resolveUser(interaction, targetId);
-    await interaction.update(profilePayload(target, await getReputationSummary(prisma, interaction.guildId, targetId), "🟩 Your positive reputation was recorded."));
+    await interaction.update(profilePayload(target, await getReputationSummary(prisma, interaction.guildId, targetId), repEmoji("reputation-positive", "🟩") + " Your positive reputation was recorded."));
     return;
   }
   if (action === "profile") {
