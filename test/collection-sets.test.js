@@ -19,7 +19,7 @@ test("collection atlas defines three distinct themed expedition sets", () => {
 
 test("collection progress is deduplicated and set completion is exact", () => {
   const progress = buildCollectionSetProgress([
-    "archive_key", "library_card", "field_notebook", "archive_key"
+    "archive_key", "library_card", "field_notebook", "archive_key", "aurora_frame", "moonlit_token"
   ]);
   const archive = progress.find((set) => set.id === "archive-protocol");
   const neon = progress.find((set) => set.id === "neon-circuit");
