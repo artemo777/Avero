@@ -82,7 +82,7 @@ test("inventory paginates at five items and shows compact navigation", async () 
   assert.equal(new Set(ids).size, ids.length, "inventory must never send duplicate component custom IDs");
 
   const laterPage = panel(await renderInventory(fakePrisma([
-    "neon_badge", "vault_badge", "starlight_badge", "moonlit_token", "prism_crown", "avero_relic"
+    "archive_key", "library_card", "field_notebook", "moonlit_token", "prism_crown", "pixel_cape"
   ]), "guild-1", "user-1", 1));
   assert.match(allText(laterPage), /PAGE 2 OF 2/);
   const laterIds = buttons(laterPage).map((entry) => entry.custom_id);
@@ -94,7 +94,7 @@ test("item detail shows owned state and does not offer a second purchase", async
   const response = await renderItemDetails(fakePrisma(["neon_badge"]), "guild-1", "user-1", "neon_badge", 0);
   const json = panel(response);
   assert.match(allText(json), /Legacy collectible archived/);
-  assert.match(allText(json), /In your collection/);
+  assert.doesNotMatch(allText(json), /In your collection/);
   assert.equal(json.components.some((component) => component.type === 12), false);
   assert.equal(response.files?.length ?? 0, 0, "retired badges do not include active previews");
   assert.ok(!buttons(json).some((entry) => entry.custom_id === "avero|user-1|buy|neon_badge"));
@@ -110,7 +110,7 @@ test("avatar decoration details show equipped state and offer removal", async ()
 
 test("unowned item details ignore stale equipped profile references", async () => {
   const cases = [
-    { itemId: "halo_ring", profile: { equippedAvatarDecorationId: "halo_ring" }, label: /Equipped avatar decoration/ },
+    { itemId: "neon_badge", profile: { equippedBadgeItemId: "neon_badge", profileShowcaseBadgeIds: ["neon_badge"] }, label: /Equipped badge/ },
     { itemId: "moonlit_token", profile: { equippedFrameItemId: "moonlit_token" }, label: /Equipped profile frame/ },
     { itemId: "halo_ring", profile: { equippedAvatarDecorationId: "halo_ring" }, label: /Equipped avatar decoration/ }
   ];
@@ -118,9 +118,9 @@ test("unowned item details ignore stale equipped profile references", async () =
     const prisma = fakePrisma([]);
     prisma.memberProfile.findUnique = async () => entry.profile;
     const json = panel(await renderItemDetails(prisma, "guild-1", "user-1", entry.itemId, 0));
-    if (entry.itemId === "halo_ring") assert.match(allText(json), /Not collected yet/);
-    else assert.match(allText(json), /Legacy collectible archived/);
+    if (entry.itemId === "neon_badge") assert.match(allText(json), /Legacy collectible archived/);
+    else assert.match(allText(json), /Not collected yet/);
     assert.doesNotMatch(allText(json), entry.label);
-    assert.equal(buttons(json).some((button) => button.custom_id === "avero|user-1|buy|" + entry.itemId), entry.itemId === "halo_ring");
+    assert.equal(buttons(json).some((button) => button.custom_id === "avero|user-1|buy|" + entry.itemId), entry.itemId !== "neon_badge");
   }
 });
