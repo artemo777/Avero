@@ -36,14 +36,19 @@ export async function syncAchievementBadges(prisma, userId, metrics = {}) {
   const unlocked = getUnlockedAchievementBadges(metrics);
   if (!unlocked.length) return [];
   const guildId = "__avero_global__";
-  await prisma.$transaction(async (tx) => {
+  const persist = async (tx) => {
     for (const badge of unlocked) {
-      await tx.memberTitle.upsert({
-        where: { guildId_userId_titleId: { guildId, userId, titleId: badge.id } },
-        create: { guildId, userId, titleId: badge.id, source: "achievement_badge" },
-        update: {}
-      });
+      const where = { guildId_userId_titleId: { guildId, userId, titleId: badge.id } };
+      const create = { guildId, userId, titleId: badge.id, source: "achievement_badge" };
+      if (typeof tx.memberTitle.upsert === "function") {
+        await tx.memberTitle.upsert({ where, create, update: {} });
+      } else {
+        const existing = await tx.memberTitle.findUnique?.({ where });
+        if (!existing) await tx.memberTitle.create({ data: create });
+      }
     }
-  });
+  };
+  if (typeof prisma.$transaction === "function") await prisma.$transaction(persist);
+  else await persist(prisma);
   return unlocked;
 }
