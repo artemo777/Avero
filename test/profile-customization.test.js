@@ -266,3 +266,21 @@ test("profile badge showcase remains capped at five selected icons", async () =>
   const content = response.components[0].toJSON().components.filter((component) => component.type === 10).map((component) => component.content).join("\\n");
   assert.match(content, /5\/5 badge icons shown/);
 });
+
+
+test("profile accent selector uses named hex presets instead of default color emoji", async () => {
+  const prisma = {
+    currencyAccount: { findUnique: async () => ({ balance: 0, gemBalance: 0, dailyStreak: 0 }) },
+    currencyPurchase: { findMany: async () => [] },
+    memberProfile: { findUnique: async () => ({}) },
+    currencyTransaction: { groupBy: async () => [] },
+    memberTitle: { findMany: async () => [] }
+  };
+  const target = { id: "accent-user", username: "Accent Tester", globalName: "Accent Tester", displayAvatarURL: () => null };
+  const response = await renderProfilePayload(prisma, "guild-1", target);
+  const rows = response.components[0].toJSON().components.filter((component) => component.type === 1);
+  const accent = rows.flatMap((row) => row.components).find((component) => component.custom_id === "avero|accent-user|profile_accent_select");
+  assert.ok(accent);
+  assert.ok(accent.options.every((option) => !option.emoji));
+  assert.ok(accent.options.every((option) => /#[0-9A-F]{6}/.test(option.label)));
+});
