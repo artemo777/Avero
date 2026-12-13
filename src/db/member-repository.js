@@ -42,10 +42,10 @@ export async function equipProfileBadge(prisma, guildId, userId, itemId) {
     throw new TypeError("That collectible cannot be showcased as a badge.");
   }
   return prisma.$transaction(async (tx) => {
-    const owned = await tx.currencyPurchase.findUnique({
-      where: { guildId_userId_itemId: { ...key, itemId } }
+    const unlocked = await tx.memberTitle.findUnique({
+      where: { guildId_userId_titleId: { ...key, titleId: itemId } }
     });
-    if (!owned) return { equipped: false, reason: "not_owned" };
+    if (!unlocked || unlocked.source !== "achievement_badge") return { equipped: false, reason: "not_owned" };
     const current = await tx.memberProfile.findUnique({ where: { guildId_userId: key } });
     const showcased = Array.isArray(current?.profileShowcaseBadgeIds) && current.profileShowcaseBadgeIds.length
       ? current.profileShowcaseBadgeIds
@@ -125,7 +125,7 @@ export async function unequipProfileBadge(prisma, guildId, userId, itemId = null
 const PROFILE_ACCENT_COLORS = new Set([0x8b7cff, 0x42d6c5, 0x65a9ff, 0xff9b70, 0xf078a8, 0xe5c45d, 0x9ba5b4, 0xffffff, 0x9b5de5, 0x00bbf9, 0x00f5d4, 0xf15bb5, 0xfee440, 0x70e000, 0xff6b6b, 0x4d96ff, 0xc77dff, 0xff8fab, 0x80ed99, 0xffb703, 0x3a86ff, 0xe0aaff, 0x90e0ef, 0xd4a373]);
 const PROFILE_BANNERS = new Set(["midnight", "aurora", "sunset", "forest", "ocean", "graphite", "cobalt", "rose", "ember", "frost", "amethyst", "lagoon", "volcanic", "royal", "jade", "twilight", "glacier", "champagne"]);
 const AVATAR_DECORATIONS = new Set(["halo_ring", "orbit_spark", "pixel_wings", "aurora_wings", "crystal_horns", "orbiting_moons", "flame_crown", "leaf_circlet", "starlit_veil", "mecha_halo", "butterfly_aura", "royal_aigrette", "frost_antlers", "solar_circlet", "void_orbit", "ribbon_bloom", "comet_horns", "seraph_feathers", "pixel_aureole", "tide_spirits", "amethyst_tiara", "ember_foxfire", "ivy_crown", "diamond_drift", "celestial_rings", "rose_petals", "thunder_aura", "ancient_relic"]);
-const SHOWCASE_BADGES = new Set(["neon_badge", "vault_badge", "starlight_badge", "avero_relic", "star_pin", "tiny_trophy", "crystal_badge", "golden_owl", "starter_badge", "paper_star", "sleepy_cloud", "professor_badge", "night_owl_badge"]);
+const SHOWCASE_BADGES = ACHIEVEMENT_BADGE_IDS;
 
 export async function updateProfileCustomization(prisma, guildId, userId, changes) {
   const key = memberWhere(guildId, userId).guildId_userId;
