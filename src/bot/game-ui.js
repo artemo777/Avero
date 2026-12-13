@@ -369,7 +369,8 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
   const collection = pageItems.length
     ? pageItems.map((item) => collectibleIcon(item) + " **" + item.name + "** · " + item.rarity)
     : ["No collectibles yet. Browse the shop to get your first one."];
-  const progress = Math.round((items.length / SHOP_ITEMS.length) * 100);
+  const visibleCatalogCount = SHOP_ITEMS.filter((item) => !item.hidden).length;
+  const progress = Math.round((items.length / Math.max(1, visibleCatalogCount)) * 100);
   const completedSets = buildCollectionSetProgress(items.map((item) => item.id)).filter((set) => set.complete).length;
   const pageButtons = [
     { ...button(userId, "collection_first", "≪", "0"), disabled: currentPage === 0 },
