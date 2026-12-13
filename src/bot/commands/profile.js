@@ -42,7 +42,7 @@ const PROFILE_ACCENT_FALLBACKS = ["🌌", "❖", "☁️", "✧", "🌹", "★",
 function profileAccentEmoji(color) {
   const index = PROFILE_ACCENTS.indexOf(color);
   const markup = getServerEmoji("accent-" + PROFILE_ACCENT_PRESETS[index], PROFILE_ACCENT_FALLBACKS[index] ?? "🎨");
-  const match = markup.match(/^<a?:([a-zA-Z0-9_]+):(\\d+)>$/);
+  const match = markup.match(/^<a?:([a-zA-Z0-9_]+):(\d+)>$/);
   return match ? { id: match[2], name: match[1], animated: markup.startsWith("<a:") } : { name: markup };
 }
 
