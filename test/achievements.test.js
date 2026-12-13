@@ -25,7 +25,9 @@ test("achievements show global milestone progress and unique collection counts",
       { itemId: "vault_badge" },
       { itemId: "starlight_badge" },
       { itemId: "retired_collectible_from_old_catalog" }
-    ] }
+    ] },
+    currencyAccount: { findUnique: async () => ({ dailyStreak: 7 }) },
+    memberTitle: { upsert: async ({ create }) => create }
   };
 
   await achievementsCommand.execute({
@@ -39,14 +41,14 @@ test("achievements show global milestone progress and unique collection counts",
 
   const text = panelText(response);
   assert.match(text, /Ada's achievements/);
-  assert.match(text, /7 \/ 12 unlocked/);
-  assert.match(text, /Curator[\s\S]*Unlocked/);
-  assert.match(text, /Full Set[\s\S]*3 \/ 95/);
+  assert.match(text, /8 \/ 25 unlocked/);
+  assert.match(text, /First Shift[\s\S]*Unlocked/);
+  assert.match(text, /First Expedition[\s\S]*Unlocked/);
   assert.deepEqual(response.allowedMentions, { parse: [] });
   const secondPage = await renderAchievementsPage(prisma, "guild-1", { id: "user-1", username: "Ada" }, "user-1", 1);
   const secondText = panelText(secondPage);
-  assert.match(secondText, /Big Spender[\s\S]*Unlocked/);
-  assert.match(secondText, /Archive Keeper[\s\S]*0 \/ 1/);
+  assert.match(secondText, /Arcade Regular[\s\S]*Unlocked/);
+  assert.match(secondText, /Collection Master[\s\S]*0 \/ 3/);
   assert.equal(panelRows(secondPage).length, 1);
 
 });
