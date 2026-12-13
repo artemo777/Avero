@@ -82,12 +82,12 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     getCurrencyStats(prisma, guildId, target.id)
   ]);
   const owned = new Set(purchases.map((purchase) => purchase.itemId));
-  const ownedItems = purchases.map((purchase) => SHOP_ITEMS.find((item) => item.id === purchase.itemId)).filter(Boolean);
+  const ownedItems = purchases.map((purchase) => SHOP_ITEMS.find((item) => item.id === purchase.itemId)).filter((item) => item && !item.hidden);
   const collectionSets = buildCollectionSetProgress([...owned]);
   const badgeMetrics = {
     ...stats,
     dailyStreak: account?.dailyStreak ?? 0,
-    ownedCount: owned.size,
+    ownedCount: ownedItems.length,
     completedSets: collectionSets.filter((set) => set.complete).length
   };
   await syncAchievementBadges(prisma, target.id, badgeMetrics);
