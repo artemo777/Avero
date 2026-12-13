@@ -111,7 +111,7 @@ export const adminCommand = Object.freeze({
   }),
   async autocomplete(interaction) {
     const query = interaction.options.getFocused().trim().toLocaleLowerCase();
-    const matches = SHOP_ITEMS.filter((item) =>
+    const matches = SHOP_ITEMS.filter((item) => !item.hidden).filter((item) =>
       [item.name, item.id, item.category].join(" ").toLocaleLowerCase().includes(query)
     ).slice(0, 25);
     await interaction.respond(matches.map((item) => ({
