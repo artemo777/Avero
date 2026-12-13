@@ -23,11 +23,6 @@ export const LEADERBOARD_CATEGORIES = Object.freeze({
   achievements: Object.freeze({ label: "Achievements Earned", emoji: "⭐", metric: "achievements" })
 });
 
-function increment(map, userId, key, amount) {
-  if (!map.has(userId)) map.set(userId, {});
-  map.get(userId)[key] = (map.get(userId)[key] ?? 0) + amount;
-}
-
 function achievementCount(stats, ownedIds) {
   const catalogIds = new Set(SHOP_ITEMS.map((item) => item.id));
   const ownedCount = [...ownedIds].filter((id) => catalogIds.has(id)).length;
