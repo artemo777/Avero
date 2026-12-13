@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { acknowledgeComponentUpdate } from "../src/bot/interaction-ack.js";
+
+test("component interactions are acknowledged before work and map updates to edits", async () => {
+  const calls = [];
+  const interaction = {
+    deferred: false,
+    replied: false,
+    customId: "avero|user|shop",
+    async deferUpdate() { calls.push("deferUpdate"); this.deferred = true; },
+    async followUp(payload) { calls.push(["followUp", payload]); },
+    async editReply(payload) { calls.push(["editReply", payload]); },
+    isButton() { return true; }
+  };
+  const acknowledged = await acknowledgeComponentUpdate(interaction);
+  assert.deepEqual(calls, ["deferUpdate"]);
+  await acknowledged.reply({ content: "private error" });
+  await acknowledged.update({ content: "updated panel" });
+  assert.deepEqual(calls, [
+    "deferUpdate",
+    ["followUp", { content: "private error" }],
+    ["editReply", { content: "updated panel" }]
+  ]);
+  assert.equal(acknowledged.customId, interaction.customId);
+  assert.equal(acknowledged.isButton(), true);
+});
+
+test("component acknowledgement rejects missing interaction objects", async () => {
+  await assert.rejects(acknowledgeComponentUpdate(null), /component interaction/);
+});
