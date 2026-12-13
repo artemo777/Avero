@@ -93,7 +93,7 @@ test("inventory paginates at five items and shows compact navigation", async () 
 test("item detail shows owned state and does not offer a second purchase", async () => {
   const response = await renderItemDetails(fakePrisma(["neon_badge"]), "guild-1", "user-1", "neon_badge", 0);
   const json = panel(response);
-  assert.match(allText(json), /Avero Enamel Pin/);
+  assert.match(allText(json), /Circuit Vanguard/);
   assert.match(allText(json), /In your collection/);
   assert.equal(json.components.some((component) => component.type === 12), false);
   assert.equal(response.files?.length, 1, "item details should include the collectible preview attachment");
