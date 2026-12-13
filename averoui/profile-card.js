@@ -1,4 +1,5 @@
 import { createCanvas, loadImage } from "@napi-rs/canvas";
+import { renderAchievementBadgeIcon } from "./achievement-badge-emojis.js";
 import * as gifencModule from "gifenc";
 
 const gifenc = gifencModule.default ?? gifencModule;
@@ -420,40 +421,19 @@ export async function renderProfileCard({
     ctx.fillText(safeName, textX, 205, 620);
     const nameWidth = Math.min(620, ctx.measureText(safeName).width);
     const visibleBadges = Array.isArray(badges) ? badges.slice(0, 5) : [];
-    visibleBadges.forEach((badge, index) => {
+    for (let index = 0; index < visibleBadges.length; index += 1) {
+      const badge = visibleBadges[index];
       const size = 38;
       const x = Math.min(WIDTH - 92, textX + nameWidth + 18 + index * 44);
       const y = 172;
-      const gradient = ctx.createLinearGradient(x, y, x + size, y + size);
-      const colors = Array.isArray(badge.colors) ? badge.colors : [0x8b7cff, 0x3c2b85];
-      gradient.addColorStop(0, colorHex(colors[0]));
-      gradient.addColorStop(1, colorHex(colors[1]));
+      const png = await renderAchievementBadgeIcon(Number(badge.iconIndex ?? 0), 96);
+      const badgeImage = await loadImage(png);
       ctx.save();
-      ctx.shadowColor = colorHex(colors[0]);
+      ctx.shadowColor = colorHex(badge.colors?.[0] ?? 0x8b7cff);
       ctx.shadowBlur = 12;
-      ctx.fillStyle = gradient;
-      ctx.beginPath();
-      ctx.moveTo(x + size * 0.5, y + 1);
-      ctx.lineTo(x + size - 3, y + size * 0.2);
-      ctx.lineTo(x + size * 0.88, y + size * 0.76);
-      ctx.lineTo(x + size * 0.5, y + size - 1);
-      ctx.lineTo(x + size * 0.12, y + size * 0.76);
-      ctx.lineTo(x + 3, y + size * 0.2);
-      ctx.closePath(); ctx.fill();
-      ctx.shadowBlur = 0;
-      ctx.strokeStyle = "rgba(255,255,255,0.96)";
-      ctx.lineWidth = 1.8;
-      ctx.stroke();
-      ctx.strokeStyle = "rgba(255,255,255,0.36)";
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(x + size * 0.5, y + 5); ctx.lineTo(x + size * 0.5, y + size - 5); ctx.stroke();
-      ctx.font = "700 22px sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "#ffffff";
-      ctx.fillText(String(badge.icon ?? "✦"), x + size / 2, y + size / 2 + 1);
+      ctx.drawImage(badgeImage, x, y, size, size);
       ctx.restore();
-    });
+    }
     ctx.fillStyle = "rgba(255,255,255,0.84)";
     ctx.font = "600 22px sans-serif";
     ctx.fillText(title ? String(title).slice(0, 46) : "Avero member", textX + 2, 252);
