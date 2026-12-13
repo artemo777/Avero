@@ -231,19 +231,48 @@ export async function renderProfileCard({
     } else {
       const seed = [...String(frame)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
       ctx.fillStyle = frameColors[frame] ?? cosmeticColor(frame, accent);
-      ctx.strokeStyle = frameColors[frame] ?? cosmeticColor(frame, accent);
+      ctx.strokeStyle = frameGradient;
       ctx.lineWidth = 3;
-      for (let i = 0; i < 4; i++) {
-        const angle = i * Math.PI / 2 + (seed % 19) * Math.PI / 180;
-        const x = avatarX + Math.cos(angle) * 124;
-        const y = avatarY + Math.sin(angle) * 124;
-        ctx.beginPath();
-        if (seed % 2) {
-          ctx.moveTo(x, y - 10); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 9, y); ctx.closePath();
-        } else {
-          ctx.arc(x, y, 5 + seed % 4, 0, Math.PI * 2);
+      const mode = seed % 5;
+      if (mode === 0) {
+        ctx.setLineDash([5, 7]);
+        ctx.beginPath(); ctx.arc(avatarX, avatarY, 128, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        for (let i = 0; i < 7; i++) {
+          const angle = (i / 7) * Math.PI * 2 + seed * 0.01;
+          const x = avatarX + Math.cos(angle) * 128;
+          const y = avatarY + Math.sin(angle) * 128;
+          ctx.beginPath(); ctx.arc(x, y, 3 + (i % 3), 0, Math.PI * 2); ctx.fill();
         }
-        ctx.fill();
+      } else if (mode === 1) {
+        for (const side of [-1, 1]) {
+          ctx.beginPath(); ctx.moveTo(avatarX + side * 72, avatarY - 128);
+          ctx.lineTo(avatarX + side * 128, avatarY - 128); ctx.lineTo(avatarX + side * 128, avatarY - 72);
+          ctx.moveTo(avatarX + side * 72, avatarY + 128);
+          ctx.lineTo(avatarX + side * 128, avatarY + 128); ctx.lineTo(avatarX + side * 128, avatarY + 72); ctx.stroke();
+        }
+      } else if (mode === 2) {
+        for (let i = 0; i < 12; i++) {
+          const angle = i * Math.PI / 6 + seed * 0.005;
+          const x = avatarX + Math.cos(angle) * 128;
+          const y = avatarY + Math.sin(angle) * 128;
+          ctx.beginPath(); ctx.moveTo(x, y);
+          ctx.lineTo(x + Math.cos(angle + 0.4) * 12, y + Math.sin(angle + 0.4) * 12);
+          ctx.lineTo(x + Math.cos(angle - 0.4) * 22, y + Math.sin(angle - 0.4) * 22); ctx.stroke();
+        }
+      } else if (mode === 3) {
+        for (let i = 0; i < 3; i++) {
+          ctx.globalAlpha = 0.45 + i * 0.2;
+          ctx.beginPath(); ctx.ellipse(avatarX, avatarY, 118 + i * 8, 118 - i * 7, (seed % 30) * Math.PI / 180, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      } else {
+        for (let i = 0; i < 8; i++) {
+          const angle = i * Math.PI / 4 + seed * 0.003;
+          const x = avatarX + Math.cos(angle) * 128;
+          const y = avatarY + Math.sin(angle) * 128;
+          ctx.beginPath(); ctx.moveTo(x, y - 9); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 9); ctx.lineTo(x - 8, y); ctx.closePath(); ctx.fill();
+        }
       }
     }
   }
