@@ -178,7 +178,7 @@ test("purchase deducts coins once and writes both inventory and ledger entries",
 
 test("purchase refuses insufficient funds and repeated purchases without charging", async () => {
   const prisma = createFakePrisma(100);
-  const item = SHOP_ITEMS[0];
+  const item = SHOP_ITEMS.find((entry) => !entry.hidden);
   const poor = await purchaseCurrencyItem(prisma, "lightx", "user-2", item.id, item.price);
   assert.equal(poor.purchased, false);
   assert.equal(poor.reason, "insufficient_funds");
@@ -200,7 +200,7 @@ test("shop and buy commands require database context and reject direct messages"
   const interaction = {
     guildId: null,
     user: { id: "user-4" },
-    options: { getString: () => SHOP_ITEMS[0].id },
+    options: { getString: () => SHOP_ITEMS.find((entry) => !entry.hidden).id },
     async deferReply() {},
     async editReply(payload) { replies.push(payload); },
     async reply(payload) { replies.push(payload); }
@@ -216,7 +216,7 @@ test("shop and buy commands require database context and reject direct messages"
 
 test("inventory displays owned collectibles and handles an empty collection", async () => {
   const prisma = createFakePrisma(500);
-  const item = SHOP_ITEMS[0];
+  const item = SHOP_ITEMS.find((entry) => !entry.hidden);
   await purchaseCurrencyItem(prisma, "lightx", "user-5", item.id, item.price);
   const replies = [];
   const interaction = {
@@ -244,7 +244,7 @@ test("inventory displays owned collectibles and handles an empty collection", as
 
 test("purchases are shared across servers and invalid purchase inputs are rejected", async () => {
   const prisma = createFakePrisma(500);
-  const item = SHOP_ITEMS[0];
+  const item = SHOP_ITEMS.find((entry) => !entry.hidden);
   const first = await purchaseCurrencyItem(prisma, "lightx", "same-user", item.id, item.price);
   const otherServer = await purchaseCurrencyItem(prisma, "test-server", "same-user", item.id, item.price);
 
@@ -276,7 +276,7 @@ test("buy autocomplete exposes the full catalog and filters beyond Discord's 25-
   assert.equal(allChoices.length, Math.min(25, visibleItems.length));
   assert.ok(allChoices.every((choice) => visibleItems.some((item) => item.id === choice.value)));
   const remainingItems = visibleItems.filter((item) => !allChoices.some((choice) => choice.value === item.id));
-  assert.ok(remainingItems.length <= Math.max(0, SHOP_ITEMS.length - 25), "all catalog items beyond Discord’s 25-choice cap remain searchable");
+  assert.ok(remainingItems.length <= Math.max(0, visibleItems.length - 25), "all catalog items beyond Discord’s 25-choice cap remain searchable");
   for (const item of remainingItems) {
     let exactMatches;
     await buyCommand.autocomplete({
