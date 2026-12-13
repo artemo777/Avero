@@ -444,7 +444,14 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
     getMemberProfile(prisma, guildId, userId)
   ]);
   const owned = purchases.some((purchase) => purchase.itemId === item.id);
-  const colorOptions = [\n    { label: "Violet", value: "9141503", description: "Avero signature purple" },\n    { label: "Ocean", value: "3447003", description: "Cool blue" },\n    { label: "Rose", value: "15548997", description: "Warm pink" },\n    { label: "Mint", value: "5763719", description: "Fresh green" },\n    { label: "Sunset", value: "15105570", description: "Orange and gold" },\n    { label: "Ice", value: "5793266", description: "Pale cyan" }\n  ];
+  const colorOptions = [
+    { label: "Violet", value: "9141503", description: "Avero signature purple" },
+    { label: "Ocean", value: "3447003", description: "Cool blue" },
+    { label: "Rose", value: "15548997", description: "Warm pink" },
+    { label: "Mint", value: "5763719", description: "Fresh green" },
+    { label: "Sunset", value: "15105570", description: "Orange and gold" },
+    { label: "Ice", value: "5793266", description: "Pale cyan" }
+  ];
   const activeColor = Number.isInteger(selectedColor) && PROFILE_ACCENTS.includes(selectedColor)
     ? selectedColor : (profile?.profileAccentColor ?? PROFILE_ACCENTS[0]);
   const equipped = owned && (Array.isArray(profile?.profileShowcaseBadgeIds) && profile.profileShowcaseBadgeIds.length
@@ -472,6 +479,12 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       previewFile = new AttachmentBuilder(previewBuffer, { name: isAnimated ? "avero-item-preview.gif" : "avero-item-preview.png" });
     } catch { previewFile = null; }
   }
+  const cosmeticColorMenu = item.category === "cosmetics" && !owned
+    ? new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+      .setCustomId(componentId(userId, "shop_color", item.id + ":" + String(activeColor)))
+      .setPlaceholder("Pick a colour for this cosmetic")
+      .addOptions(colorOptions.map((option) => ({ ...option, default: Number(option.value) === activeColor }))))
+    : null;
   const panel = createGamePanel({
     title: flaticonEmoji("document", "📄") + " " + collectibleIcon(item) + " " + item.name,
     eyebrow: "ITEM DETAILS",
@@ -481,7 +494,8 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       (owned ? "✓ **In your collection**" : "◇ **Not collected yet**") + (equipped ? "\n✦ **Equipped badge**" : "") + (frameEquipped ? "\n▧ **Equipped profile frame**" : "") + (avatarDecorationEquipped ? "\n✧ **Equipped avatar decoration**" : "") +
       "\n" + flaticonEmoji("payment", "◈") + " Catalog price: **" + item.price.toLocaleString("en-US") + " " + (item.currency === "gems" ? "gems" : "coins") + "**" +
       "\nYour balance: **" + (item.currency === "gems" ? (account?.gemBalance ?? 0) : (account?.balance ?? 0)).toLocaleString("en-US") + " " + (item.currency === "gems" ? "gems" : "coins") + "**",
-    selectMenus: cosmeticColorMenu ? [cosmeticColorMenu] : [],\n    footer: "COLLECTIBLE CODE • " + item.id.toUpperCase(),
+    selectMenus: cosmeticColorMenu ? [cosmeticColorMenu] : [],
+    footer: "COLLECTIBLE CODE • " + item.id.toUpperCase(),
     color: owned ? THEME.colors.success : THEME.colors.primary,
     buttons: [
       button(userId, source === "shop" ? "shop" : "inventory", source === "shop" ? "Back to shop" : "Back to collection", source === "shop" ? "" : String(page), ButtonStyle.Secondary, source === "shop" ? uiEmoji("shop", "🛍️") : uiEmoji("inventory", "🎒")),
@@ -847,7 +861,14 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       payload = await renderInventory(prisma, interaction.guildId, interaction.user.id, page);
       break;
     }
-    case "shop_color": {\n      const [itemId, colorText] = String(parsed.arg ?? "").split(":");\n      const color = Number(colorText);\n      if (!PROFILE_ACCENTS.includes(color)) return unavailable();\n      payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, itemId, 0, "shop", color);\n      break;\n    }\n    case "item": {
+    case "shop_color": {\n      const [itemId, colorText] = String(parsed.arg ?? "").split(":");\n      const color = Number(colorText);\n      if (!PROFILE_ACCENTS.includes(color)) return unavailable();\n      payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, itemId, 0, "shop", color);\n      break;\n    }\n    case "shop_color": {
+      const [itemId, colorText] = String(parsed.arg ?? "").split(":");
+      const color = Number(colorText);
+      if (!PROFILE_ACCENTS.includes(color)) return unavailable();
+      payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, itemId, 0, "shop", color);
+      break;
+    }
+    case "item": {
       const parts = parsed.arg.split(":");
       const itemId = parts[0];
       const page = Number(parts[1] ?? 0);
@@ -1042,12 +1063,18 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       break;
     }
     case "buy": {
-      const item = SHOP_ITEMS.find((candidate) => candidate.id === parsed.arg);
-      if (!item) {
-        await interaction.reply({ content: "That collectible is no longer available.", flags: MessageFlags.Ephemeral });
+      const [itemId, colorText] = String(parsed.arg ?? "").split(":");
+      const item = SHOP_ITEMS.find((candidate) => candidate.id === itemId);
+      const color = Number(colorText);
+      if (!item || (item.category === "cosmetics" && !PROFILE_ACCENTS.includes(color))) {
+        await interaction.reply({ content: "That item or colour option is no longer available. Open its preview again.", flags: MessageFlags.Ephemeral });
         return true;
       }
-      payload = renderBuy(await purchaseCurrencyItem(prisma, interaction.guildId, interaction.user.id, item.id, item.price, { currency: item.currency ?? "coins" }), item, interaction.user.id);
+      const result = await purchaseCurrencyItem(prisma, interaction.guildId, interaction.user.id, item.id, item.price, { currency: item.currency ?? "coins" });
+      if (result.purchased && item.category === "cosmetics") {
+        await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileAccentColor: color });
+      }
+      payload = renderBuy(result, item, interaction.user.id);
       break;
     }
     case "mine_start": {
