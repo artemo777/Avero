@@ -395,8 +395,8 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
 export async function renderCollectionSets(prisma, guildId, userId, controlUserId = userId, page = 0) {
   const [purchases, stats, account] = await Promise.all([
     getCurrencyPurchases(prisma, guildId, userId),
-    getCurrencyStats(prisma, guildId, userId),
-    getCurrencyAccount(prisma, guildId, userId)
+    prisma.currencyTransaction?.groupBy ? getCurrencyStats(prisma, guildId, userId) : {},
+    prisma.currencyAccount?.findUnique ? getCurrencyAccount(prisma, guildId, userId) : null
   ]);
   const ownedItemIds = purchases.map((purchase) => purchase.itemId);
   const sets = buildCollectionSetProgress(ownedItemIds);
@@ -409,7 +409,7 @@ export async function renderCollectionSets(prisma, guildId, userId, controlUserI
     completedSets: completedSets.length
   };
   await syncAchievementBadges(prisma, userId, badgeMetrics);
-  const memberTitles = await getMemberTitles(prisma, guildId, userId);
+  const memberTitles = prisma.memberTitle?.findMany ? await getMemberTitles(prisma, guildId, userId) : [];
   const unlockedBadgeIds = new Set(memberTitles.filter((entry) => entry.source === "achievement_badge").map((entry) => entry.titleId));
   const unlockedBadges = ACHIEVEMENT_BADGES.filter((badge) => unlockedBadgeIds.has(badge.id));
   const completed = completedSets.length;
