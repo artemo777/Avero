@@ -160,7 +160,7 @@ export async function renderProfileCard({
     solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf"
   };
   const frameGradient = ctx.createLinearGradient(avatarX - avatarR, avatarY - avatarR, avatarX + avatarR, avatarY + avatarR);
-  frameGradient.addColorStop(0, frameColors[frame] ?? accent);
+  frameGradient.addColorStop(0, frameColors[frame] ?? cosmeticColor(frame, accent));
   frameGradient.addColorStop(0.52, accent);
   frameGradient.addColorStop(1, frameColors[frame] ?? accent);
   ctx.strokeStyle = frame ? frameGradient : accent;
