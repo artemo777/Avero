@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MessageFlags } from "discord.js";
 import { handleReputationModal, reputationCommand } from "../src/bot/commands/reputation.js";
+import { setServerEmojis } from "../averoui/server-emojis.js";
 
 function fakePrisma() {
   return {
@@ -125,4 +126,20 @@ test("negative reputation modal acknowledges before member and database work", a
   assert.equal(calls[0][1].flags, MessageFlags.Ephemeral);
   assert.equal(calls[1][0], "editReply");
   assert.match(calls[1][1].content, /Negative reputation recorded/);
+});
+
+test("reputation panel buttons use the dedicated animated Avero emojis", async () => {
+  setServerEmojis([
+    { id: "15730000000000001", name: "avero_thumbs_up", animated: true, available: true },
+    { id: "15730000000000002", name: "avero_warning", animated: true, available: true },
+    { id: "15730000000000003", name: "avero_heart", animated: true, available: true }
+  ]);
+  const { interaction, replies } = interactionFor({ action: "profile", userIdOption: null });
+  await reputationCommand.execute(interaction, { prisma: fakePrisma() });
+  const buttons = replies[0].components[0].components.map((button) => button.toJSON());
+  assert.equal(buttons[0].emoji.id, "15730000000000001");
+  assert.equal(buttons[1].emoji.id, "15730000000000002");
+  assert.equal(buttons[2].emoji.id, "15730000000000003");
+  assert.equal(buttons.every((button) => button.emoji.animated), true);
+  setServerEmojis([]);
 });
