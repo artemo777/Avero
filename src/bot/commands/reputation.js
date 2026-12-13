@@ -31,7 +31,7 @@ function profilePayload(target, summary, note = "") {
       "## " + (net > 0 ? "+" : "") + fmt(net),
       scoreLabel,
       "A server-scoped score based on recorded member feedback."
-    ].filter(Boolean).join("\\n"))
+    ].filter(Boolean).join("\n"))
     .addFields(
       { name: "Positive", value: "**" + fmt(summary.positive) + "** received", inline: true },
       { name: "Negative", value: "**" + fmt(summary.negative) + "** received", inline: true },
@@ -64,7 +64,7 @@ function historyPayload(target, history) {
         "From <@" + vote.giverId + ">",
         vote.reason ? "Reason: " + vote.reason : null,
         "<t:" + Math.floor(vote.createdAt.getTime() / 1000) + ":f>  ·  <t:" + Math.floor(vote.createdAt.getTime() / 1000) + ":R>"
-      ].filter(Boolean).join("\\n").slice(0, 1024),
+      ].filter(Boolean).join("\n").slice(0, 1024),
       inline: false
     })));
   }
