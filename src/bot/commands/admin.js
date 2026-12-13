@@ -117,7 +117,7 @@ export const adminCommand = Object.freeze({
         ]
       },
       {
-        type: 1, name: "emojis", description: "Install or inspect Avero's animated server emoji set.",
+        type: 1, name: "emojis", description: "Install or inspect Avero's animated icons and gradient accent emojis.",
         options: [
           { type: 3, name: "action", description: "Inspect installed icons or upload missing ones.", required: true,
             choices: [{ name: "Status", value: "status" }, { name: "Sync missing emojis", value: "sync" }, { name: "Clear ALL server emojis", value: "clear-all" }] },
