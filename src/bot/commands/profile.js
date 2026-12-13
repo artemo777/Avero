@@ -38,11 +38,14 @@ const ACCENT_LABELS = new Map([
   [0xc77dff, "Lilac"], [0xff8fab, "Blush"], [0x80ed99, "Jade"], [0xffb703, "Amber"],
   [0x3a86ff, "Azure"], [0xe0aaff, "Wisteria"], [0x90e0ef, "Ice"], [0xd4a373, "Bronze"]
 ]);
-const PROFILE_ACCENT_EMOJIS = new Map(PROFILE_ACCENTS.map((color, index) => {
-  const markup = getServerEmoji("accent-" + PROFILE_ACCENT_PRESETS[index], "🌌");
-  const match = markup.match(/^<a?:([a-zA-Z0-9_]+):(\d+)>$/);
-  return [color, match ? { id: match[2], name: match[1], animated: markup.startsWith("<a:") } : { name: ["🌌","❄️","🔥","🌸","🍀","☀️","🔮","🌊","🌹","💠","🫧","🪙","🌙","❄️","🪸","🌿","🪻","❤️","☁️","✨","🌊","🪷","⚙️","🤍"][index] }];
-}));
+const PROFILE_ACCENT_FALLBACKS = ["🌌", "❖", "☁️", "✧", "🌹", "★", "⬡", "✧", "◆", "❄️", "≈", "✿", "☼", "❧", "◆", "✦", "✿", "❋", "❧", "✧", "≈", "☾", "❄️", "✧"];
+function profileAccentEmoji(color) {
+  const index = PROFILE_ACCENTS.indexOf(color);
+  const markup = getServerEmoji("accent-" + PROFILE_ACCENT_PRESETS[index], PROFILE_ACCENT_FALLBACKS[index] ?? "🎨");
+  const match = markup.match(/^<a?:([a-zA-Z0-9_]+):(\\d+)>$/);
+  return match ? { id: match[2], name: match[1], animated: markup.startsWith("<a:") } : { name: markup };
+}
+
 function profileBadgeEmoji(item) {
   return { name: item.emoji ?? "✦" };
 }
@@ -152,7 +155,7 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     const accentOptions = PROFILE_ACCENTS.map((color) => ({
       label: ACCENT_LABELS.get(color),
       value: String(color),
-      emoji: PROFILE_ACCENT_EMOJIS.get(color),
+      emoji: profileAccentEmoji(color),
       default: color === accent
     }));
     const bannerOptions = PROFILE_BANNERS.map((name) => ({
