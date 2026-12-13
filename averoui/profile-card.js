@@ -170,7 +170,46 @@ export async function renderProfileCard({
     ctx.strokeStyle = "rgba(255,255,255,0.78)";
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(avatarX, avatarY, avatarR + 20, 0, Math.PI * 2); ctx.stroke();
-    if (frame === "pixel_cape" || frame === "paper_crown" || frame === "mono_frame" || frame === "blueprint_frame") {
+    if (frame === "prism_crown") {
+      const jewelColors = ["#9d7cff", "#55d9f4", "#f7b5ee", "#ffd76a"];
+      jewelColors.forEach((color, index) => {
+        const angle = index * Math.PI / 2 + Math.PI / 4;
+        const x = avatarX + Math.cos(angle) * 124;
+        const y = avatarY + Math.sin(angle) * 124;
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.moveTo(x, y - 14); ctx.lineTo(x + 11, y); ctx.lineTo(x, y + 14); ctx.lineTo(x - 11, y); ctx.closePath(); ctx.fill();
+      });
+    } else if (frame === "aurora_frame") {
+      ctx.strokeStyle = frameGradient;
+      ctx.lineWidth = 5;
+      for (let band = 0; band < 3; band++) {
+        ctx.beginPath(); ctx.ellipse(avatarX, avatarY, 112 + band * 12, 78 + band * 14, -0.35 + band * 0.35, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (frame === "deepsea_frame") {
+      ctx.strokeStyle = frameGradient;
+      for (let wave = 0; wave < 3; wave++) {
+        ctx.lineWidth = 3 + wave;
+        ctx.beginPath(); ctx.arc(avatarX, avatarY + 10, 112 + wave * 10, Math.PI * 0.12, Math.PI * 0.88); ctx.stroke();
+      }
+    } else if (frame === "circuit_pulse_frame") {
+      ctx.strokeStyle = frameGradient;
+      ctx.lineWidth = 4;
+      for (const side of [-1, 1]) {
+        ctx.beginPath(); ctx.moveTo(avatarX + side * 72, avatarY - 116); ctx.lineTo(avatarX + side * 112, avatarY - 116);
+        ctx.lineTo(avatarX + side * 128, avatarY - 92); ctx.lineTo(avatarX + side * 128, avatarY - 52); ctx.stroke();
+        ctx.beginPath(); ctx.arc(avatarX + side * 128, avatarY - 52, 5, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (frame === "rose_gold_frame") {
+      ctx.strokeStyle = frameGradient;
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(avatarX, avatarY, 126, 0, Math.PI * 2); ctx.stroke();
+      for (let sparkle = 0; sparkle < 8; sparkle++) {
+        const angle = sparkle * Math.PI / 4;
+        const x = avatarX + Math.cos(angle) * 132;
+        const y = avatarY + Math.sin(angle) * 132;
+        ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x + 6, y); ctx.moveTo(x, y - 6); ctx.lineTo(x, y + 6); ctx.stroke();
+      }
+    } else if (frame === "pixel_cape" || frame === "paper_crown" || frame === "mono_frame" || frame === "blueprint_frame") {
       ctx.fillStyle = frameColors[frame];
       for (const [dx, dy] of [[-120, -42], [120, -42], [-112, 54], [112, 54]]) {
         ctx.fillRect(avatarX + dx - 5, avatarY + dy - 5, 10, 10);
@@ -238,6 +277,30 @@ export async function renderProfileCard({
     ctx.lineWidth = 5;
     if (avatarDecoration === "halo_ring") {
       ctx.beginPath(); ctx.ellipse(avatarX, avatarY - 112, 58, 16, -0.12, 0, Math.PI * 2); ctx.stroke();
+    } else if (avatarDecoration === "cloud_specs") {
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.roundRect(avatarX - 72, avatarY - 18, 60, 42, 16); ctx.roundRect(avatarX + 12, avatarY - 18, 60, 42, 16); ctx.moveTo(avatarX - 12, avatarY); ctx.lineTo(avatarX + 12, avatarY); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(avatarX - 72, avatarY - 2); ctx.lineTo(avatarX - 88, avatarY - 12); ctx.moveTo(avatarX + 72, avatarY - 2); ctx.lineTo(avatarX + 88, avatarY - 12); ctx.stroke();
+    } else if (avatarDecoration === "paper_crown") {
+      ctx.beginPath(); ctx.moveTo(avatarX - 64, avatarY - 108); ctx.lineTo(avatarX - 52, avatarY - 148); ctx.lineTo(avatarX - 18, avatarY - 120); ctx.lineTo(avatarX, avatarY - 162); ctx.lineTo(avatarX + 20, avatarY - 120); ctx.lineTo(avatarX + 54, avatarY - 148); ctx.lineTo(avatarX + 66, avatarY - 108); ctx.closePath(); ctx.fill();
+      ctx.fillRect(avatarX - 62, avatarY - 106, 124, 13);
+    } else if (avatarDecoration === "pixel_cape") {
+      ctx.globalAlpha = 0.72;
+      ctx.beginPath(); ctx.moveTo(avatarX - 76, avatarY + 36); ctx.lineTo(avatarX - 126, avatarY + 104); ctx.lineTo(avatarX - 48, avatarY + 92); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(avatarX + 76, avatarY + 36); ctx.lineTo(avatarX + 126, avatarY + 104); ctx.lineTo(avatarX + 48, avatarY + 92); ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+    } else if (avatarDecoration === "moonlit_token") {
+      ctx.beginPath(); ctx.arc(avatarX - 112, avatarY - 84, 24, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.beginPath(); ctx.arc(avatarX - 100, avatarY - 94, 22, 0, Math.PI * 2); ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+      ctx.beginPath(); ctx.arc(avatarX - 112, avatarY - 84, 3, 0, Math.PI * 2); ctx.fill();
+    } else if (avatarDecoration === "mossy_mug") {
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.roundRect(avatarX + 88, avatarY + 58, 34, 30, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(avatarX + 126, avatarY + 73, 10, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(avatarX + 100, avatarY + 48); ctx.quadraticCurveTo(avatarX + 92, avatarY + 34, avatarX + 104, avatarY + 24); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(avatarX + 110, avatarY + 88, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
     } else if (avatarDecoration === "orbit_spark") {
       for (const [dx, dy] of [[-116, -58], [112, -74], [104, 74], [-108, 82]]) {
         ctx.beginPath(); ctx.arc(avatarX + dx, avatarY + dy, 7, 0, Math.PI * 2); ctx.fill();
