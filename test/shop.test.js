@@ -228,7 +228,7 @@ test("inventory displays owned collectibles and handles an empty collection", as
   };
 
   await inventoryCommand.execute(interaction, { prisma });
-  assert.match(panelText(replies[0]), /Library Card/);
+  assert.match(panelText(replies[0]), /Mossy Mug/);
 
   const emptyInteraction = {
     ...interaction,
