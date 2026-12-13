@@ -78,96 +78,31 @@ export const ASSETS = Object.freeze({
   collectibleQuestCompleteBadge: Object.freeze({ id: "collectible-quest-complete-badge", kind: "svg", path: "icons/collectible-quest-complete-badge.svg", description: "Original Quest Complete Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
   collectibleVeteranCrestBadge: Object.freeze({ id: "collectible-veteran-crest-badge", kind: "svg", path: "icons/collectible-veteran-crest-badge.svg", description: "Original Veteran Crest Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
   collectibleFestivalTicketBadge: Object.freeze({ id: "collectible-festival-ticket-badge", kind: "svg", path: "icons/collectible-festival-ticket-badge.svg", description: "Original Festival Ticket Badge achievement badge artwork", uses: Object.freeze(["shop", "inventory", "item-details", "profile"]) }),
-  neon_badge: "collectible-neon-badge",
-  vault_badge: "collectible-vault-badge",
-  starlight_badge: "collectible-starlight-badge",
-  moonlit_token: "collectible-moonlit-token",
-  prism_crown: "collectible-prism-crown",
-  avero_relic: "collectible-avero-relic",
-  pixel_cape: "collectible-pixel-cape",
-  cloud_specs: "collectible-cloud-specs",
-  star_pin: "collectible-star-pin",
-  mossy_mug: "collectible-mossy-mug",
-  paper_crown: "collectible-paper-crown",
-  comet_trail: "collectible-comet-trail",
-  tiny_trophy: "collectible-tiny-trophy",
-  halo_ring: "collectible-halo-ring",
-  orbit_spark: "collectible-orbit-spark",
-  pixel_wings: "collectible-pixel-wings",
-  library_card: "collectible-library-card",
-  lucky_compass: "collectible-lucky-compass",
-  repair_kit: "collectible-repair-kit",
-  field_notebook: "collectible-field-notebook",
-  hourglass: "collectible-hourglass",
-  aurora_frame: "collectible-aurora-frame",
-  crystal_badge: "collectible-crystal-badge",
-  starlight_compass: "collectible-starlight-compass",
-  nebula_cape: "collectible-nebula-cape",
-  golden_owl: "collectible-golden-owl",
-  archive_key: "collectible-archive-key",
-  coin_pouch: "collectible-coin-pouch",
-  mint_token: "collectible-mint-token",
-  starter_badge: "collectible-starter-badge",
-  paper_star: "collectible-paper-star",
-  sleepy_cloud: "collectible-sleepy-cloud",
-  blueprint_frame: "collectible-blueprint-frame",
-  mono_frame: "collectible-mono-frame",
-  chibi_frame: "collectible-chibi-frame",
-  cobalt_frame: "collectible-cobalt-frame",
-  frost_frame: "collectible-frost-frame",
-  ember_frame: "collectible-ember-frame",
-  starlight_frame: "collectible-starlight-frame",
-  solar_flare_frame: "collectible-solar-flare-frame",
-  deepsea_frame: "collectible-deepsea-frame",
-  circuit_pulse_frame: "collectible-circuit-pulse-frame",
-  rose_gold_frame: "collectible-rose-gold-frame",
-  professor_badge: "collectible-professor-badge",
-  neon_badge: "collectible-neon-badge",
-  vault_badge: "collectible-vault-badge",
-  starlight_badge: "collectible-starlight-badge",
-  avero_relic: "collectible-avero_relic-badge",
-  star_pin: "collectible-star_pin-badge",
-  tiny_trophy: "collectible-tiny_trophy-badge",
-  crystal_badge: "collectible-crystal-badge",
-  golden_owl: "collectible-golden_owl-badge",
-  starter_badge: "collectible-starter-badge",
-  paper_star: "collectible-paper_star-badge",
-  sleepy_cloud: "collectible-sleepy_cloud-badge",
-  professor_badge: "collectible-professor-badge",
-  night_owl_badge: "collectible-night_owl-badge",
-  first_victory_badge: "collectible-first_victory-badge",
-  daily_flame_badge: "collectible-daily_flame-badge",
-  game_master_badge: "collectible-game_master-badge",
-  grand_strategist_badge: "collectible-grand_strategist-badge",
-  collector_mark_badge: "collectible-collector_mark-badge",
-  community_heart_badge: "collectible-community_heart-badge",
-  lucky_compass_badge: "collectible-lucky_compass-badge",
-  vaultbreaker_badge: "collectible-vaultbreaker-badge",
-  career_artisan_badge: "collectible-career_artisan-badge",
-  quest_complete_badge: "collectible-quest_complete-badge",
-  veteran_crest_badge: "collectible-veteran_crest-badge",
-  festival_ticket_badge: "collectible-festival_ticket-badge"
+  mascotProfessor: Object.freeze({ id: "mascot-professor", kind: "svg", path: "icons/mascot-professor.svg", description: "Original Avero chibi professor mascot", uses: Object.freeze(["welcome", "help", "profile", "loading"]) }),
+  gamesHero: Object.freeze({ id: "games-hero", kind: "canvas", renderer: "renderAveroCanvas", description: "Generated Avero games and coins hero artwork", uses: Object.freeze(["games"]) })
 });
 
-const CATEGORY_ASSETS = Object.freeze({
-  badges: "collectible-neon-badge",
-  cosmetics: "collectible-prism-crown",
-  tools: "collectible-vault-badge",
-  coins: "coin"
+const ASSET_SYMBOLS = Object.freeze({
+  coin: "◉", "gem-common": "◇", "gem-rare": "⬡", "gem-epic": "✧",
+  "gem-legendary": "✦", badge: "⬢", "reward-sparkle": "✧", loader: "◌", "brand-mark-svg": "◈"
 });
 
-export function getCollectibleAssetId(itemId, category = null) {
-  return COLLECTIBLE_ASSETS[String(itemId ?? "")] ?? CATEGORY_ASSETS[category] ?? "badge";
+export function getAssetSymbol(id) {
+  const asset = getAsset(id);
+  if (!asset) return "·";
+  return getServerEmoji(asset.id, ASSET_SYMBOLS[asset.id] ?? asset.value ?? "·");
 }
 
-export function getAsset(id) {
-  return Object.values(ASSETS).find((asset) => asset.id === id) ?? null;
+export function getRarityAssetId(rarity) {
+  const key = String(rarity ?? "").toLowerCase();
+  if (key === "common") return "gem-common";
+  if (["uncommon", "rare"].includes(key)) return "gem-rare";
+  if (key === "epic") return "gem-epic";
+  if (["legendary", "mythic"].includes(key)) return "gem-legendary";
+  return "badge";
 }
 
-export function listAssets({ kind } = {}) {
-  const entries = Object.values(ASSETS);
-  return kind ? entries.filter((asset) => asset.kind === kind) : entries;
-}const COLLECTIBLE_ASSETS = Object.freeze({
+const COLLECTIBLE_ASSETS = Object.freeze({
   neon_badge: "collectible-neon-badge",
   vault_badge: "collectible-vault-badge",
   starlight_badge: "collectible-starlight-badge",
