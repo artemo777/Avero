@@ -9,7 +9,7 @@ import { THEME } from "../../averoui/theme.js";
 import { getAssetSymbol, getCollectibleAssetId, getRarityAssetId } from "../../averoui/assets.js";
 import { getServerEmoji, getFlaticonEmoji } from "../../averoui/server-emojis.js";
 import { renderRegisteredAsset } from "../../averoui/render-asset.js";
-import { awardGameReward, claimDailyReward, claimScavengeReward, getCurrencyAccount, getCurrencyPurchases, purchaseCurrencyItem, recordGuessResult, recordGameResult } from "../db/currency-repository.js";
+import { awardGameReward, claimDailyReward, claimScavengeReward, getCurrencyAccount, getCurrencyPurchases, getCurrencyStats, purchaseCurrencyItem, recordGuessResult, recordGameResult } from "../db/currency-repository.js";
 import { equipProfileBadge, equipProfileFrame, getMemberProfile, unequipProfileBadge, unequipProfileFrame, updateProfileCustomization } from "../db/member-repository.js";
 import { renderProfilePayload, showProfileBioModal, PROFILE_ACCENTS, PROFILE_DECORATIONS, PROFILE_FRAME_IDS } from "./commands/profile.js";
 import { PROFILE_BANNERS, renderProfileCard, renderAnimatedProfileCard } from "../../averoui/profile-card.js";
@@ -17,7 +17,8 @@ import { runJobShift } from "../db/work-repository.js";
 import { SHOP_ITEMS, SHOP_CATEGORIES, getWeeklyFeaturedItems } from "./shop-catalog.js";
 import { WORK_JOBS } from "./work-catalog.js";
 import { buildCollectionSetProgress } from "./collection-sets.js";
-import { unlockMemberTitle } from "../db/title-repository.js";
+import { getMemberTitles, unlockMemberTitle } from "../db/title-repository.js";
+import { ACHIEVEMENT_BADGES, syncAchievementBadges } from "./achievement-badges.js";
 import { TITLE_CATALOG } from "./title-catalog.js";
 import { createVaultChallenge } from "./vault-puzzle.js";
 import { renderAchievementsPage } from "./commands/achievements.js";
@@ -392,9 +393,25 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
   }));
 }
 export async function renderCollectionSets(prisma, guildId, userId, controlUserId = userId, page = 0) {
-  const purchases = await getCurrencyPurchases(prisma, guildId, userId);
-  const sets = buildCollectionSetProgress(purchases.map((purchase) => purchase.itemId));
+  const [purchases, stats, account] = await Promise.all([
+    getCurrencyPurchases(prisma, guildId, userId),
+    getCurrencyStats(prisma, guildId, userId),
+    getCurrencyAccount(prisma, guildId, userId)
+  ]);
+  const ownedItemIds = purchases.map((purchase) => purchase.itemId);
+  const sets = buildCollectionSetProgress(ownedItemIds);
   const completedSets = sets.filter((set) => set.complete);
+  const visibleOwnedCount = new Set(ownedItemIds.filter((id) => SHOP_ITEMS.some((item) => item.id === id && !item.hidden))).size;
+  const badgeMetrics = {
+    ...stats,
+    dailyStreak: account?.dailyStreak ?? 0,
+    ownedCount: visibleOwnedCount,
+    completedSets: completedSets.length
+  };
+  await syncAchievementBadges(prisma, userId, badgeMetrics);
+  const memberTitles = await getMemberTitles(prisma, guildId, userId);
+  const unlockedBadgeIds = new Set(memberTitles.filter((entry) => entry.source === "achievement_badge").map((entry) => entry.titleId));
+  const unlockedBadges = ACHIEVEMENT_BADGES.filter((badge) => unlockedBadgeIds.has(badge.id));
   const completed = completedSets.length;
   await Promise.all(completedSets.map((set) => {
     const title = TITLE_CATALOG.find((entry) => entry.name === set.title);
@@ -408,11 +425,14 @@ export async function renderCollectionSets(prisma, guildId, userId, controlUserI
   const pageCount = Math.max(1, Math.ceil(sets.length / pageSize));
   const currentPage = Math.min(Math.max(Number.isInteger(page) ? page : 0, 0), pageCount - 1);
   const pageSets = sets.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-  const sections = pageSets.map((set) =>
+  const badgeSection = "**Achievement badges · " + unlockedBadges.length + "/" + ACHIEVEMENT_BADGES.length + "**\\n" +
+    (unlockedBadges.length ? unlockedBadges.map((badge) => badge.emoji + " " + badge.name).join("  ") : "Complete milestones in /achievements to unlock your first badge.") +
+    "\\n-# Select up to five badges in /profile to display beside your name.";
+  const sections = [badgeSection, ...pageSets.map((set) =>
     (set.complete ? "✓ " : "◇ ") + set.icon + " **" + set.name + "** · " + set.ownedCount + "/" + set.totalCount + "\n" +
     set.items.map((item) => (item.owned ? "✓ " : "◇ ") + item.name).join(" · ") + "\n" +
     "**Title:** " + set.title + (set.complete ? " · Unlocked" : " · " + set.progress + "%")
-  );
+  )];
   return gamePayload(createGamePanel({
     title: flaticonEmoji("grid", "🗺️") + " The Collection Atlas",
     eyebrow: "AVERO • COLLECTION ATLAS",
