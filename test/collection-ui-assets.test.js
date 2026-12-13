@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MessageFlags } from "discord.js";
 import { createGamePanel, renderBalance, renderCollectionSets, renderInventory, renderItemDetails, renderShop } from "../src/bot/game-ui.js";
-import { getCollectibleAssetId, listAssets } from "../averoui/assets.js";
+import { getCollectibleAssetId, getAsset, listAssets } from "../averoui/assets.js";
+import { renderRegisteredAsset } from "../averoui/render-asset.js";
 import { setServerEmojis } from "../averoui/server-emojis.js";
 import { SHOP_ITEMS } from "../src/bot/shop-catalog.js";
 
@@ -112,4 +113,17 @@ test("completed collection sets persist their title entitlement immediately", as
   assert.ok(prisma.memberTitle.records.has("archive_keeper"));
   assert.ok(!prisma.memberTitle.records.has("circuit_breaker"));
   assert.ok(!prisma.memberTitle.records.has("moonlit_curator"));
+});
+
+
+test("every frame and avatar decoration has distinct registered shop artwork", async () => {
+  const cosmetics = SHOP_ITEMS.filter((item) => item.category === "cosmetics");
+  const assetIds = cosmetics.map((item) => getCollectibleAssetId(item.id));
+  assert.equal(new Set(assetIds).size, cosmetics.length, "cosmetic artwork must not fall back to repeated category art");
+  for (const assetId of assetIds) {
+    const asset = getAsset(assetId);
+    assert.ok(asset?.path, assetId + " must resolve to a registered local asset");
+    const png = await renderRegisteredAsset(assetId, 48);
+    assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a", assetId);
+  }
 });
