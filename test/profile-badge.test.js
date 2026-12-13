@@ -101,29 +101,21 @@ test("badge equip refuses a sixth showcase badge", async () => {
 });
 
 
-test("item details reflects the profile showcase badge list", async () => {
-  const makePrisma = (showcase) => ({
-    currencyPurchase: {
-      findMany: async () => [{ itemId: "neon_badge" }]
-    },
-    currencyAccount: {
-      findUnique: async () => ({ balance: 100, gemBalance: 0 })
-    },
-    memberProfile: {
-      findUnique: async () => ({ profileShowcaseBadgeIds: showcase })
-    }
-  });
-  const equipped = await renderItemDetails(makePrisma(["neon_badge"]), "guild-1", "user-1", "neon_badge");
-  const equippedButtons = equipped.components[0].toJSON().components
+test("retired badge item details no longer offer showcase controls", async () => {
+  const prisma = {
+    currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }] },
+    currencyAccount: { findUnique: async () => ({ balance: 100, gemBalance: 0 }) },
+    memberProfile: { findUnique: async () => ({ profileShowcaseBadgeIds: ["neon_badge"] }) }
+  };
+  const response = await renderItemDetails(prisma, "guild-1", "user-1", "neon_badge");
+  const text = response.components[0].toJSON().components
+    .filter((component) => component.type === 10)
+    .map((component) => component.content).join("\\n");
+  assert.match(text, /Legacy collectible archived/);
+  const ids = response.components[0].toJSON().components
     .filter((component) => component.type === 1)
     .flatMap((row) => row.components.map((button) => button.custom_id));
-  assert.ok(equippedButtons.includes("avero|user-1|unequip_badge|neon_badge"));
-
-  const notEquipped = await renderItemDetails(makePrisma([]), "guild-1", "user-1", "neon_badge");
-  const availableButtons = notEquipped.components[0].toJSON().components
-    .filter((component) => component.type === 1)
-    .flatMap((row) => row.components.map((button) => button.custom_id));
-  assert.ok(availableButtons.includes("avero|user-1|equip_badge|neon_badge"));
+  assert.equal(ids.some((id) => id.includes("equip_badge")), false);
 });
 
 
@@ -156,21 +148,16 @@ test("legacy equipped badge can be removed when the showcase array is empty", as
   assert.deepEqual(savedProfile.profileShowcaseBadgeIds, []);
 });
 
-test("item details falls back to a legacy equipped badge when the showcase array is empty", async () => {
-  const prisma = {
+test("legacy equipped badges are not offered as active shop collectibles", async () => {
+  const response = await renderItemDetails({
     currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }] },
     currencyAccount: { findUnique: async () => ({ balance: 100, gemBalance: 0 }) },
     memberProfile: { findUnique: async () => ({ equippedBadgeItemId: "neon_badge", profileShowcaseBadgeIds: [] }) }
-  };
-  const response = await renderItemDetails(prisma, "guild-1", "user-1", "neon_badge");
+  }, "guild-1", "user-1", "neon_badge");
   const text = response.components[0].toJSON().components
     .filter((component) => component.type === 10)
     .map((component) => component.content).join("\\n");
-  assert.match(text, /Equipped badge/);
-  const ids = response.components[0].toJSON().components
-    .filter((component) => component.type === 1)
-    .flatMap((row) => row.components.map((button) => button.custom_id));
-  assert.ok(ids.includes("avero|user-1|unequip_badge|neon_badge"));
+  assert.match(text, /Legacy collectible archived/);
 });
 
 
