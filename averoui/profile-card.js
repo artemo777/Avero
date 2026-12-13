@@ -469,10 +469,22 @@ export async function renderProfileCard({
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.fillStyle = "#f4f6ff";
-    ctx.font = "600 21px sans-serif";
+    ctx.font = "600 19px sans-serif";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(safeBio, textX + 20, 332, 748);
+    const bioLines = [];
+    let currentBioLine = "";
+    for (const word of safeBio.split(/\s+/)) {
+      const candidate = currentBioLine ? currentBioLine + " " + word : word;
+      if (currentBioLine && ctx.measureText(candidate).width > 748 && bioLines.length < 1) {
+        bioLines.push(currentBioLine);
+        currentBioLine = word;
+      } else {
+        currentBioLine = candidate;
+      }
+    }
+    if (currentBioLine) bioLines.push(currentBioLine);
+    bioLines.slice(0, 2).forEach((line, index) => ctx.fillText(line, textX + 20, 320 + index * 24, 748));
   }
 
   // Compact premium stat tiles with clear hierarchy.
