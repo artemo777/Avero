@@ -112,9 +112,11 @@ export async function unequipProfileBadge(prisma, guildId, userId, itemId = null
       where: { guildId_userId: key },
       create: { ...key, equippedBadgeItemId: null, profileShowcaseBadgeIds: [] },
       update: {
-        equippedBadgeItemId: itemId === null || current?.equippedBadgeItemId === itemId
+        equippedBadgeItemId: itemId === null
           ? null
-          : (showcased.includes(current?.equippedBadgeItemId) ? current.equippedBadgeItemId : (remaining[0] ?? null)),
+          : (current?.equippedBadgeItemId === itemId
+            ? (remaining[0] ?? null)
+            : (showcased.includes(current?.equippedBadgeItemId) ? current.equippedBadgeItemId : (remaining[0] ?? null))),
         profileShowcaseBadgeIds: remaining
       }
     });
