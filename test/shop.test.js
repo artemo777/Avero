@@ -163,7 +163,7 @@ test("every shop SVG can be rendered into a Discord-ready PNG", async () => {
 test("purchase deducts coins once and writes both inventory and ledger entries", async () => {
   const prisma = createFakePrisma(500);
   const now = new Date("2026-10-28T12:00:00.000Z");
-  const item = SHOP_ITEMS.find((entry) => !entry.hidden);
+  const item = SHOP_ITEMS.find((entry) => !entry.hidden && entry.currency === "coins" && entry.price <= 500);
   const result = await purchaseCurrencyItem(prisma, "lightx", "user-1", item.id, item.price, { now });
 
   assert.equal(result.purchased, true);
@@ -178,7 +178,7 @@ test("purchase deducts coins once and writes both inventory and ledger entries",
 
 test("purchase refuses insufficient funds and repeated purchases without charging", async () => {
   const prisma = createFakePrisma(100);
-  const item = SHOP_ITEMS.find((entry) => !entry.hidden);
+  const item = SHOP_ITEMS.find((entry) => !entry.hidden && entry.currency === "coins" && entry.price <= 500);
   const poor = await purchaseCurrencyItem(prisma, "lightx", "user-2", item.id, item.price);
   assert.equal(poor.purchased, false);
   assert.equal(poor.reason, "insufficient_funds");
@@ -200,7 +200,7 @@ test("shop and buy commands require database context and reject direct messages"
   const interaction = {
     guildId: null,
     user: { id: "user-4" },
-    options: { getString: () => SHOP_ITEMS.find((entry) => !entry.hidden).id },
+    options: { getString: () => SHOP_ITEMS.find((entry) => !entry.hidden && entry.currency === "coins" && entry.price <= 500).id },
     async deferReply() {},
     async editReply(payload) { replies.push(payload); },
     async reply(payload) { replies.push(payload); }
@@ -216,7 +216,7 @@ test("shop and buy commands require database context and reject direct messages"
 
 test("inventory displays owned collectibles and handles an empty collection", async () => {
   const prisma = createFakePrisma(500);
-  const item = SHOP_ITEMS.find((entry) => !entry.hidden);
+  const item = SHOP_ITEMS.find((entry) => !entry.hidden && entry.currency === "coins" && entry.price <= 500);
   await purchaseCurrencyItem(prisma, "lightx", "user-5", item.id, item.price);
   const replies = [];
   const interaction = {
@@ -228,7 +228,7 @@ test("inventory displays owned collectibles and handles an empty collection", as
   };
 
   await inventoryCommand.execute(interaction, { prisma });
-  assert.match(panelText(replies[0]), /Avero Hoodie/);
+  assert.match(panelText(replies[0]), /Library Card/);
 
   const emptyInteraction = {
     ...interaction,
@@ -244,7 +244,7 @@ test("inventory displays owned collectibles and handles an empty collection", as
 
 test("purchases are shared across servers and invalid purchase inputs are rejected", async () => {
   const prisma = createFakePrisma(500);
-  const item = SHOP_ITEMS.find((entry) => !entry.hidden);
+  const item = SHOP_ITEMS.find((entry) => !entry.hidden && entry.currency === "coins" && entry.price <= 500);
   const first = await purchaseCurrencyItem(prisma, "lightx", "same-user", item.id, item.price);
   const otherServer = await purchaseCurrencyItem(prisma, "test-server", "same-user", item.id, item.price);
 
