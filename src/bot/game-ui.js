@@ -489,6 +489,26 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       ...(source === "shop" ? [] : [button(userId, "shop", "Browse shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))])
     ]
   });
+  if (owned && item.category === "cosmetics") {
+    const accentPresets = [
+      { label: "Aurora · violet / cyan", value: String(0x8b7cff) },
+      { label: "Glacier · ice / blue", value: String(0x65a9ff) },
+      { label: "Ember · coral / gold", value: String(0xff9b70) },
+      { label: "Orchid · pink / purple", value: String(0xf078a8) },
+      { label: "Verdant · mint / jade", value: String(0x42d6c5) },
+      { label: "Solar · amber / yellow", value: String(0xe5c45d) }
+    ];
+    panel.addActionRowComponents(new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId("avero|" + userId + "|cosmetic_accent_select|" + item.id)
+        .setPlaceholder("Choose an accent gradient for your profile decor")
+        .addOptions(accentPresets.map((preset) => ({
+          label: preset.label,
+          value: preset.value,
+          default: Number(preset.value) === (profile?.profileAccentColor ?? PROFILE_ACCENTS[0])
+        })))
+    ));
+  }
   return gamePayload(panel, previewFile ? [previewFile] : []);
 }
 export function renderScavenge(result, userId, route, item) {
@@ -916,6 +936,14 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       if (!PROFILE_ACCENTS.includes(color)) return unavailable();
       await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileAccentColor: color });
       payload = await renderProfilePayload(prisma, interaction.guildId, interaction.user);
+      break;
+    }
+    case "cosmetic_accent_select": {
+      if (!interaction.isStringSelectMenu()) return unavailable();
+      const color = Number(interaction.values[0]);
+      if (!PROFILE_ACCENTS.includes(color)) return unavailable();
+      await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileAccentColor: color });
+      payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, interaction.customId.split("|")[3], 0, "inventory");
       break;
     }
     case "profile_banner_select": {
