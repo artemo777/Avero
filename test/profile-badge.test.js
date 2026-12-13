@@ -187,3 +187,23 @@ test("badge removal clears a stale legacy pointer outside the showcase", async (
   assert.deepEqual(savedProfile.profileShowcaseBadgeIds, []);
   assert.equal(savedProfile.equippedBadgeItemId, null);
 });
+
+
+test("new achievement badges can be selected and still respect the five-icon limit", async () => {
+  const ownedIds = ["first_victory_badge", "daily_flame_badge", "game_master_badge", "grand_strategist_badge", "collector_mark_badge", "festival_ticket_badge"];
+  let saved = { profileShowcaseBadgeIds: ["first_victory_badge", "daily_flame_badge", "game_master_badge", "grand_strategist_badge", "collector_mark_badge"] };
+  const prisma = {
+    $transaction: async (callback) => callback(prisma),
+    currencyPurchase: { findUnique: async ({ where }) => ownedIds.includes(where.guildId_userId_itemId.itemId) ? { itemId: where.guildId_userId_itemId.itemId } : null },
+    memberProfile: {
+      findUnique: async () => saved,
+      upsert: async (args) => { saved = { ...saved, ...args.create, ...args.update }; return saved; }
+    }
+  };
+  assert.deepEqual(await equipProfileBadge(prisma, "guild-1", "user-1", "festival_ticket_badge"), { equipped: false, reason: "showcase_full" });
+  await unequipProfileBadge(prisma, "guild-1", "user-1", "daily_flame_badge");
+  const result = await equipProfileBadge(prisma, "guild-1", "user-1", "festival_ticket_badge");
+  assert.equal(result.equipped, true);
+  assert.equal(saved.profileShowcaseBadgeIds.length, 5);
+  assert.ok(saved.profileShowcaseBadgeIds.includes("festival_ticket_badge"));
+});
