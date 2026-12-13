@@ -290,10 +290,8 @@ export async function renderProfileCard({
       ctx.beginPath(); ctx.moveTo(avatarX + 76, avatarY + 36); ctx.lineTo(avatarX + 126, avatarY + 104); ctx.lineTo(avatarX + 48, avatarY + 92); ctx.closePath(); ctx.fill();
       ctx.globalAlpha = 1;
     } else if (avatarDecoration === "moonlit_token") {
-      ctx.beginPath(); ctx.arc(avatarX - 112, avatarY - 84, 24, 0, Math.PI * 2); ctx.fill();
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.beginPath(); ctx.arc(avatarX - 100, avatarY - 94, 22, 0, Math.PI * 2); ctx.fill();
-      ctx.globalCompositeOperation = "source-over";
+      ctx.beginPath(); ctx.arc(avatarX - 112, avatarY - 84, 24, 0, Math.PI * 2);
+      ctx.arc(avatarX - 101, avatarY - 94, 22, 0, Math.PI * 2, true); ctx.fill("evenodd");
       ctx.beginPath(); ctx.arc(avatarX - 112, avatarY - 84, 3, 0, Math.PI * 2); ctx.fill();
     } else if (avatarDecoration === "mossy_mug") {
       ctx.lineWidth = 5;
