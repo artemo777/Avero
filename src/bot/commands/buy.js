@@ -33,8 +33,8 @@ export const buyCommand = Object.freeze({
       return;
     }
     const item = SHOP_ITEMS.find((candidate) => candidate.id === interaction.options.getString("item", true));
-    if (!item) {
-      await interaction.reply({ content: "That item is not in the shop.", flags: MessageFlags.Ephemeral });
+    if (!item || item.hidden) {
+      await interaction.reply({ content: item?.hidden ? "That legacy badge is retired and is no longer available for purchase." : "That item is not in the shop.", flags: MessageFlags.Ephemeral });
       return;
     }
     await interaction.deferReply();
