@@ -349,7 +349,7 @@ test("profile command combines wallet and collection data", async () => {
     currencyAccount: { findUnique: async () => ({ balance: 1250 }) },
     currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }] },
     memberProfile: { findUnique: async () => null },
-    memberTitle: { findMany: async () => [] },
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create },
     currencyTransaction: { groupBy: async () => [] }
   };
   await profileCommand.execute({
@@ -381,7 +381,7 @@ test("profile lists all owned badges but displays only the selected medal beside
     currencyAccount: { findUnique: async () => ({ balance: 250 }) },
     currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }, { itemId: "vault_badge" }] },
     memberProfile: { findUnique: async () => ({ equippedBadgeItemId: "vault_badge", profileShowcaseBadgeIds: ["vault_badge"] }) },
-    memberTitle: { findMany: async () => [] },
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create },
     currencyTransaction: { groupBy: async () => [] }
   };
   await profileCommand.execute({
@@ -406,7 +406,7 @@ test("profile shows the equipped collectible medal beside the external identity 
     currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }] },
     guildMemberProgress: { findUnique: async () => null },
     memberProfile: { findUnique: async () => ({ equippedBadgeItemId: "neon_badge" }) },
-    memberTitle: { findMany: async () => [] },
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create },
     currencyTransaction: { groupBy: async () => [] }
   };
   await profileCommand.execute({
