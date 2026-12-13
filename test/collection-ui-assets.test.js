@@ -57,7 +57,7 @@ test("gem shop category filters gem-priced items and shows a separate gem balanc
   const json = panel(response);
   assert.match(allText(json), /\*\*7\*\* gems/);
   assert.match(allText(json), /Aurora Frame/);
-  assert.doesNotMatch(allText(json), /Avero Enamel Pin/);
+  assert.doesNotMatch(allText(json), /Circuit Vanguard/);
   const ids = buttons(json).map((entry) => entry.custom_id);
   assert.equal(new Set(ids).size, ids.length);
 });
