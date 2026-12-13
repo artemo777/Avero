@@ -17,7 +17,7 @@ export const buyCommand = Object.freeze({
   }),
   async autocomplete(interaction) {
     const query = interaction.options.getFocused().trim().toLocaleLowerCase();
-    const matches = SHOP_ITEMS.filter((item) => {
+    const matches = SHOP_ITEMS.filter((item) => !item.hidden).filter((item) => {
       const searchable = [item.name, item.id, item.category, item.currency].join(" ").toLocaleLowerCase();
       return !query || searchable.includes(query);
     }).slice(0, 25);
