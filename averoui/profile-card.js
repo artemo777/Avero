@@ -159,7 +159,11 @@ export async function renderProfileCard({
     cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff",
     solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf"
   };
-  ctx.strokeStyle = frame ? (frameColors[frame] ?? cosmeticColor(frame, accent)) : accent;
+  const frameGradient = ctx.createLinearGradient(avatarX - avatarR, avatarY - avatarR, avatarX + avatarR, avatarY + avatarR);
+  frameGradient.addColorStop(0, frameColors[frame] ?? accent);
+  frameGradient.addColorStop(0.52, accent);
+  frameGradient.addColorStop(1, frameColors[frame] ?? accent);
+  ctx.strokeStyle = frame ? frameGradient : accent;
   ctx.lineWidth = frame ? 13 : 7;
   ctx.beginPath(); ctx.arc(avatarX, avatarY, avatarR + 8, 0, Math.PI * 2); ctx.stroke();
   if (frame) {
@@ -225,8 +229,12 @@ export async function renderProfileCard({
 
   if (avatarDecoration) {
     ctx.save();
-    ctx.strokeStyle = cosmeticColor(avatarDecoration, accent);
-    ctx.fillStyle = cosmeticColor(avatarDecoration, accent);
+    const decorationGradient = ctx.createLinearGradient(avatarX - 120, avatarY - 120, avatarX + 120, avatarY + 120);
+    decorationGradient.addColorStop(0, accent);
+    decorationGradient.addColorStop(0.5, colorHex((Number(accentColor) ^ 0x5a38c7) & 0xffffff));
+    decorationGradient.addColorStop(1, colorHex((Number(accentColor) ^ 0x1d7b91) & 0xffffff));
+    ctx.strokeStyle = decorationGradient;
+    ctx.fillStyle = decorationGradient;
     ctx.lineWidth = 5;
     if (avatarDecoration === "halo_ring") {
       ctx.beginPath(); ctx.ellipse(avatarX, avatarY - 112, 58, 16, -0.12, 0, Math.PI * 2); ctx.stroke();
@@ -243,20 +251,71 @@ export async function renderProfileCard({
       }
     } else {
       const seed = [...String(avatarDecoration)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-      ctx.strokeStyle = accent;
+      ctx.globalAlpha = 0.92;
       ctx.lineWidth = 4;
-      ctx.globalAlpha = 0.9;
-      ctx.beginPath();
-      ctx.ellipse(avatarX, avatarY - 2, 116 + seed % 13, 118 + seed % 9, (seed % 30) * Math.PI / 180, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let i = 0; i < 4; i++) {
-        const angle = (Math.PI / 2) * i + (seed % 17) * Math.PI / 180;
-        const x = avatarX + Math.cos(angle) * (120 + (seed % 9));
-        const y = avatarY + Math.sin(angle) * (120 + (seed % 7));
-        ctx.beginPath();
-        if (seed % 3 === 0) { ctx.moveTo(x, y - 10); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 8, y); ctx.closePath(); }
-        else { ctx.arc(x, y, 6 + seed % 4, 0, Math.PI * 2); }
-        ctx.fill();
+      const drawDiamond = (x, y, size) => {
+        ctx.beginPath(); ctx.moveTo(x, y - size); ctx.lineTo(x + size * 0.72, y);
+        ctx.lineTo(x, y + size); ctx.lineTo(x - size * 0.72, y); ctx.closePath(); ctx.fill();
+      };
+      if (avatarDecoration === "crystal_horns" || avatarDecoration === "amethyst_tiara") {
+        for (const side of [-1, 1]) {
+          ctx.beginPath(); ctx.moveTo(avatarX + side * 72, avatarY - 74);
+          ctx.lineTo(avatarX + side * 112, avatarY - 142); ctx.lineTo(avatarX + side * 124, avatarY - 48);
+          ctx.closePath(); ctx.fill();
+        }
+      } else if (avatarDecoration === "orbiting_moons" || avatarDecoration === "celestial_rings" || avatarDecoration === "void_orbit") {
+        for (let ring = 0; ring < (avatarDecoration === "celestial_rings" ? 3 : 2); ring++) {
+          ctx.globalAlpha = 0.8 - ring * 0.16;
+          ctx.beginPath(); ctx.ellipse(avatarX, avatarY, 120 + ring * 10, 58 + ring * 12, -0.5 + ring * 0.45, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(avatarX + 112, avatarY - 58, 9, 0, Math.PI * 2); ctx.fill();
+      } else if (avatarDecoration === "frost_antlers" || avatarDecoration === "ivy_crown" || avatarDecoration === "leaf_circlet") {
+        for (const side of [-1, 1]) {
+          ctx.beginPath(); ctx.moveTo(avatarX + side * 54, avatarY - 78);
+          ctx.quadraticCurveTo(avatarX + side * 102, avatarY - 118, avatarX + side * 94, avatarY - 154); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(avatarX + side * 82, avatarY - 112);
+          ctx.lineTo(avatarX + side * 116, avatarY - 132); ctx.stroke();
+          ctx.beginPath(); ctx.ellipse(avatarX + side * 92, avatarY - 130, 9, 17, side * -0.7, 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (avatarDecoration === "butterfly_aura" || avatarDecoration === "rose_petals" || avatarDecoration === "ribbon_bloom") {
+        for (let petal = 0; petal < 8; petal++) {
+          const angle = petal * Math.PI / 4;
+          const x = avatarX + Math.cos(angle) * 122;
+          const y = avatarY + Math.sin(angle) * 122;
+          ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+          ctx.beginPath(); ctx.ellipse(0, 0, 9, 19, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+      } else if (avatarDecoration === "solar_circlet" || avatarDecoration === "flame_crown" || avatarDecoration === "ember_foxfire") {
+        for (let ray = 0; ray < 12; ray++) {
+          const angle = -Math.PI / 2 + ray * Math.PI / 11;
+          const x = avatarX + Math.cos(angle) * 126;
+          const y = avatarY + Math.sin(angle) * 126;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(angle) * 16, y + Math.sin(angle) * 16); ctx.stroke();
+        }
+      } else if (avatarDecoration === "mecha_halo" || avatarDecoration === "pixel_aureole") {
+        for (let block = 0; block < 16; block++) {
+          const angle = block * Math.PI / 8;
+          const x = avatarX + Math.cos(angle) * 126;
+          const y = avatarY + Math.sin(angle) * 126;
+          ctx.fillRect(x - 5, y - 5, 10, 10);
+        }
+      } else if (avatarDecoration === "thunder_aura" || avatarDecoration === "comet_horns" || avatarDecoration === "diamond_drift") {
+        for (const side of [-1, 1]) {
+          ctx.beginPath(); ctx.moveTo(avatarX + side * 84, avatarY - 112);
+          ctx.lineTo(avatarX + side * 124, avatarY - 62); ctx.lineTo(avatarX + side * 94, avatarY - 34);
+          ctx.lineTo(avatarX + side * 132, avatarY + 10); ctx.stroke();
+          drawDiamond(avatarX + side * 122, avatarY + 66, 10);
+        }
+      } else {
+        for (let mark = 0; mark < 6; mark++) {
+          const angle = mark * Math.PI / 3 + (seed % 13) * Math.PI / 180;
+          const x = avatarX + Math.cos(angle) * (120 + (seed % 9));
+          const y = avatarY + Math.sin(angle) * (120 + (seed % 7));
+          if (seed % 2) drawDiamond(x, y, 8 + mark % 3);
+          else { ctx.beginPath(); ctx.arc(x, y, 5 + mark % 4, 0, Math.PI * 2); ctx.fill(); }
+        }
+        ctx.beginPath(); ctx.ellipse(avatarX, avatarY - 2, 116 + seed % 13, 118 + seed % 9, (seed % 30) * Math.PI / 180, 0, Math.PI * 2); ctx.stroke();
       }
     }
     ctx.restore();
