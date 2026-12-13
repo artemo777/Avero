@@ -354,7 +354,7 @@ export async function renderWorkJobsPage(userId, page = 0) {
 export async function renderInventory(prisma, guildId, userId, page = 0) {
   const purchases = await getCurrencyPurchases(prisma, guildId, userId);
   const itemMap = new Map(SHOP_ITEMS.map((item) => [item.id, item]));
-  const items = purchases.map((purchase) => itemMap.get(purchase.itemId)).filter(Boolean);
+  const items = purchases.map((purchase) => itemMap.get(purchase.itemId)).filter((item) => item && !item.hidden);
   const pageSize = 5;
   const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
   const currentPage = Math.min(Math.max(Number.isInteger(page) ? page : 0, 0), pageCount - 1);
