@@ -522,6 +522,7 @@ test("collection atlas panel shows route-linked set progress", async () => {
     currencyTransaction: { groupBy: async () => [] },
     currencyAccount: { findUnique: async () => ({ dailyStreak: 0 }) },
     memberTitle: {
+      findMany: async () => [],
       findUnique: async () => null,
       create: async ({ data }) => data,
       upsert: async ({ create }) => create
