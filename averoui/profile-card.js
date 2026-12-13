@@ -151,58 +151,66 @@ export async function renderProfileCard({
   ctx.beginPath(); ctx.arc(avatarX, avatarY, avatarR + 12, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 
-  const frameColors = {
-    aurora_frame: "#70e4d0", nebula_cape: "#bd9cff", moonlit_token: "#9bd5ff",
-    prism_crown: "#f3d477", pixel_cape: "#a8b7ff", cloud_specs: "#d5e8ff",
-    comet_trail: "#ffad82", mossy_mug: "#9bd29c", paper_crown: "#e8d7a6",
-    blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff",
-    cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff",
-    solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf"
-  };
-  ctx.strokeStyle = frame ? (frameColors[frame] ?? cosmeticColor(frame, accent)) : accent;
+  const frameSeed = [...String(frame ?? "default")].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const accentGradient = ctx.createLinearGradient(avatarX - avatarR, avatarY - avatarR, avatarX + avatarR, avatarY + avatarR);
+  accentGradient.addColorStop(0, "#ffffff");
+  accentGradient.addColorStop(0.22, accent);
+  accentGradient.addColorStop(0.62, cosmeticColor("accent-mid-" + accent, accent));
+  accentGradient.addColorStop(1, accent);
+  ctx.strokeStyle = frame ? accentGradient : accent;
   ctx.lineWidth = frame ? 13 : 7;
   ctx.beginPath(); ctx.arc(avatarX, avatarY, avatarR + 8, 0, Math.PI * 2); ctx.stroke();
   if (frame) {
-    ctx.strokeStyle = "rgba(255,255,255,0.78)";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(avatarX, avatarY, avatarR + 20, 0, Math.PI * 2); ctx.stroke();
-    if (frame === "pixel_cape" || frame === "paper_crown" || frame === "mono_frame" || frame === "blueprint_frame") {
-      ctx.fillStyle = frameColors[frame];
-      for (const [dx, dy] of [[-120, -42], [120, -42], [-112, 54], [112, 54]]) {
-        ctx.fillRect(avatarX + dx - 5, avatarY + dy - 5, 10, 10);
+    ctx.save();
+    ctx.strokeStyle = accentGradient;
+    ctx.fillStyle = accentGradient;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 12;
+    ctx.lineWidth = 3 + (frameSeed % 3);
+    const motif = frameSeed % 5;
+    if (motif === 0) {
+      for (const [sx, sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+        const x = avatarX + sx * 116, y = avatarY + sy * 116;
+        ctx.beginPath(); ctx.moveTo(x, y + sy * -18); ctx.lineTo(x, y); ctx.lineTo(x + sx * -18, y); ctx.stroke();
+        ctx.beginPath(); ctx.arc(x, y, 5 + frameSeed % 4, 0, Math.PI * 2); ctx.fill();
       }
-    } else if (frame === "nebula_cape" || frame === "comet_trail" || frame === "cobalt_frame" || frame === "starlight_frame" || frame === "frost_frame") {
-      ctx.strokeStyle = frameColors[frame];
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(avatarX, avatarY, 126, 48, -0.42, 0, Math.PI * 2); ctx.stroke();
-      if (frame === "starlight_frame" || frame === "cobalt_frame") {
-        for (const [dx, dy] of [[-118, -44], [118, -44], [-118, 44], [118, 44]]) {
-          ctx.beginPath(); ctx.arc(avatarX + dx, avatarY + dy, 5, 0, Math.PI * 2); ctx.fill();
-        }
+    } else if (motif === 1) {
+      for (let ring = 0; ring < 3; ring++) {
+        ctx.globalAlpha = 0.8 - ring * 0.18;
+        ctx.beginPath(); ctx.ellipse(avatarX, avatarY, 120 + ring * 7, 42 + ring * 5, (frameSeed % 30) * Math.PI / 180, 0, Math.PI * 2); ctx.stroke();
       }
-    } else if (frame === "ember_frame" || frame === "chibi_frame") {
-      ctx.fillStyle = frameColors[frame];
-      for (const [dx, dy] of [[-120, -72], [120, -72], [-120, 72], [120, 72]]) {
-        ctx.beginPath(); ctx.arc(avatarX + dx, avatarY + dy, frame === "chibi_frame" ? 7 : 5, 0, Math.PI * 2); ctx.fill();
+      for (let node = 0; node < 6; node++) {
+        const angle = node * Math.PI / 3 + frameSeed * 0.01;
+        ctx.beginPath(); ctx.arc(avatarX + Math.cos(angle) * 126, avatarY + Math.sin(angle) * 126, 4 + node % 3, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (motif === 2) {
+      for (let node = 0; node < 8; node++) {
+        const angle = node * Math.PI / 4;
+        const x = avatarX + Math.cos(angle) * 126, y = avatarY + Math.sin(angle) * 126;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+        ctx.beginPath(); ctx.moveTo(0,-10); ctx.lineTo(8,0); ctx.lineTo(0,10); ctx.lineTo(-8,0); ctx.closePath(); ctx.stroke();
+        ctx.restore();
+      }
+    } else if (motif === 3) {
+      ctx.setLineDash([8 + frameSeed % 8, 5 + frameSeed % 5]);
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(avatarX, avatarY, 124, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+      for (let node = 0; node < 4; node++) {
+        const angle = node * Math.PI / 2 + Math.PI / 4;
+        const x = avatarX + Math.cos(angle) * 126, y = avatarY + Math.sin(angle) * 126;
+        ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
       }
     } else {
-      const seed = [...String(frame)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-      ctx.fillStyle = frameColors[frame] ?? cosmeticColor(frame, accent);
-      ctx.strokeStyle = frameColors[frame] ?? cosmeticColor(frame, accent);
-      ctx.lineWidth = 3;
-      for (let i = 0; i < 4; i++) {
-        const angle = i * Math.PI / 2 + (seed % 19) * Math.PI / 180;
-        const x = avatarX + Math.cos(angle) * 124;
-        const y = avatarY + Math.sin(angle) * 124;
-        ctx.beginPath();
-        if (seed % 2) {
-          ctx.moveTo(x, y - 10); ctx.lineTo(x + 9, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 9, y); ctx.closePath();
-        } else {
-          ctx.arc(x, y, 5 + seed % 4, 0, Math.PI * 2);
-        }
-        ctx.fill();
+      for (let node = 0; node < 12; node++) {
+        const angle = node * Math.PI / 6;
+        const x = avatarX + Math.cos(angle) * 126, y = avatarY + Math.sin(angle) * 126;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+        ctx.beginPath(); ctx.moveTo(-5,-9); ctx.quadraticCurveTo(10,0,-5,9); ctx.quadraticCurveTo(-13,0,-5,-9); ctx.fill();
+        ctx.restore();
       }
     }
+    ctx.restore();
   }
 
   ctx.save();
@@ -224,40 +232,27 @@ export async function renderProfileCard({
   ctx.restore();
 
   if (avatarDecoration) {
+    const decoSeed = [...String(avatarDecoration)].reduce((sum, char) => (sum * 33 + char.charCodeAt(0)) >>> 0, 11);
     ctx.save();
-    ctx.strokeStyle = cosmeticColor(avatarDecoration, accent);
-    ctx.fillStyle = cosmeticColor(avatarDecoration, accent);
+    ctx.strokeStyle = accentGradient;
+    ctx.fillStyle = accentGradient;
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 14;
     ctx.lineWidth = 5;
-    if (avatarDecoration === "halo_ring") {
-      ctx.beginPath(); ctx.ellipse(avatarX, avatarY - 112, 58, 16, -0.12, 0, Math.PI * 2); ctx.stroke();
-    } else if (avatarDecoration === "orbit_spark") {
-      for (const [dx, dy] of [[-116, -58], [112, -74], [104, 74], [-108, 82]]) {
-        ctx.beginPath(); ctx.arc(avatarX + dx, avatarY + dy, 7, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (avatarDecoration === "pixel_wings") {
-      for (const side of [-1, 1]) {
-        for (let i = 0; i < 3; i++) {
-          ctx.globalAlpha = 0.9 - i * 0.2;
-          ctx.fillRect(avatarX + side * (106 + i * 12), avatarY - 26 + i * 28, 12, 12);
-        }
-      }
+    const style = decoSeed % 6;
+    if (style === 0) {
+      ctx.beginPath(); ctx.ellipse(avatarX, avatarY - 112, 62, 18, -0.12, Math.PI, Math.PI * 2); ctx.stroke();
+      for (const side of [-1,1]) { ctx.beginPath(); ctx.arc(avatarX + side * 48, avatarY - 114, 5, 0, Math.PI * 2); ctx.fill(); }
+    } else if (style === 1) {
+      for (let ring=0; ring<3; ring++) { ctx.globalAlpha=0.8-ring*0.2; ctx.beginPath(); ctx.ellipse(avatarX,avatarY,122+ring*7,112+ring*6,(decoSeed%25)*Math.PI/180,0,Math.PI*2); ctx.stroke(); }
+    } else if (style === 2) {
+      for (let leaf=0; leaf<8; leaf++) { const angle=leaf*Math.PI/4; const x=avatarX+Math.cos(angle)*119,y=avatarY+Math.sin(angle)*119; ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.beginPath();ctx.ellipse(0,0,8,17,0,0,Math.PI*2);ctx.fill();ctx.restore(); }
+    } else if (style === 3) {
+      for (let spark=0;spark<10;spark++) { const angle=spark*Math.PI/5; const x=avatarX+Math.cos(angle)*124,y=avatarY+Math.sin(angle)*124; ctx.beginPath();ctx.moveTo(x-7,y);ctx.lineTo(x+7,y);ctx.moveTo(x,y-7);ctx.lineTo(x,y+7);ctx.stroke(); }
+    } else if (style === 4) {
+      for (const side of [-1,1]) for (let pixel=0;pixel<5;pixel++) { ctx.globalAlpha=0.9-pixel*0.12;ctx.fillRect(avatarX+side*(104+pixel*7),avatarY-34+pixel*17,10,10); }
     } else {
-      const seed = [...String(avatarDecoration)].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-      ctx.strokeStyle = accent;
-      ctx.lineWidth = 4;
-      ctx.globalAlpha = 0.9;
-      ctx.beginPath();
-      ctx.ellipse(avatarX, avatarY - 2, 116 + seed % 13, 118 + seed % 9, (seed % 30) * Math.PI / 180, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let i = 0; i < 4; i++) {
-        const angle = (Math.PI / 2) * i + (seed % 17) * Math.PI / 180;
-        const x = avatarX + Math.cos(angle) * (120 + (seed % 9));
-        const y = avatarY + Math.sin(angle) * (120 + (seed % 7));
-        ctx.beginPath();
-        if (seed % 3 === 0) { ctx.moveTo(x, y - 10); ctx.lineTo(x + 8, y); ctx.lineTo(x, y + 10); ctx.lineTo(x - 8, y); ctx.closePath(); }
-        else { ctx.arc(x, y, 6 + seed % 4, 0, Math.PI * 2); }
-        ctx.fill();
-      }
+      for (let petal=0;petal<8;petal++) { const angle=petal*Math.PI/4;const x=avatarX+Math.cos(angle)*120,y=avatarY+Math.sin(angle)*120;ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.beginPath();ctx.ellipse(0,0,7,18,0,0,Math.PI*2);ctx.stroke();ctx.restore(); }
     }
     ctx.restore();
   }
@@ -269,6 +264,21 @@ export async function renderProfileCard({
     ctx.font = "700 " + fitText(ctx, safeName, 760, 58) + "px sans-serif";
     ctx.textBaseline = "alphabetic";
     ctx.fillText(safeName, textX, 220, 760);
+    let badgeX = textX + Math.min(ctx.measureText(safeName).width, 690) + 18;
+    for (const badge of badges.slice(0, 5)) {
+      try {
+        const icon = await loadImage(Buffer.from(badge.png ?? badge.asset));
+        const iconSize = 38;
+        if (badgeX + iconSize <= WIDTH - 70) {
+          ctx.save();
+          ctx.shadowColor = "rgba(0,0,0,0.3)";
+          ctx.shadowBlur = 8;
+          ctx.drawImage(icon, badgeX, 178, iconSize, iconSize);
+          ctx.restore();
+          badgeX += iconSize + 9;
+        }
+      } catch { /* Missing badge art must never break a profile render. */ }
+    }
     ctx.fillStyle = "rgba(255,255,255,0.72)";
     ctx.font = "500 23px sans-serif";
     ctx.fillText(title ? String(title).slice(0, 46) : "No title equipped", textX + 2, 264);
@@ -276,14 +286,36 @@ export async function renderProfileCard({
 
 
   if (bio) {
-    ctx.fillStyle = "rgba(255,255,255,0.68)";
-    ctx.font = "500 18px sans-serif";
-    const safeBio = String(bio).replaceAll(String.fromCharCode(10), " ").replaceAll(String.fromCharCode(13), " ").slice(0, 100);
-    ctx.fillText(safeBio, textX + 2, 350, 760);
+    rounded(ctx, textX, 294, 786, 88, 18);
+    ctx.fillStyle = "rgba(6,10,20,0.54)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.17)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.fillStyle = accent;
+    ctx.font = "700 13px sans-serif";
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("ABOUT", textX + 20, 320);
+    const safeBio = String(bio).replaceAll(String.fromCharCode(10), " ").replaceAll(String.fromCharCode(13), " ").slice(0, 120);
+    const words = safeBio.split(/\s+/);
+    const lines = [];
+    let line = "";
+    ctx.font = "600 21px sans-serif";
+    for (const word of words) {
+      const next = line ? line + " " + word : word;
+      if (ctx.measureText(next).width > 735 && line) { lines.push(line); line = word; }
+      else line = next;
+      if (lines.length === 1) break;
+    }
+    if (line && lines.length < 2) lines.push(line);
+    ctx.fillStyle = "#f5f7ff";
+    ctx.font = "600 21px sans-serif";
+    lines.slice(0,2).forEach((value,index)=>ctx.fillText(value,textX+20,350+index*25,735));
   }
 
   // Compact premium stat tiles with clear hierarchy.
-  const statY = 402;
+  const statY = 405;
   const statItems = [
     { label: "COINS", value: Number(coins).toLocaleString("en-US"), icon: "◆" },
     { label: "COLLECTIBLES", value: String(collectionCount), icon: "✦" },
@@ -292,10 +324,10 @@ export async function renderProfileCard({
   ];
   statItems.forEach((item, index) => {
     const x = textX + index * 202;
-    rounded(ctx, x, statY, 184, 76, 18);
-    ctx.fillStyle = "rgba(9,12,20,0.48)";
+    rounded(ctx, x, statY, 184, 84, 18);
+    ctx.fillStyle = "rgba(7,11,21,0.64)";
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.11)";
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
     ctx.lineWidth = 1;
     ctx.stroke();
     ctx.fillStyle = accent;
@@ -303,12 +335,12 @@ export async function renderProfileCard({
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(item.icon, x + 16, statY + 25);
-    ctx.fillStyle = "rgba(255,255,255,0.52)";
+    ctx.fillStyle = "rgba(255,255,255,0.76)";
     ctx.font = "700 12px sans-serif";
     ctx.fillText(item.label, x + 44, statY + 25);
     ctx.fillStyle = "#f7f8fc";
     ctx.font = "700 23px sans-serif";
-    ctx.fillText(item.value, x + 16, statY + 54, 152);
+    ctx.fillText(item.value, x + 16, statY + 60, 152);
   });
 
   if (showBadges) {
@@ -371,7 +403,7 @@ export async function renderAnimatedProfileCard(options = {}) {
   const image = await loadImage(base);
   const frameId = options.frame ?? options.avatarDecoration ?? "starlight_frame";
   const colorMap = { aurora_frame: "#70e4d0", nebula_cape: "#bd9cff", cobalt_frame: "#4c9dff", frost_frame: "#b7e4ff", ember_frame: "#ff986c", starlight_frame: "#b8a7ff", solar_flare_frame: "#ffbd55", deepsea_frame: "#55c8d8", circuit_pulse_frame: "#67f0d0", rose_gold_frame: "#e89aaf", blueprint_frame: "#74baff", mono_frame: "#aeb5c0", chibi_frame: "#78b8ff", pixel_cape: "#a8b7ff", paper_crown: "#e8d7a6", comet_trail: "#ffad82", mossy_mug: "#9bd29c", cloud_specs: "#d5e8ff", moonlit_token: "#9bd5ff", prism_crown: "#f3d477" };
-  const accent = colorMap[frameId] ?? cosmeticColor(frameId, colorHex(options.accentColor));
+  const accent = colorHex(options.accentColor);
   const encoder = GIFEncoder();
   const frames = Number.isSafeInteger(options.previewFrames) ? Math.min(8, Math.max(2, options.previewFrames)) : 8;
   const gifWidth = 600, gifHeight = 310;
