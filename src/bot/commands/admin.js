@@ -4,7 +4,7 @@ import { PROFILE_ACCENT_PRESETS, renderProfileAccentEmoji } from "../../../avero
 import { FLATICON_ICONS } from "../../../averoui/flaticon-icons.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { adjustAdminInventory } from "../../db/admin-economy-repository.js";
-import { getServerEmoji, getFlaticonEmoji } from "../../../averoui/server-emojis.js";
+import { getServerEmoji, getFlaticonEmoji, setServerEmojis } from "../../../averoui/server-emojis.js";
 
 const ITEM_ACTION_CHOICES = [
   { name: "Grant", value: "grant" },
@@ -68,6 +68,7 @@ export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffe
       }
     }
   }
+  setServerEmojis([...byName.values()]);
   return {
     expected: names.length,
     existing: alreadyPresent.length,
