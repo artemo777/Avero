@@ -375,13 +375,16 @@ test("profile command combines wallet and collection data", async () => {
 });
 
 
-test("profile lists all owned badges but displays only the selected medal beside the external identity header", async () => {
+test("profile lists achievement badges and displays the selected enamel icons beside the username", async () => {
   let response;
   const prisma = {
-    currencyAccount: { findUnique: async () => ({ balance: 250 }) },
-    currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }, { itemId: "vault_badge" }] },
-    memberProfile: { findUnique: async () => ({ equippedBadgeItemId: "vault_badge", profileShowcaseBadgeIds: ["vault_badge"] }) },
-    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create },
+    currencyAccount: { findUnique: async () => ({ balance: 250, dailyStreak: 0 }) },
+    currencyPurchase: { findMany: async () => [] },
+    memberProfile: { findUnique: async () => ({ profileShowcaseBadgeIds: ["badge_first_shift", "badge_regular"] }) },
+    memberTitle: { findMany: async () => [
+      { titleId: "badge_first_shift", source: "achievement_badge" },
+      { titleId: "badge_regular", source: "achievement_badge" }
+    ] },
     currencyTransaction: { groupBy: async () => [] }
   };
   await profileCommand.execute({
@@ -393,20 +396,21 @@ test("profile lists all owned badges but displays only the selected medal beside
     editReply: async (payload) => { response = payload; }
   }, { prisma });
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
-  assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   assert.equal(response.files.length, 1);
   assert.equal(response.files[0].name, "profile-card.png");
-  assert.match(panelText(response), /Archive Key/);
+  assert.match(panelText(response), /🌱/);
+  assert.match(panelText(response), /🕹️/);
+  assert.doesNotMatch(panelText(response), /Avero Enamel Pin|Archive Key/);
 });
 
-test("profile shows the equipped collectible medal beside the external identity header", async () => {
+test("profile renders the selected achievement badge beside the username", async () => {
   let response;
   const prisma = {
-    currencyAccount: { findUnique: async () => ({ balance: 250 }) },
-    currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }] },
+    currencyAccount: { findUnique: async () => ({ balance: 250, dailyStreak: 0 }) },
+    currencyPurchase: { findMany: async () => [] },
     guildMemberProgress: { findUnique: async () => null },
-    memberProfile: { findUnique: async () => ({ equippedBadgeItemId: "neon_badge" }) },
-    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create },
+    memberProfile: { findUnique: async () => ({ profileShowcaseBadgeIds: ["badge_first_shift"] }) },
+    memberTitle: { findMany: async () => [{ titleId: "badge_first_shift", source: "achievement_badge" }] },
     currencyTransaction: { groupBy: async () => [] }
   };
   await profileCommand.execute({
@@ -417,12 +421,10 @@ test("profile shows the equipped collectible medal beside the external identity 
     deferReply: async () => {},
     editReply: async (payload) => { response = payload; }
   }, { prisma });
-
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
-  assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   assert.equal(response.files.length, 1);
   assert.equal(response.files[0].name, "profile-card.png");
-  assert.match(panelText(response), /Avero Enamel Pin/);
+  assert.match(panelText(response), /🌱/);
 });
 
 test("profile editor selections persist and refresh accent, banner, frame, decoration, title, and badges", async () => {
