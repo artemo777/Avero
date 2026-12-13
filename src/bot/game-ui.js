@@ -300,8 +300,7 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
   const sectionButtons = pageItems.map((item) => {
     const ownedItem = owned.has(item.id);
     return [
-      button(userId, "item", "Details", item.id + ":" + currentPage + ":shop", ButtonStyle.Secondary),
-      { ...button(userId, "buy", ownedItem ? "Owned" : "Buy", item.id, ownedItem ? ButtonStyle.Secondary : ButtonStyle.Success), disabled: ownedItem }
+      button(userId, "item", ownedItem ? "Details" : "Preview", item.id + ":" + currentPage + ":shop", ButtonStyle.Secondary)
     ];
   });
   const selectMenu = new ActionRowBuilder().addComponents(
@@ -445,12 +444,14 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
   ]);
   const owned = purchases.some((purchase) => purchase.itemId === item.id);
   const colorOptions = [
-    { label: "Violet", value: "9141503", description: "Avero signature purple" },
-    { label: "Ocean", value: "3447003", description: "Cool blue" },
-    { label: "Rose", value: "15548997", description: "Warm pink" },
-    { label: "Mint", value: "5763719", description: "Fresh green" },
-    { label: "Sunset", value: "15105570", description: "Orange and gold" },
-    { label: "Ice", value: "5793266", description: "Pale cyan" }
+    { label: "Violet", value: String(0x8b7cff), description: "Avero signature purple" },
+    { label: "Mint", value: String(0x42d6c5), description: "Fresh teal" },
+    { label: "Sky", value: String(0x65a9ff), description: "Bright blue" },
+    { label: "Coral", value: String(0xff9b70), description: "Warm coral" },
+    { label: "Rose", value: String(0xf078a8), description: "Soft pink" },
+    { label: "Gold", value: String(0xe5c45d), description: "Warm gold" },
+    { label: "Silver", value: String(0x9ba5b4), description: "Cool silver" },
+    { label: "White", value: String(0xffffff), description: "Clean white" }
   ];
   const activeColor = Number.isInteger(selectedColor) && PROFILE_ACCENTS.includes(selectedColor)
     ? selectedColor : (profile?.profileAccentColor ?? PROFILE_ACCENTS[0]);
@@ -488,7 +489,7 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
   const panel = createGamePanel({
     title: flaticonEmoji("document", "📄") + " " + collectibleIcon(item) + " " + item.name,
     eyebrow: "ITEM DETAILS",
-    sections: previewFile ? ["**Live item preview**\nA sample profile card showing this collectible style."] : [],
+    sections: previewFile ? ["**Live preview**\n" + (item.category === "cosmetics" && !owned ? "Choose a colour below to preview the finish before you buy." : "Here is how it looks on a profile card.")] : [],
     sectionThumbnails: previewFile ? [item.category === "cosmetics" && item.animated !== false ? "avero-item-preview.gif" : "avero-item-preview.png"] : [],
     description: "### " + item.rarity + " COLLECTIBLE\n" + item.description + "\n\n" +
       (owned ? "✓ **In your collection**" : "◇ **Not collected yet**") + (equipped ? "\n✦ **Equipped badge**" : "") + (frameEquipped ? "\n▧ **Equipped profile frame**" : "") + (avatarDecorationEquipped ? "\n✧ **Equipped avatar decoration**" : "") +
