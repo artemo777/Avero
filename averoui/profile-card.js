@@ -167,7 +167,7 @@ export async function renderProfileCard({
     ctx.shadowColor = accent;
     ctx.shadowBlur = 12;
     ctx.lineWidth = 3 + (frameSeed % 3);
-    const motif = frameSeed % 5;
+    const motif = frameSeed % 8;
     if (motif === 0) {
       for (const [sx, sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
         const x = avatarX + sx * 116, y = avatarY + sy * 116;
