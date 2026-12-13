@@ -20,7 +20,7 @@ export async function renderAchievementsPage(prisma, guildId, target, controlUse
     getCurrencyPurchases(prisma, guildId, target.id),
     getCurrencyAccount(prisma, guildId, target.id)
   ]);
-  const currentCatalogIds = new Set(SHOP_ITEMS.map((item) => item.id));
+  const currentCatalogIds = new Set(SHOP_ITEMS.filter((item) => !item.hidden).map((item) => item.id));
   const ownedItemIds = [...new Set(purchases.map((purchase) => purchase.itemId))];
   const ownedCount = ownedItemIds.filter((itemId) => currentCatalogIds.has(itemId)).length;
   const collectionSets = buildCollectionSetProgress(ownedItemIds);
