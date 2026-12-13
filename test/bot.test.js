@@ -514,14 +514,17 @@ test("collection atlas panel shows route-linked set progress", async () => {
   const response = await renderCollectionSets({
     currencyPurchase: {
       findMany: async () => [
-        { itemId: "neon_badge" },
-        { itemId: "vault_badge" },
-        { itemId: "avero_relic" }
+        { itemId: "archive_key" },
+        { itemId: "library_card" },
+        { itemId: "field_notebook" }
       ]
     },
+    currencyTransaction: { groupBy: async () => [] },
+    currencyAccount: { findUnique: async () => ({ dailyStreak: 0 }) },
     memberTitle: {
       findUnique: async () => null,
-      create: async ({ data }) => data
+      create: async ({ data }) => data,
+      upsert: async ({ create }) => create
     }
   }, "12345678901234567", "user-1");
   const text = panelText(response);
@@ -543,7 +546,12 @@ test("collection atlas button opens the member's set progress", async () => {
       deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; },
     update: async (payload) => { response = payload; }
   }, {
-    prisma: { currencyPurchase: { findMany: async () => [{ itemId: "moonlit_token" }] } }
+    prisma: {
+      currencyPurchase: { findMany: async () => [{ itemId: "moonlit_token" }] },
+      currencyTransaction: { groupBy: async () => [] },
+      currencyAccount: { findUnique: async () => ({ dailyStreak: 0 }) },
+      memberTitle: { findMany: async () => [], upsert: async ({ create }) => create }
+    }
   });
   assert.equal(handled, true);
   assert.match(panelText(response), /Moonlit Relics/);
