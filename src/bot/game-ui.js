@@ -300,8 +300,7 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
   const sectionButtons = pageItems.map((item) => {
     const ownedItem = owned.has(item.id);
     return [
-      button(userId, "item", "Details", item.id + ":" + currentPage + ":shop", ButtonStyle.Secondary),
-      { ...button(userId, "buy", ownedItem ? "Owned" : "Buy", item.id, ownedItem ? ButtonStyle.Secondary : ButtonStyle.Success), disabled: ownedItem }
+      button(userId, "item", ownedItem ? "Details" : "Preview", item.id + ":" + currentPage + ":shop", ButtonStyle.Secondary)
     ];
   });
   const selectMenu = new ActionRowBuilder().addComponents(
@@ -430,7 +429,7 @@ export async function renderCollectionSets(prisma, guildId, userId, controlUserI
     footer: "COLLECTION ATLAS • GLOBAL PROGRESS",
   }));
 }
-export async function renderItemDetails(prisma, guildId, userId, itemId, page = 0, source = "inventory") {
+export async function renderItemDetails(prisma, guildId, userId, itemId, page = 0, source = "inventory", selectedColor = null) {
   const item = SHOP_ITEMS.find((candidate) => candidate.id === itemId);
   if (!item) return gamePayload(createGamePanel({
     title: flaticonEmoji("warning", "⚠️") + " Collectible unavailable",
@@ -444,6 +443,18 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
     getMemberProfile(prisma, guildId, userId)
   ]);
   const owned = purchases.some((purchase) => purchase.itemId === item.id);
+  const colorOptions = [
+    { label: "Violet", value: String(0x8b7cff), description: "Avero signature purple" },
+    { label: "Mint", value: String(0x42d6c5), description: "Fresh teal" },
+    { label: "Sky", value: String(0x65a9ff), description: "Bright blue" },
+    { label: "Coral", value: String(0xff9b70), description: "Warm coral" },
+    { label: "Rose", value: String(0xf078a8), description: "Soft pink" },
+    { label: "Gold", value: String(0xe5c45d), description: "Warm gold" },
+    { label: "Silver", value: String(0x9ba5b4), description: "Cool silver" },
+    { label: "White", value: String(0xffffff), description: "Clean white" }
+  ];
+  const activeColor = Number.isInteger(selectedColor) && PROFILE_ACCENTS.includes(selectedColor)
+    ? selectedColor : (profile?.profileAccentColor ?? PROFILE_ACCENTS[0]);
   const equipped = owned && (Array.isArray(profile?.profileShowcaseBadgeIds) && profile.profileShowcaseBadgeIds.length
     ? profile.profileShowcaseBadgeIds.includes(item.id)
     : profile?.equippedBadgeItemId === item.id);
@@ -456,7 +467,7 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       const isAnimated = isCosmetic && item.animated !== false;
       const previewOptions = {
         username: "Avero Preview", renderScale: 0.35, previewFrames: 4,
-        title: item.name, accentColor: profile?.profileAccentColor ?? 0x8b7cff,
+        title: item.name, accentColor: activeColor,
         frame: isCosmetic && !AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
         avatarDecoration: isCosmetic && AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
         badges: item.category === "badges" ? [{ name: item.name, png: await renderRegisteredAsset(getCollectibleAssetId(item.id), 64) }] : [],
@@ -469,15 +480,22 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       previewFile = new AttachmentBuilder(previewBuffer, { name: isAnimated ? "avero-item-preview.gif" : "avero-item-preview.png" });
     } catch { previewFile = null; }
   }
+  const cosmeticColorMenu = item.category === "cosmetics" && !owned
+    ? new ActionRowBuilder().addComponents(new StringSelectMenuBuilder()
+      .setCustomId(componentId(userId, "shop_color", item.id + ":" + String(activeColor)))
+      .setPlaceholder("Pick a colour for this cosmetic")
+      .addOptions(colorOptions.map((option) => ({ ...option, default: Number(option.value) === activeColor }))))
+    : null;
   const panel = createGamePanel({
     title: flaticonEmoji("document", "📄") + " " + collectibleIcon(item) + " " + item.name,
     eyebrow: "ITEM DETAILS",
-    sections: previewFile ? ["**Live item preview**\nA sample profile card showing this collectible style."] : [],
+    sections: previewFile ? ["**Live preview**\n" + (item.category === "cosmetics" && !owned ? "Choose a colour below to preview the finish before you buy." : "Here is how it looks on a profile card.")] : [],
     sectionThumbnails: previewFile ? [item.category === "cosmetics" && item.animated !== false ? "avero-item-preview.gif" : "avero-item-preview.png"] : [],
     description: "### " + item.rarity + " COLLECTIBLE\n" + item.description + "\n\n" +
       (owned ? "✓ **In your collection**" : "◇ **Not collected yet**") + (equipped ? "\n✦ **Equipped badge**" : "") + (frameEquipped ? "\n▧ **Equipped profile frame**" : "") + (avatarDecorationEquipped ? "\n✧ **Equipped avatar decoration**" : "") +
       "\n" + flaticonEmoji("payment", "◈") + " Catalog price: **" + item.price.toLocaleString("en-US") + " " + (item.currency === "gems" ? "gems" : "coins") + "**" +
       "\nYour balance: **" + (item.currency === "gems" ? (account?.gemBalance ?? 0) : (account?.balance ?? 0)).toLocaleString("en-US") + " " + (item.currency === "gems" ? "gems" : "coins") + "**",
+    selectMenus: cosmeticColorMenu ? [cosmeticColorMenu] : [],
     footer: "COLLECTIBLE CODE • " + item.id.toUpperCase(),
     color: owned ? THEME.colors.success : THEME.colors.primary,
     buttons: [
@@ -485,7 +503,7 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       ...(owned && item.category === "badges" ? [equipped ? button(userId, "unequip_badge", "Unequip badge", item.id, ButtonStyle.Secondary) : button(userId, "equip_badge", "Equip badge", item.id, ButtonStyle.Success)] :
         owned && AVATAR_DECORATION_IDS.has(item.id) ? [avatarDecorationEquipped ? button(userId, "unequip_avatar_decoration", "Remove avatar deco", item.id, ButtonStyle.Secondary) : button(userId, "equip_avatar_decoration", "Equip avatar deco", item.id, ButtonStyle.Success)] :
         owned && item.category === "cosmetics" ? [frameEquipped ? button(userId, "unequip_frame", "Remove frame", item.id, ButtonStyle.Secondary) : button(userId, "equip_frame", "Use as frame", item.id, ButtonStyle.Success)] :
-        owned ? [] : [button(userId, "buy", "Unlock · " + item.price, item.id, ButtonStyle.Primary)]),
+        owned ? [] : [button(userId, "buy", "Confirm · " + item.price, item.id + ":" + String(activeColor), ButtonStyle.Primary)]),
       ...(source === "shop" ? [] : [button(userId, "shop", "Browse shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))])
     ]
   });
@@ -844,6 +862,13 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       payload = await renderInventory(prisma, interaction.guildId, interaction.user.id, page);
       break;
     }
+    case "shop_color": {
+      const [itemId, colorText] = String(parsed.arg ?? "").split(":");
+      const color = Number(colorText);
+      if (!PROFILE_ACCENTS.includes(color)) return unavailable();
+      payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, itemId, 0, "shop", color);
+      break;
+    }
     case "item": {
       const parts = parsed.arg.split(":");
       const itemId = parts[0];
@@ -1039,12 +1064,18 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       break;
     }
     case "buy": {
-      const item = SHOP_ITEMS.find((candidate) => candidate.id === parsed.arg);
-      if (!item) {
-        await interaction.reply({ content: "That collectible is no longer available.", flags: MessageFlags.Ephemeral });
+      const [itemId, colorText] = String(parsed.arg ?? "").split(":");
+      const item = SHOP_ITEMS.find((candidate) => candidate.id === itemId);
+      const color = Number(colorText);
+      if (!item || (item.category === "cosmetics" && !PROFILE_ACCENTS.includes(color))) {
+        await interaction.reply({ content: "That item or colour option is no longer available. Open its preview again.", flags: MessageFlags.Ephemeral });
         return true;
       }
-      payload = renderBuy(await purchaseCurrencyItem(prisma, interaction.guildId, interaction.user.id, item.id, item.price, { currency: item.currency ?? "coins" }), item, interaction.user.id);
+      const result = await purchaseCurrencyItem(prisma, interaction.guildId, interaction.user.id, item.id, item.price, { currency: item.currency ?? "coins" });
+      if (result.purchased && item.category === "cosmetics") {
+        await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileAccentColor: color });
+      }
+      payload = renderBuy(result, item, interaction.user.id);
       break;
     }
     case "mine_start": {

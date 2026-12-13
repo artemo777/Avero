@@ -120,6 +120,6 @@ test("unowned item details ignore stale equipped profile references", async () =
     const json = panel(await renderItemDetails(prisma, "guild-1", "user-1", entry.itemId, 0));
     assert.match(allText(json), /Not collected yet/);
     assert.doesNotMatch(allText(json), entry.label);
-    assert.ok(buttons(json).some((button) => button.custom_id === "avero|user-1|buy|" + entry.itemId));
+    assert.ok(buttons(json).some((button) => button.custom_id.startsWith("avero|user-1|buy|" + entry.itemId + ":")));
   }
 });
