@@ -75,7 +75,7 @@ test("shop stays within Discord container limits across paginated item cards", a
   assert.ok(categoryRow, "shop must show a category selection menu");
   assert.equal(categoryRow.components[0].placeholder, "Browse shop categories");
   assert.deepEqual(categoryRow.components[0].options.map((option) => option.value), ["all", "featured", "cosmetics", "tools", "coins", "gems"]);
-  assert.ok(response.files.every((file) => file.name.startsWith("avero-collectible-") && file.name.endsWith(".png")));
+  assert.ok(response.files.every((file) => file.name.startsWith("avero-collectible-") && file.name.endsWith(".gif")));
   assert.equal(buttons(json).some((entry) => entry.custom_id.includes("vault_badge")), false);
   assert.equal(buttons(json).some((entry) => entry.custom_id.includes("neon_badge")), false);
   assert.equal(new Set(componentIds).size, componentIds.length, "shop must never send duplicate component custom IDs");
