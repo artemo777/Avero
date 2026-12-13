@@ -137,7 +137,13 @@ client.on(Events.MessageCreate, async (message) => {
 client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.isButton() && interaction.customId.startsWith("avero-rep|")) {
     try {
-      await handleReputationComponent(interaction, getPrismaClient());
+      const action = interaction.customId.split("|")[1];
+      // The negative-vote action opens a modal and must remain the initial response.
+      // Other reputation buttons can be acknowledged before any member/SQLite lookups.
+      const componentInteraction = action === "negative"
+        ? interaction
+        : await acknowledgeComponentUpdate(interaction);
+      await handleReputationComponent(componentInteraction, getPrismaClient());
     } catch (error) {
       console.error("Reputation component failed:", error);
       const payload = { content: "Avero couldn't process that reputation action. Please try again.", flags: MessageFlags.Ephemeral };
@@ -149,19 +155,29 @@ client.on(Events.InteractionCreate, async (interaction) => {
   if (interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isUserSelectMenu() || interaction.isChannelSelectMenu()) {
     if (interaction.isButton() && interaction.customId.startsWith("avero-ask|")) {
       try {
+        const acknowledgedInteraction = await acknowledgeComponentUpdate(interaction);
         const prisma = getPrismaClient();
         const settings = await getGuildSettings(prisma, interaction.guildId);
-        await handleMoneyRequestButton(interaction, prisma, settings);
+        await handleMoneyRequestButton(acknowledgedInteraction, prisma, settings);
       } catch (error) {
         console.error("Money request response failed:", error);
-        await interaction.reply({ content: "Avero could not process that request. Please try again.", flags: MessageFlags.Ephemeral }).catch(() => {});
+        const payload = { content: "Avero could not process that request. Please try again.", flags: MessageFlags.Ephemeral };
+        if (interaction.deferred) await interaction.followUp(payload).catch(() => {});
+        else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
+        else await interaction.reply(payload).catch(() => {});
       }
       return;
     }
     if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isUserSelectMenu() || interaction.isChannelSelectMenu()) &&
         interaction.customId.startsWith("avero-config-select|")) {
       try {
-        await handleConfigSelect(interaction, getPrismaClient());
+        const [, action, extra] = interaction.customId.split("|");
+        const opensModal = (action === "bonus-role" && extra === "edit") ||
+          action === "reaction-user-paste" || action === "reaction-paste";
+        const componentInteraction = opensModal
+          ? interaction
+          : await acknowledgeComponentUpdate(interaction);
+        await handleConfigSelect(componentInteraction, getPrismaClient());
       } catch (error) {
         console.error("Reaction perk selection failed (guild: " + interaction.guildId + "):", error);
         const payload = { content: "Avero couldn't save that reaction perk. Please try again.", flags: MessageFlags.Ephemeral };
@@ -171,7 +187,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
     if (interaction.isButton() && interaction.customId.startsWith("avero-autoresponder|")) {
-      try { await handleAutoresponderPanelButton(interaction, getPrismaClient()); }
+      try {
+        const action = interaction.customId.slice("avero-autoresponder|".length).split("|")[0];
+        const opensModal = action === "add" || action === "milestone-add";
+        const componentInteraction = opensModal || action === "refresh"
+          ? interaction
+          : await acknowledgeComponentUpdate(interaction);
+        await handleAutoresponderPanelButton(componentInteraction, getPrismaClient());
+      }
       catch (error) {
         console.error("Autoresponder panel button failed:", error);
         const payload = { content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't process that autoresponder action.", flags: MessageFlags.Ephemeral };
@@ -181,7 +204,16 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
     if ((interaction.isStringSelectMenu()) && interaction.customId.startsWith("avero-autoresponder|")) {
-      try { await handleAutoresponderPanelSelect(interaction, getPrismaClient()); }
+      try {
+        const [, kind] = interaction.customId.slice("avero-autoresponder|".length).split("|");
+        const selected = interaction.values?.[0];
+        const opensModal = (kind === "rule-do" && ["edit", "advanced", "filters"].includes(selected)) ||
+          (kind === "milestone-do" && selected === "edit");
+        const componentInteraction = opensModal
+          ? interaction
+          : await acknowledgeComponentUpdate(interaction);
+        await handleAutoresponderPanelSelect(componentInteraction, getPrismaClient());
+      }
       catch (error) {
         console.error("Autoresponder panel selection failed:", error);
         const payload = { content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't process that autoresponder selection.", flags: MessageFlags.Ephemeral };
@@ -246,7 +278,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } catch (error) {
       console.error("Reputation modal failed:", error);
       const payload = { content: error instanceof RangeError || error instanceof TypeError ? error.message : "Avero couldn't save that reputation vote.", flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;
@@ -318,7 +351,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
       ? await acknowledgeProfileCommand(interaction, MessageFlags.IsComponentsV2)
       : interaction.commandName === "profile-edit"
         ? await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral)
-        : interaction;
+        : interaction.commandName === "rep"
+          ? await acknowledgeProfileCommand(interaction, interaction.options.getSubcommand() === "give" ? MessageFlags.Ephemeral : undefined)
+          : interaction;
 
     // Database-backed commands receive a shared Prisma client. Keep this explicit so newly added economy/profile commands cannot silently miss injection.
     const needsDatabase = !["ping", "help", "ai"].includes(interaction.commandName);
