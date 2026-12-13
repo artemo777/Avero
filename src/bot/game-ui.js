@@ -459,7 +459,7 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
         title: item.name, accentColor: 0x8b7cff,
         frame: isCosmetic && !AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
         avatarDecoration: isCosmetic && AVATAR_DECORATION_IDS.has(item.id) ? item.id : null,
-        badges: item.category === "badges" ? [{ name: item.name, icon: item.icon }] : [],
+        badges: item.category === "badges" ? [{ name: item.name, png: await renderRegisteredAsset(getCollectibleAssetId(item.id), 64) }] : [],
         coins: 1200, collectionCount: 8, gamesPlayed: 24, dailyStreak: 3
       };
       const previewBuffer = isCosmetic
