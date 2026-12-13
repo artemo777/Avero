@@ -290,11 +290,14 @@ export async function renderProfileCard({
   if (showIdentity) {
     ctx.fillStyle = "#f7f8fc";
     const safeName = String(username).slice(0, 48);
-    ctx.font = "700 " + fitText(ctx, safeName, 760, 58) + "px sans-serif";
+    const visibleBadges = badges.slice(0, 5);
+    const badgeSpace = visibleBadges.length ? visibleBadges.length * 38 + (visibleBadges.length - 1) * 9 + 18 : 0;
+    const nameWidth = Math.max(180, WIDTH - textX - 70 - badgeSpace);
+    ctx.font = "700 " + fitText(ctx, safeName, nameWidth, 58) + "px sans-serif";
     ctx.textBaseline = "alphabetic";
-    ctx.fillText(safeName, textX, 220, 760);
-    let badgeX = textX + Math.min(ctx.measureText(safeName).width, 690) + 18;
-    for (const badge of badges.slice(0, 5)) {
+    ctx.fillText(safeName, textX, 220, nameWidth);
+    let badgeX = textX + Math.min(ctx.measureText(safeName).width, nameWidth) + 18;
+    for (const badge of visibleBadges) {
       try {
         const icon = await loadImage(Buffer.from(badge.png ?? badge.asset));
         const iconSize = 38;
