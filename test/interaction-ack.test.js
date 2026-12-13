@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { acknowledgeComponentUpdate } from "../src/bot/interaction-ack.js";
+import { acknowledgeComponentUpdate, acknowledgeProfileCommand } from "../src/bot/interaction-ack.js";
 
 test("component interactions are acknowledged before work and map updates to edits", async () => {
   const calls = [];
@@ -28,4 +28,27 @@ test("component interactions are acknowledged before work and map updates to edi
 
 test("component acknowledgement rejects missing interaction objects", async () => {
   await assert.rejects(acknowledgeComponentUpdate(null), /component interaction/);
+});
+
+test("profile command is acknowledged before work and prevents duplicate deferral", async () => {
+  const calls = [];
+  const interaction = {
+    deferred: false,
+    replied: false,
+    async deferReply(options) { calls.push(["deferReply", options]); this.deferred = true; },
+    async editReply(payload) { calls.push(["editReply", payload]); },
+    async followUp(payload) { calls.push(["followUp", payload]); },
+    async reply(payload) { calls.push(["reply", payload]); }
+  };
+  const flags = 64;
+  const acknowledged = await acknowledgeProfileCommand(interaction, flags);
+  await acknowledged.deferReply();
+  await acknowledged.reply({ content: "private validation" });
+  await acknowledged.editReply({ content: "success" });
+  assert.deepEqual(calls, [
+    ["deferReply", { flags }],
+    ["editReply", { content: "private validation" }],
+    ["editReply", { content: "success" }]
+  ]);
+  assert.equal(acknowledged.deferred, true);
 });
