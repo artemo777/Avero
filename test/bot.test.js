@@ -396,7 +396,7 @@ test("profile lists selected badge count while rendering its PNG icon beside the
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   assert.equal(response.files.length, 1);
   assert.equal(response.files[0].name, "profile-card.png");
-  assert.match(panelText(response), /1\\/5 badge icons shown/);
+  assert.match(panelText(response), /1\/5 badge icons shown/);
 });
 
 test("profile shows the equipped collectible badge icon beside the member name", async () => {
@@ -422,7 +422,7 @@ test("profile shows the equipped collectible badge icon beside the member name",
   assert.ok(response.components[0].toJSON().components.some((component) => component.type === 12));
   assert.equal(response.files.length, 1);
   assert.equal(response.files[0].name, "profile-card.png");
-  assert.match(panelText(response), /1\\/5 badge icons shown/);
+  assert.match(panelText(response), /1\/5 badge icons shown/);
 });
 
 test("profile editor selections persist and refresh accent, banner, frame, decoration, title, and badges", async () => {
