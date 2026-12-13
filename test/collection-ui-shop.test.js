@@ -15,16 +15,23 @@ function fakePrisma(itemIds = [], balance = 800) {
         ? { itemId: where.guildId_userId_itemId.itemId } : null
     },
     currencyAccount: {
-      findUnique: async () => ({ balance })
+      findUnique: async () => ({ balance, dailyStreak: 0 })
     },
+    currencyTransaction: { groupBy: async () => [] },
     memberProfile: {
       findUnique: async () => null
     },
     memberTitle: {
       records: new Map(),
+      findMany: async () => [...prisma.memberTitle.records.values()],
       findUnique: async ({ where }) => {
         const key = where.guildId_userId_titleId.titleId;
         return prisma.memberTitle.records.get(key) ?? null;
+      },
+      upsert: async ({ create }) => {
+        const row = { ...create };
+        prisma.memberTitle.records.set(create.titleId, row);
+        return row;
       },
       create: async ({ data }) => {
         const row = { ...data, titleId: data.titleId };
@@ -48,12 +55,12 @@ function buttons(json) {
   return json.components.filter((component) => component.type === 1).flatMap((row) => row.components);
 }
 
-test("unowned item detail offers a direct unlock action", async () => {
+test("retired badge detail is archived and cannot be purchased", async () => {
   const response = await renderItemDetails(fakePrisma([], 500), "guild-1", "user-1", "vault_badge", 0);
   const json = panel(response);
-  assert.match(allText(json), /Not collected yet/);
-  assert.match(allText(json), /300 coins/);
-  assert.ok(buttons(json).some((entry) => entry.custom_id === "avero|user-1|buy|vault_badge"));
+  assert.match(allText(json), /Legacy collectible archived/);
+  assert.doesNotMatch(allText(json), /300 coins/);
+  assert.equal(buttons(json).some((entry) => entry.custom_id === "avero|user-1|buy|vault_badge"), false);
 });
 
 test("shop stays within Discord container limits across paginated item cards", async () => {
@@ -67,10 +74,10 @@ test("shop stays within Discord container limits across paginated item cards", a
   const categoryRow = json.components.find((component) => component.type === 1 && component.components.some((child) => child.type === 3));
   assert.ok(categoryRow, "shop must show a category selection menu");
   assert.equal(categoryRow.components[0].placeholder, "Browse shop categories");
-  assert.deepEqual(categoryRow.components[0].options.map((option) => option.value), ["all", "featured", "cosmetics", "badges", "tools", "coins", "gems"]);
+  assert.deepEqual(categoryRow.components[0].options.map((option) => option.value), ["all", "featured", "cosmetics", "tools", "coins", "gems"]);
   assert.ok(response.files.every((file) => file.name.startsWith("avero-collectible-") && file.name.endsWith(".png")));
-  assert.ok(buttons(json).some((entry) => entry.custom_id === "avero|user-1|item|vault_badge:0:shop"));
-  assert.ok(buttons(json).find((entry) => entry.custom_id === "avero|user-1|buy|neon_badge").disabled);
+  assert.equal(buttons(json).some((entry) => entry.custom_id.includes("vault_badge")), false);
+  assert.equal(buttons(json).some((entry) => entry.custom_id.includes("neon_badge")), false);
   assert.equal(new Set(componentIds).size, componentIds.length, "shop must never send duplicate component custom IDs");
   assert.ok(json.components.every((component) => component.type !== 12));
   assert.ok(json.components.length <= 10, "shop panel must stay within Discord container component limits");
@@ -89,18 +96,18 @@ test("shop stays within Discord container limits across paginated item cards", a
 });
 
 test("inventory displays catalog values and compact separators", async () => {
-  const response = await renderInventory(fakePrisma(["neon_badge", "vault_badge"]), "guild-1", "user-1");
+  const response = await renderInventory(fakePrisma(["archive_key", "library_card"]), "guild-1", "user-1");
   const json = panel(response);
-  assert.match(allText(json), /Total Market Value:\*\* 450/);
-  assert.match(allText(json), /Page Market Value:\*\* 450/);
+  assert.match(allText(json), /Total Market Value:\*\* 350/);
+  assert.match(allText(json), /Page Market Value:\*\* 350/);
   assert.ok(json.components.some((component) => component.type === 14));
 });
 
 test("inventory reports coin and gem market values separately", async () => {
-  const response = await renderInventory(fakePrisma(["neon_badge", "pixel_wings"]), "guild-1", "user-1");
+  const response = await renderInventory(fakePrisma(["archive_key", "pixel_wings"]), "guild-1", "user-1");
   const text = allText(panel(response));
-  assert.ok(text.includes("**Total Market Value:** 150 coins · 12 gems"));
-  assert.ok(text.includes("**Page Market Value:** 150 coins · 12 gems"));
+  assert.ok(text.includes("**Total Market Value:** 0 coins · 18 gems"));
+  assert.ok(text.includes("**Page Market Value:** 0 coins · 18 gems"));
 });
 
 test("balance uses the same compact V2 container style", async () => {
