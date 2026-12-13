@@ -1,12 +1,7 @@
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { loadRegisteredAsset } from "./asset-loader.js";
 
-export const PROFILE_ACCENT_PRESETS = Object.freeze([
-  "aurora", "glacier", "ember", "orchid", "verdant", "solar",
-  "amethyst", "ocean", "rose", "cobalt", "mint", "gold",
-  "twilight", "frost", "coral", "jade", "violet", "crimson",
-  "sky", "champagne", "lagoon", "lavender", "graphite", "pearl"
-]);
+export const PROFILE_ACCENT_PRESETS = Object.freeze(["violet","mint","sky","coral","rose","gold","graphite","pearl","amethyst","glacier","lagoon","orchid","citron","verdant","ruby","sapphire","lilac","blush","jade","amber","azure","wisteria","ice","bronze"]);
 
 export async function renderProfileAccentEmoji(index, size = 128) {
   if (!Number.isSafeInteger(index) || index < 0 || index >= PROFILE_ACCENT_PRESETS.length) {
