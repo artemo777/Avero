@@ -167,7 +167,7 @@ test("profile rendering keeps a legacy equipped badge when the showcase array is
     .filter((component) => component.type === 10)
     .map((component) => component.content).join("\\n");
   assert.match(content, /1\/5 badge icons shown/);
-  assert.doesNotMatch(content, /Showcased badges.*Avero Enamel Pin/);
+  assert.doesNotMatch(content, /Showcased badges.*Circuit Vanguard/);
 });
 
 
