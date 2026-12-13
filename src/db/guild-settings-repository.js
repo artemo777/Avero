@@ -49,7 +49,7 @@ function validateSettings(input) {
   }
   return data;
 }
-const SETTINGS_CACHE_TTL_MS = 5000;
+const SETTINGS_CACHE_TTL_MS = 60_000;
 const settingsCaches = new WeakMap();
 
 function getSettingsCache(prisma) {
@@ -59,6 +59,12 @@ function getSettingsCache(prisma) {
     settingsCaches.set(prisma, cache);
   }
   return cache;
+}
+
+export async function warmGuildSettingsCache(prisma, guildIds) {
+  const uniqueGuildIds = [...new Set(guildIds)].filter((guildId) => typeof guildId === "string");
+  await Promise.all(uniqueGuildIds.map((guildId) => getGuildSettings(prisma, guildId)));
+  return uniqueGuildIds.length;
 }
 
 export async function getGuildSettings(prisma, guildId) {
