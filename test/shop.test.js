@@ -81,12 +81,13 @@ test("shop paginates compact category sections and keeps controls within Discord
   const response = await renderShop(createFakePrisma(500), "guild-1", "user-1");
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const panel = response.components[0].toJSON();
-  const firstPageItems = SHOP_ITEMS.slice(0, 3);
+  const visibleShopItems = SHOP_ITEMS.filter((item) => !item.hidden);
+  const firstPageItems = visibleShopItems.slice(0, 3);
   assert.equal(panel.components.filter((component) => component.type === 9).length, firstPageItems.length);
   assert.match(panelText(response), /SHOP \/ ALL ITEMS/);
   assert.match(panelText(response), /VIRTUAL ITEMS ONLY/);
   for (const item of firstPageItems) assert.match(panelText(response), new RegExp(item.name));
-  for (const item of SHOP_ITEMS.slice(3, 6)) assert.doesNotMatch(panelText(response), new RegExp(item.name));
+  for (const item of visibleShopItems.slice(3, 6)) assert.doesNotMatch(panelText(response), new RegExp(item.name));
   const rows = panel.components.filter((component) => component.type === 1);
   assert.equal(rows.length, firstPageItems.length + 2, "item controls, category selector, and navigation");
   const countNested = (component) => 1 + (component.components ?? []).reduce((sum, child) => sum + countNested(child), 0) + (component.accessory ? countNested(component.accessory) : 0);
@@ -105,7 +106,7 @@ test("shop paginates compact category sections and keeps controls within Discord
 
   const secondResponse = await renderShop(createFakePrisma(500), "guild-1", "user-1", 1);
   const secondPanel = secondResponse.components[0].toJSON();
-  for (const item of SHOP_ITEMS.slice(3, 6)) assert.match(panelText(secondResponse), new RegExp(item.name));
+  for (const item of visibleShopItems.slice(3, 6)) assert.match(panelText(secondResponse), new RegExp(item.name));
   assert.equal(secondPanel.components.filter((component) => component.type === 9).length, 3);
   assert.ok(secondPanel.components.length <= 10, "second shop page stays within Discord's container component limit");
   assert.ok(secondPanel.components.some((component) => component.type === 1 && component.components.some((button) => button.custom_id === "avero|user-1|shop_page|all:0")));
@@ -162,7 +163,7 @@ test("every shop SVG can be rendered into a Discord-ready PNG", async () => {
 test("purchase deducts coins once and writes both inventory and ledger entries", async () => {
   const prisma = createFakePrisma(500);
   const now = new Date("2026-10-28T12:00:00.000Z");
-  const item = SHOP_ITEMS[0];
+  const item = SHOP_ITEMS.find((entry) => !entry.hidden);
   const result = await purchaseCurrencyItem(prisma, "lightx", "user-1", item.id, item.price, { now });
 
   assert.equal(result.purchased, true);
@@ -227,7 +228,7 @@ test("inventory displays owned collectibles and handles an empty collection", as
   };
 
   await inventoryCommand.execute(interaction, { prisma });
-  assert.match(panelText(replies[0]), /Avero Enamel Pin/);
+  assert.match(panelText(replies[0]), /Avero Hoodie/);
 
   const emptyInteraction = {
     ...interaction,
@@ -271,9 +272,10 @@ test("buy autocomplete exposes the full catalog and filters beyond Discord's 25-
     options: { getFocused: () => "" },
     async respond(choices) { allChoices.push(...choices); }
   });
-  assert.equal(allChoices.length, Math.min(25, SHOP_ITEMS.length));
-  assert.ok(allChoices.every((choice) => SHOP_ITEMS.some((item) => item.id === choice.value)));
-  const remainingItems = SHOP_ITEMS.filter((item) => !allChoices.some((choice) => choice.value === item.id));
+  const visibleItems = SHOP_ITEMS.filter((item) => !item.hidden);
+  assert.equal(allChoices.length, Math.min(25, visibleItems.length));
+  assert.ok(allChoices.every((choice) => visibleItems.some((item) => item.id === choice.value)));
+  const remainingItems = visibleItems.filter((item) => !allChoices.some((choice) => choice.value === item.id));
   assert.ok(remainingItems.length <= Math.max(0, SHOP_ITEMS.length - 25), "all catalog items beyond Discord’s 25-choice cap remain searchable");
   for (const item of remainingItems) {
     let exactMatches;
@@ -292,7 +294,7 @@ test("buy autocomplete exposes the full catalog and filters beyond Discord's 25-
   });
   assert.ok(filteredChoices.length > 0);
   assert.ok(filteredChoices.length <= 25);
-  assert.ok(filteredChoices.every((choice) => SHOP_ITEMS.find((item) => item.id === choice.value)?.currency === "gems"));
+  assert.ok(filteredChoices.every((choice) => visibleItems.find((item) => item.id === choice.value)?.currency === "gems"));
 });
 
 
