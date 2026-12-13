@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MessageFlags } from "discord.js";
 import { achievementsCommand, renderAchievementsPage } from "../src/bot/commands/achievements.js";
+import { SHOP_ITEMS } from "../src/bot/shop-catalog.js";
 function panelText(response) { return response.components[0].toJSON().components.filter((item) => item.type === 10).map((item) => item.content).join("\n"); }
 function panelRows(response) { return response.components[0].toJSON().components.filter((item) => item.type === 1); }
 
