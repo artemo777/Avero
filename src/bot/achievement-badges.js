@@ -46,9 +46,13 @@ export async function syncAchievementBadges(prisma, userId, metrics = {}) {
       const existingIds = new Set(existing.map((entry) => entry.titleId));
       for (const badge of unlocked) {
         if (existingIds.has(badge.id)) continue;
-        await tx.memberTitle.create({
-          data: { guildId, userId, titleId: badge.id, source: "achievement_badge" }
-        });
+        const where = { guildId_userId_titleId: { guildId, userId, titleId: badge.id } };
+        const data = { guildId, userId, titleId: badge.id, source: "achievement_badge" };
+        if (typeof tx.memberTitle.upsert === "function") {
+          await tx.memberTitle.upsert({ where, create: data, update: {} });
+        } else {
+          await tx.memberTitle.create({ data });
+        }
       }
       return;
     }
