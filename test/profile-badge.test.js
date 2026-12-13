@@ -6,7 +6,7 @@ import { renderItemDetails } from "../src/bot/game-ui.js";
 function fakePrisma({ earned = [], profile = null } = {}) {
   let savedProfile = profile;
   const earnedIds = new Set(earned);
-  return {
+  const prisma = {
     $transaction: async (callback) => callback(prisma),
     memberTitle: {
       findUnique: async ({ where }) => earnedIds.has(where.guildId_userId_titleId.titleId)
@@ -22,6 +22,7 @@ function fakePrisma({ earned = [], profile = null } = {}) {
     },
     get savedProfile() { return savedProfile; }
   };
+  return prisma;
 }
 
 test("badge equip requires an earned achievement and saves the selected badge", async () => {
