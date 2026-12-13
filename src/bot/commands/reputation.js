@@ -5,23 +5,24 @@ import {
 import {
   giveReputation, getReputationSummary, getReputationHistory
 } from "../../db/reputation-repository.js";
-import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
+import { getServerEmoji } from "../../../averoui/server-emojis.js";
 
 const DARK = 0x343840;
 const fmt = (value) => Number(value ?? 0).toLocaleString("en-US");
 const repId = (action, targetId = "") => ["avero-rep", action, targetId].filter(Boolean).join("|");
+const repEmoji = (purpose, fallback) => getServerEmoji(purpose, fallback);
 
 function profilePayload(target, summary, note = "") {
   const embed = new EmbedBuilder()
     .setColor(DARK)
-    .setAuthor({ name: getFlaticonEmoji("heart", "♥") + " AVERO • REPUTATION" })
+    .setAuthor({ name: repEmoji("reputation", "♥") + " AVERO • REPUTATION" })
     .setTitle((target.globalName ?? target.username) + "'s reputation")
     .setDescription([
       note,
       "**" + fmt(summary.net) + "** net reputation",
       "",
-      getFlaticonEmoji("thumbs-up", "🟩") + " Positive received: **" + fmt(summary.positive) + "**",
-      getFlaticonEmoji("warning", "🟥") + " Negative received: **" + fmt(summary.negative) + "**",
+      repEmoji("reputation-positive", "🟩") + " Positive received: **" + fmt(summary.positive) + "**",
+      repEmoji("reputation-negative", "🟥") + " Negative received: **" + fmt(summary.negative) + "**",
       "Total votes: **" + fmt(summary.total) + "**"
     ].filter(Boolean).join("\n"))
     .setThumbnail(target.displayAvatarURL({ size: 128 }))
@@ -36,13 +37,13 @@ function profilePayload(target, summary, note = "") {
 
 function historyPayload(target, history) {
   const lines = history.length ? history.map((vote) =>
-    (vote.value > 0 ? getFlaticonEmoji("thumbs-up", "🟩") + " **+1**" : getFlaticonEmoji("warning", "🟥") + " **−1**") +
+    (vote.value > 0 ? repEmoji("reputation-positive", "🟩") + " **+1**" : repEmoji("reputation-negative", "🟥") + " **−1**") +
     " from <@" + vote.giverId + ">" +
     (vote.reason ? " — " + vote.reason : "") +
     " · <t:" + Math.floor(vote.createdAt.getTime() / 1000) + ":R>"
   ) : ["No reputation activity yet."];
   return {
-    embeds: [new EmbedBuilder().setColor(DARK).setAuthor({ name: getFlaticonEmoji("heart", "♥") + " AVERO • REPUTATION HISTORY" })
+    embeds: [new EmbedBuilder().setColor(DARK).setAuthor({ name: repEmoji("reputation", "♥") + " AVERO • REPUTATION HISTORY" })
       .setTitle((target.globalName ?? target.username) + "'s recent reputation")
       .setDescription(lines.join("\n").slice(0, 4000))
       .setFooter({ text: "Showing the latest " + history.length + " reputation votes" })],
@@ -73,8 +74,8 @@ async function getTargetUser(interaction, optionName = "member") {
 function reputationConfirmation(giver, target, value, reason = null) {
   const positive = value > 0;
   return { embeds: [new EmbedBuilder().setColor(positive ? 0x38b779 : 0xc65c67)
-    .setAuthor({ name: (positive ? getFlaticonEmoji("heart", "♥") : getFlaticonEmoji("warning", "⚠️")) + " AVERO • REPUTATION UPDATE" })
-    .setTitle((positive ? getFlaticonEmoji("thumbs-up", "✓") : getFlaticonEmoji("warning", "⚠️")) + " " + (positive ? "Reputation awarded" : "Reputation recorded"))
+    .setAuthor({ name: (positive ? repEmoji("reputation", "♥") : repEmoji("reputation-negative", "⚠️")) + " AVERO • REPUTATION UPDATE" })
+    .setTitle((positive ? repEmoji("reputation-positive", "✓") : repEmoji("reputation-negative", "⚠️")) + " " + (positive ? "Reputation awarded" : "Reputation recorded"))
     .setDescription((positive ? "A positive reputation point has been awarded to " : "A negative reputation point has been recorded for ") + target + ".")
     .addFields(
       { name: "Given by", value: giver.toString(), inline: true },
@@ -121,17 +122,22 @@ export const reputationCommand = Object.freeze({
       return;
     }
     const action = interaction.options.getSubcommand();
+    // /rep give is private; profile and history remain public. The dispatcher
+    // also acknowledges these before its guild-settings lookup, so this is
+    // idempotent when invoked through the live bot.
+    await interaction.deferReply({ flags: action === "give" ? MessageFlags.Ephemeral : undefined });
     if (action === "profile") {
       const target = await getTargetUser(interaction);
-      if (target.id !== interaction.user.id && !await interaction.guild.members.fetch(target.id).catch(() => null)) throw new RangeError("That account is not a member of this server.");
-      await interaction.deferReply();
+      if (target.id !== interaction.user.id && !await interaction.guild.members.fetch(target.id).catch(() => null)) {
+        await interaction.editReply({ content: "That account is not a member of this server." });
+        return;
+      }
       await showProfile(interaction, prisma, target);
       return;
     }
     if (action === "give") {
       let target;
       try {
-        // Accept either the member picker or the documented user_id fallback.
         target = await getTargetUser(interaction);
       } catch (error) {
         if (error instanceof RangeError || error instanceof TypeError) {
@@ -142,16 +148,15 @@ export const reputationCommand = Object.freeze({
       }
       const targetMember = await interaction.guild.members.fetch(target.id).catch(() => null);
       if (!targetMember) {
-        await interaction.reply({ content: "That account is not a member of this server.", flags: MessageFlags.Ephemeral });
+        await interaction.editReply({ content: "That account is not a member of this server." });
         return;
       }
       if (targetMember.user.bot) {
-        await interaction.reply({ content: "Bots cannot receive reputation.", flags: MessageFlags.Ephemeral });
+        await interaction.editReply({ content: "Bots cannot receive reputation." });
         return;
       }
       const type = interaction.options.getString("type");
       const value = type === "positive" ? 1 : -1;
-      await interaction.deferReply();
       let result;
       try {
         result = await giveReputation(prisma, {
@@ -160,13 +165,13 @@ export const reputationCommand = Object.freeze({
         });
       } catch (error) {
         if (error instanceof RangeError || error instanceof TypeError) {
-          await interaction.reply({ content: error.message, flags: MessageFlags.Ephemeral });
+          await interaction.editReply({ content: error.message });
           return;
         }
         throw error;
       }
       if (!result.ok) {
-        await interaction.editReply({ content: "You've already given reputation recently. You can vote again <t:" + Math.floor(result.retryAt.getTime() / 1000) + ":R>.", flags: MessageFlags.Ephemeral });
+        await interaction.editReply({ content: "You've already given reputation recently. You can vote again <t:" + Math.floor(result.retryAt.getTime() / 1000) + ":R>." });
         return;
       }
       await interaction.editReply(reputationConfirmation(interaction.user, target, value, interaction.options.getString("reason")));
@@ -174,11 +179,9 @@ export const reputationCommand = Object.freeze({
     }
     if (action === "history") {
       const target = await getTargetUser(interaction);
-      await interaction.deferReply();
       await interaction.editReply(historyPayload(target, await getReputationHistory(prisma, interaction.guildId, target.id)));
       return;
     }
-
   }
 });
 
@@ -206,7 +209,7 @@ export async function handleReputationPrefix(message, prisma) {
       return true;
     }
     await message.reply({
-      content: (value > 0 ? "🟩 " : "🟥 ") + message.author + " gave " + (value > 0 ? "positive" : "negative") +
+      content: (value > 0 ? repEmoji("reputation-positive", "🟩") + " " : repEmoji("reputation-negative", "🟥") + " ") + message.author + " gave " + (value > 0 ? "positive" : "negative") +
         " reputation to " + member + "." + (value < 0 ? "\nReason: " + reason : ""),
       allowedMentions: { users: [message.author.id, member.id] }
     });
@@ -263,20 +266,24 @@ export async function handleReputationComponent(interaction, prisma) {
 export async function handleReputationModal(interaction, prisma) {
   const [, action, targetId] = interaction.customId.split("|");
   if (action !== "negative-submit") return false;
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   const reason = interaction.fields.getTextInputValue("reason");
   const targetMember = await interaction.guild.members.fetch(targetId);
   if (targetMember.user.bot) {
-    await interaction.reply({ content: "Bots cannot receive reputation.", flags: MessageFlags.Ephemeral });
+    await interaction.editReply({ content: "Bots cannot receive reputation." });
     return true;
   }
   const result = await giveReputation(prisma, {
     guildId: interaction.guildId, giverId: interaction.user.id, receiverId: targetId, value: -1, reason
   });
   if (!result.ok) {
-    await interaction.reply({ content: "You've already given reputation recently. You can vote again <t:" + Math.floor(result.retryAt.getTime() / 1000) + ":R>.", flags: MessageFlags.Ephemeral });
+    await interaction.editReply({ content: "You've already given reputation recently. You can vote again <t:" + Math.floor(result.retryAt.getTime() / 1000) + ":R>." });
     return true;
   }
   const target = await resolveUser(interaction, targetId);
-  await interaction.reply({ content: "🟥 Negative reputation recorded for " + target + ". Reason: " + reason, allowedMentions: { users: [targetId] } });
+  await interaction.editReply({
+    content: repEmoji("reputation-negative", "🟥") + " Negative reputation recorded for " + target + ". Reason: " + reason,
+    allowedMentions: { users: [targetId] }
+  });
   return true;
 }
