@@ -16,7 +16,7 @@ function fakePrisma() {
       }
     }),
     reputationVote: {
-      groupBy: async () => []
+      groupBy: async () => [{ value: 1, _count: { _all: 1 } }]
     }
   };
 }
