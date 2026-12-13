@@ -78,6 +78,7 @@ The assistant receives the member's question and Avero's public command catalogu
 - `/rep history [member]` — view the latest reputation activity.
 - `+rep @member` / `-rep @member reason` — quick positive and negative prefix commands. Each member can give one reputation vote per 24 hours per server; self-votes and bot targets are blocked.
 - `/achievements [member]` — tracks twelve global activity, game, coin, and collection milestones. No extra coin rewards are minted.
+- `/leaderboard [category]` — global rankings for richest members, lifetime work shifts, games played, game wins, and achievements earned; switch categories and paginate from the panel.
 - `/collections [member]` — view three themed collectible sets (Archive Protocol, Neon Circuit, Moonlit Relics), their matching expedition routes, completion progress, and cosmetic set titles.
 - `/balance` — shows your global Avero coin balance.
 - `/daily` — claims 100 coins once per 24-hour cooldown.
