@@ -33,13 +33,13 @@ export const SCAVENGE_ROUTES = Object.freeze([
     id: "archive",
     name: "Old Server Archive",
     description: "Explore dusty message logs and forgotten community keepsakes.",
-    items: Object.freeze([{ id: "neon_badge", weight: 70 }, { id: "vault_badge", weight: 25 }, { id: "avero_relic", weight: 5 }])
+    items: Object.freeze([{ id: "archive_key", weight: 45 }, { id: "field_notebook", weight: 35 }, { id: "library_card", weight: 20 }])
   }),
   Object.freeze({
     id: "plaza",
     name: "Neon Plaza",
     description: "Check the bright stalls and tucked-away corners of the city hub.",
-    items: Object.freeze([{ id: "neon_badge", weight: 45 }, { id: "starlight_badge", weight: 35 }, { id: "prism_crown", weight: 20 }])
+    items: Object.freeze([{ id: "prism_crown", weight: 40 }, { id: "aurora_frame", weight: 35 }, { id: "starlight_frame", weight: 25 }])
   }),
   Object.freeze({
     id: "garden",
