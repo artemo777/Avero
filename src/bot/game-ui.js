@@ -383,7 +383,7 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
     title: flaticonEmoji("folder", "🎒") + " Your inventory",
     eyebrow: "COLLECTION",
     description: "**Total Market Value:** " + totalMarketValue.coins.toLocaleString("en-US") + " coins · " + totalMarketValue.gems.toLocaleString("en-US") + " gems\n**Page Market Value:** " + pageMarketValue.coins.toLocaleString("en-US") + " coins · " + pageMarketValue.gems.toLocaleString("en-US") + " gems",
-    sections: [...collection, "**Collection progress:** " + items.length + "/" + SHOP_ITEMS.length + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3"],
+    sections: [...collection, "**Collection progress:** " + items.length + "/" + visibleCatalogCount + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3"],
     sectionButtons: [
       ...pageItems.map((item) => button(userId, "item", "Details", item.id + ":" + currentPage + ":inventory", ButtonStyle.Secondary, collectibleButtonEmoji(item.id)))
     ],
