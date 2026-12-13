@@ -9,6 +9,7 @@ test("profile canvas customization persists the supported visual settings", asyn
   const prisma = {
     $transaction: async (callback) => callback(prisma),
     currencyPurchase: { findUnique: async ({ where }) => ({ itemId: where.guildId_userId_itemId.itemId }) },
+    memberTitle: { findUnique: async ({ where }) => ({ titleId: where.guildId_userId_titleId.titleId, source: "achievement_badge" }) },
     memberProfile: { upsert: async (args) => { saved = args; return { ...args.create, ...args.update }; } }
   };
   const result = await updateProfileCustomization(prisma, "guild-1", "user-1", {
@@ -16,7 +17,7 @@ test("profile canvas customization persists the supported visual settings", asyn
     profileBanner: "aurora",
     profileBio: "A little about me",
     equippedAvatarDecorationId: "halo_ring",
-    profileShowcaseBadgeIds: ["neon_badge", "vault_badge"]
+    profileShowcaseBadgeIds: ["badge_first_shift", "badge_regular"]
   });
   assert.equal(result.updated, true);
   assert.equal(saved.update.profileAccentColor, 0x42d6c5);
@@ -30,6 +31,7 @@ test("profile customization requires ownership of avatar decorations and showcas
   const prisma = {
     $transaction: async (callback) => callback(prisma),
     currencyPurchase: { findUnique: async () => null },
+    memberTitle: { findUnique: async () => null },
     memberProfile: { upsert: async () => { throw new Error("must not save"); } }
   };
   assert.deepEqual(
@@ -37,7 +39,7 @@ test("profile customization requires ownership of avatar decorations and showcas
     { updated: false, reason: "not_owned" }
   );
   assert.deepEqual(
-    await updateProfileCustomization(prisma, "guild-1", "user-1", { profileShowcaseBadgeIds: ["neon_badge"] }),
+    await updateProfileCustomization(prisma, "guild-1", "user-1", { profileShowcaseBadgeIds: ["badge_first_shift"] }),
     { updated: false, reason: "not_owned" }
   );
 });
@@ -163,7 +165,7 @@ test("profile rendering keeps a legacy equipped badge when the showcase array is
   const content = response.components[0].toJSON().components
     .filter((component) => component.type === 10)
     .map((component) => component.content).join("\\n");
-  assert.match(content, /Showcased badges.*Avero Enamel Pin/);
+  assert.match(content, /Unlock achievement badges to build your showcase/);
 });
 
 
