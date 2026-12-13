@@ -127,3 +127,17 @@ test("every frame and avatar decoration has distinct registered shop artwork", a
     assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a", assetId);
   }
 });
+
+
+test("all 25 profile badges have unique local artwork that rasterizes to small PNG icons", async () => {
+  const badges = SHOP_ITEMS.filter((item) => item.category === "badges");
+  assert.equal(badges.length, 25, "the badge collection must contain exactly 25 designs");
+  const assetIds = badges.map((item) => getCollectibleAssetId(item.id));
+  assert.equal(new Set(assetIds).size, 25, "every badge must have its own artwork");
+  for (const assetId of assetIds) {
+    const asset = getAsset(assetId);
+    assert.ok(asset?.path, assetId + " must resolve to a local asset");
+    const png = await renderRegisteredAsset(assetId, 64);
+    assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a", assetId + " must rasterize to PNG");
+  }
+});
