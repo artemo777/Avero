@@ -429,7 +429,11 @@ test("profile renders the selected achievement badge beside the username", async
 
 test("profile editor selections persist and refresh accent, banner, frame, decoration, title, and badges", async () => {
   let profile = { profileAccentColor: 0x8b7cff, profileBanner: "midnight", profileShowcaseBadgeIds: [] };
-  const ownedIds = new Set(["halo_ring", "aurora_frame", "neon_badge"]);
+  const ownedIds = new Set(["halo_ring", "aurora_frame"]); 
+  const titleRows = new Map([
+    ["lobby_menace", { titleId: "lobby_menace", source: "milestone" }],
+    ["badge_first_shift", { titleId: "badge_first_shift", source: "achievement_badge" }]
+  ]);
   const prisma = {
     $transaction: async (callback) => callback(prisma),
     currencyAccount: { findUnique: async () => ({ balance: 250, dailyStreak: 2 }) },
@@ -444,8 +448,10 @@ test("profile editor selections persist and refresh accent, banner, frame, decor
       upsert: async ({ create, update }) => { profile = { ...create, ...profile, ...update }; return profile; }
     },
     memberTitle: {
-      findMany: async () => [{ titleId: "lobby_menace" }],
-      findUnique: async () => ({ titleId: "lobby_menace" })
+      findMany: async () => [...titleRows.values()],
+      findUnique: async ({ where }) => titleRows.get(where.guildId_userId_titleId.titleId) ?? null,
+      create: async ({ data }) => { titleRows.set(data.titleId, data); return data; },
+      upsert: async ({ create }) => { titleRows.set(create.titleId, create); return create; }
     }
   };
   const user = { id: "22345678901234567", username: "Ada", globalName: "Ada", displayAvatarURL: () => null };
@@ -455,7 +461,7 @@ test("profile editor selections persist and refresh accent, banner, frame, decor
     ["profile_style_select", ["frame:aurora_frame"], () => assert.equal(profile.equippedFrameItemId, "aurora_frame")],
     ["profile_style_select", ["deco:halo_ring"], () => assert.equal(profile.equippedAvatarDecorationId, "halo_ring")],
     ["profile_title_select", ["lobby_menace"], () => assert.equal(profile.equippedTitleId, "lobby_menace")],
-    ["profile_badges_select", ["neon_badge"], () => assert.deepEqual(profile.profileShowcaseBadgeIds, ["neon_badge"])],
+    ["profile_badges_select", ["badge_first_shift"], () => assert.deepEqual(profile.profileShowcaseBadgeIds, ["badge_first_shift"])],
     ["profile_badges_select", [], () => assert.deepEqual(profile.profileShowcaseBadgeIds, [])]
   ];
   for (const [action, values, verify] of selections) {
