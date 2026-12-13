@@ -201,12 +201,41 @@ export async function renderProfileCard({
         const x = avatarX + Math.cos(angle) * 126, y = avatarY + Math.sin(angle) * 126;
         ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill();
       }
-    } else {
+    } else if (motif === 4) {
       for (let node = 0; node < 12; node++) {
         const angle = node * Math.PI / 6;
         const x = avatarX + Math.cos(angle) * 126, y = avatarY + Math.sin(angle) * 126;
         ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
         ctx.beginPath(); ctx.moveTo(-5,-9); ctx.quadraticCurveTo(10,0,-5,9); ctx.quadraticCurveTo(-13,0,-5,-9); ctx.fill();
+        ctx.restore();
+      }
+    } else if (motif === 5) {
+      ctx.lineWidth = 2.5;
+      for (let turn = 0; turn < 3; turn++) {
+        ctx.beginPath();
+        for (let step = 0; step <= 80; step++) {
+          const angle = step / 80 * Math.PI * 2;
+          const radius = 105 + turn * 7 + Math.sin(angle * 5 + frameSeed) * 5;
+          const x = avatarX + Math.cos(angle) * radius, y = avatarY + Math.sin(angle) * radius;
+          if (step === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+    } else if (motif === 6) {
+      for (let side = 0; side < 4; side++) {
+        const angle = side * Math.PI / 2;
+        ctx.save(); ctx.translate(avatarX + Math.cos(angle) * 122, avatarY + Math.sin(angle) * 122); ctx.rotate(angle);
+        for (let tooth = 0; tooth < 4; tooth++) {
+          ctx.beginPath(); ctx.moveTo(-25 + tooth * 16, -10); ctx.lineTo(-17 + tooth * 16, 0); ctx.lineTo(-25 + tooth * 16, 10); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    } else {
+      for (let node = 0; node < 8; node++) {
+        const angle = node * Math.PI / 4;
+        const x = avatarX + Math.cos(angle) * 126, y = avatarY + Math.sin(angle) * 126;
+        ctx.save(); ctx.translate(x, y); ctx.rotate(angle);
+        ctx.beginPath(); ctx.moveTo(0,-14); ctx.lineTo(4,-4); ctx.lineTo(14,0); ctx.lineTo(4,4); ctx.lineTo(0,14); ctx.lineTo(-4,4); ctx.lineTo(-14,0); ctx.lineTo(-4,-4); ctx.closePath(); ctx.fill();
         ctx.restore();
       }
     }
