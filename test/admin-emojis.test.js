@@ -12,7 +12,7 @@ test("emoji sync uploads only missing icons with stable Avero names", async () =
       fetch: async () => existing,
       create: async (payload) => {
         assert.ok(payload.attachment.length <= 256 * 1024);
-        const emoji = { id: String(created.length + 1), name: payload.name, animated: true };
+        const emoji = { id: String(created.length + 1), name: payload.name, animated: !payload.name.startsWith("avero_accent_") };
         created.push({ payload, emoji });
         existing.set(emoji.name, emoji);
         return emoji;
@@ -32,7 +32,7 @@ test("emoji sync uploads only missing icons with stable Avero names", async () =
   assert.equal(result.remaining, 0);
   assert.equal(created[0].payload.name, "avero_gem_donation");
   assert.equal(created.at(-1).payload.name, "avero_accent_bronze");
-  assert.equal(created.at(-1).emoji.animated, true);
+  assert.equal(created.at(-1).emoji.animated, false);
 });
 
 test("emoji sync stops safely when Discord rejects an upload", async () => {
