@@ -355,4 +355,14 @@ export function registerLiveLeaderboardEvents(client, prisma, logger = console) 
   client.on(Events.VoiceStateUpdate, (oldState, newState) => {
     void handleLiveVoiceState(oldState, newState, prisma).catch((error) => logger.error?.("[Live leaderboard] Voice tracking failed:", error));
   });
+  client.on(Events.GuildMemberRemove, (member) => {
+    void serializeVoiceTask(member.guild.id + ":" + member.id, async () => {
+      const session = await prisma.activityVoiceSession.findUnique({
+        where: { guildId_userId: { guildId: member.guild.id, userId: member.id } }
+      });
+      if (!session) return;
+      await settleVoiceSession(prisma, session, Date.now());
+      await prisma.activityVoiceSession.delete({ where: { id: session.id } });
+    }).catch((error) => logger.error?.("[Live leaderboard] Member departure cleanup failed:", error));
+  });
 }
