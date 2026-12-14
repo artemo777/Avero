@@ -85,8 +85,10 @@ client.once(Events.ClientReady, async (readyClient) => {
   guildSettingsWarmup = warmGuildSettingsCache(getPrismaClient(), readyClient.guilds.cache.keys())
     .catch((error) => console.error("Guild settings warm-up failed:", error));
   serverEmojiRefresh = refreshAveroServerEmojis(readyClient);
+  // Recover persisted voice sessions before attaching live listeners. This
+  // prevents startup cleanup from racing a just-joined member's voice event.
+  await startLiveLeaderboards(readyClient, getPrismaClient(), log);
   registerLiveLeaderboardEvents(readyClient, getPrismaClient(), log);
-  startLiveLeaderboards(readyClient, getPrismaClient(), log);
   await Promise.all([serverEmojiRefresh, guildSettingsWarmup]);
 });
 
