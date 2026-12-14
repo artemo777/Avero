@@ -609,38 +609,23 @@ export async function handleConfigModal(interaction, prisma) {
     return true;
   }
   const [, kind, modalRoleId] = interaction.customId.split("|");
-  if (kind === "live-rewards") {
-    const raw = interaction.fields.getTextInputValue("rules").trim();
-    let rules = [];
-    if (raw) { try { rules = JSON.parse(raw); } catch { throw new Error("Rewards must be valid JSON."); } }
-    if (!Array.isArray(rules) || rules.length > 40) throw new Error("Provide an array of up to 40 reward rules.");
-    const valid = rules.every((rule) =>
-      rule &&
-      ["daily", "weekly"].includes(rule.periodType) &&
-      ["voice", "chat"].includes(rule.metric) &&
-      Number.isInteger(rule.position) && rule.position >= 1 && rule.position <= 10 &&
-      (rule.enabled === undefined || typeof rule.enabled === "boolean") &&
-      (rule.roleId == null || ROLE_ID_PATTERN.test(rule.roleId)) &&
-      Number.isSafeInteger(rule.coins ?? 0) && (rule.coins ?? 0) >= 0 && (rule.coins ?? 0) <= 1000000 &&
-      Number.isSafeInteger(rule.gems ?? 0) && (rule.gems ?? 0) >= 0 && (rule.gems ?? 0) <= 1000000
-    );
-    const uniquePlaces = new Set(rules.map((rule) => [rule.periodType, rule.metric, rule.position].join(":")));
-    if (!valid || uniquePlaces.size !== rules.length) throw new Error("Each rule needs periodType (daily/weekly), metric (voice/chat), a unique position (1–10) per board, optional roleId, coins and gems.");
-    const rulesWithRoles = rules.filter((rule) => rule.roleId);
-    if (rulesWithRoles.length) {
-      const botMember = interaction.guild.members.me ?? await interaction.guild.members.fetchMe().catch(() => null);
-      if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
-        throw new Error("Avero needs Manage Roles before it can grant leaderboard role rewards.");
-      }
-      for (const rule of rulesWithRoles) {
-        const role = await interaction.guild.roles.fetch(rule.roleId).catch(() => null);
-        if (!role || role.managed || role.id === interaction.guild.id || role.position >= botMember.roles.highest.position) {
-          throw new Error("One reward role is unavailable or above Avero's highest role. Move Avero's role higher or choose another role.");
-        }
-      }
-    }
-    await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId, rewardRules: rules }, update: { rewardRules: rules } });
-    await interaction.reply({ content: "Saved " + rules.length + " custom live leaderboard reward rules.", flags: MessageFlags.Ephemeral });
+  if (kind === "live-reward-currency") {
+    const [, , periodType, metric, positionRaw] = interaction.customId.split("|");
+    const position = Number(positionRaw);
+    if (!["daily", "weekly"].includes(periodType) || !["voice", "chat"].includes(metric) || !Number.isInteger(position) || position < 1 || position > 10) throw new Error("That placement selection expired. Reopen the reward editor.");
+    const parseAmount = (field, label) => {
+      const raw = interaction.fields.getTextInputValue(field).trim(), value = Number(raw);
+      if (!/^\\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 0 || value > 1000000) throw new Error(label + " must be a whole number from 0 to 1,000,000.");
+      return value;
+    };
+    const coins = parseAmount("coins", "Coins"), gems = parseAmount("gems", "Gems");
+    const setting = await getLiveBoardSetting(prisma, interaction.guildId);
+    const rules = Array.isArray(setting.rewardRules) ? setting.rewardRules : [];
+    const existing = liveRewardRule(rules, periodType, metric, position);
+    const next = rules.filter((rule) => !(rule.periodType === periodType && rule.metric === metric && rule.position === position));
+    if (existing.roleId || existing.itemId || coins || gems) next.push({ ...existing, periodType, metric, position, coins, gems });
+    await prisma.activityBoardSetting.update({ where: { guildId: interaction.guildId }, data: { rewardRules: next } });
+    await interaction.reply({ content: "Saved currency rewards for " + periodType + " " + metric + " place #" + position + ": **" + coins.toLocaleString("en-US") + " coins** and **" + gems.toLocaleString("en-US") + " gems**.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (kind === "role-bonus" || kind === "user-vote-limit") {
@@ -776,7 +761,47 @@ export async function handleConfigSelect(interaction, prisma) {
     return true;
   }
 
-  const [, action, extra] = interaction.customId.split("|");
+  const parts = interaction.customId.split("|");
+  const [, action, extra, metric, positionRaw] = parts;
+  if (action === "live-reward-board") {
+    const [periodType, selectedMetric] = (interaction.values?.[0] || "").split(":");
+    if (!["daily", "weekly"].includes(periodType) || !["voice", "chat"].includes(selectedMetric)) {
+      await interaction.reply({ content: "Choose a valid leaderboard.", flags: MessageFlags.Ephemeral }); return true;
+    }
+    await interaction.update(await liveRewardPositionPanel(prisma, interaction.guildId, periodType, selectedMetric, 1)); return true;
+  }
+  if (action === "live-reward-position") {
+    const position = Number(interaction.values?.[0]);
+    if (!["daily", "weekly"].includes(extra) || !["voice", "chat"].includes(metric) || !Number.isInteger(position) || position < 1 || position > 10) {
+      await interaction.reply({ content: "Choose a valid placement.", flags: MessageFlags.Ephemeral }); return true;
+    }
+    await interaction.update(await liveRewardPositionPanel(prisma, interaction.guildId, extra, metric, position)); return true;
+  }
+  if (action === "live-reward-role" || action === "live-reward-item") {
+    const periodType = extra, selectedMetric = metric, position = Number(positionRaw), selectedId = interaction.values?.[0];
+    if (!["daily", "weekly"].includes(periodType) || !["voice", "chat"].includes(selectedMetric) || !Number.isInteger(position) || position < 1 || position > 10) {
+      await interaction.reply({ content: "That reward selection expired. Reopen the reward editor.", flags: MessageFlags.Ephemeral }); return true;
+    }
+    const setting = await getLiveBoardSetting(prisma, interaction.guildId);
+    const rules = Array.isArray(setting.rewardRules) ? setting.rewardRules : [];
+    const key = { periodType, metric: selectedMetric, position };
+    const existing = liveRewardRule(rules, periodType, selectedMetric, position);
+    if (action === "live-reward-role") {
+      const role = await interaction.guild.roles.fetch(selectedId).catch(() => null);
+      const botMember = interaction.guild.members.me ?? await interaction.guild.members.fetchMe().catch(() => null);
+      if (!role || role.managed || role.id === interaction.guild.id || !botMember?.permissions.has(PermissionFlagsBits.ManageRoles) || role.position >= botMember.roles.highest.position) {
+        await interaction.reply({ content: "That role cannot be granted. Avero needs Manage Roles and its highest role must be above the selected role.", flags: MessageFlags.Ephemeral }); return true;
+      }
+      const next = [...rules.filter((rule) => !(rule.periodType === periodType && rule.metric === selectedMetric && rule.position === position)), { ...existing, ...key, roleId: role.id }];
+      await prisma.activityBoardSetting.update({ where: { guildId: interaction.guildId }, data: { rewardRules: next } });
+    } else {
+      const item = SHOP_ITEMS.find((candidate) => candidate.id === selectedId && !candidate.hidden && candidate.category !== "legacy_badges");
+      if (!item) { await interaction.reply({ content: "That shop item is unavailable.", flags: MessageFlags.Ephemeral }); return true; }
+      const next = [...rules.filter((rule) => !(rule.periodType === periodType && rule.metric === selectedMetric && rule.position === position)), { ...existing, ...key, itemId: item.id }];
+      await prisma.activityBoardSetting.update({ where: { guildId: interaction.guildId }, data: { rewardRules: next } });
+    }
+    await interaction.update(await liveRewardPositionPanel(prisma, interaction.guildId, periodType, selectedMetric, position)); return true;
+  }
   if (action === "live-channel") {
     const key = extra;
     const channelId = interaction.values?.[0];
