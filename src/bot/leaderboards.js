@@ -1,7 +1,8 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags,
-  SeparatorBuilder, SeparatorSpacingSize, StringSelectMenuBuilder, TextDisplayBuilder
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, StringSelectMenuBuilder, parseEmoji
 } from "discord.js";
+import { createPanel, THEME } from "../../averoui/index.js";
+import { getServerEmoji } from "../../averoui/server-emojis.js";
 import { SHOP_ITEMS } from "./shop-catalog.js";
 import { buildCollectionSetProgress } from "./collection-sets.js";
 
@@ -16,11 +17,11 @@ const GAME_TYPES = [
 const WIN_TYPES = ["guess_win_play", "guess_win", "rps_win", "vault_win", "coinflip_win"];
 
 export const LEADERBOARD_CATEGORIES = Object.freeze({
-  money: Object.freeze({ label: "Richest Members", emoji: "💰", metric: "coins" }),
-  shifts: Object.freeze({ label: "Most Shifts", emoji: "🧰", metric: "lifetime shifts" }),
-  played: Object.freeze({ label: "Games Played", emoji: "🎮", metric: "games played" }),
-  wins: Object.freeze({ label: "Most Game Wins", emoji: "🏆", metric: "wins" }),
-  achievements: Object.freeze({ label: "Achievements Earned", emoji: "⭐", metric: "achievements" })
+  money: Object.freeze({ label: "Richest Members", emoji: "coin", fallback: "💰", metric: "coins" }),
+  shifts: Object.freeze({ label: "Most Shifts", emoji: "work", fallback: "🧰", metric: "lifetime shifts" }),
+  played: Object.freeze({ label: "Games Played", emoji: "game", fallback: "🎮", metric: "games played" }),
+  wins: Object.freeze({ label: "Most Game Wins", emoji: "win", fallback: "🏆", metric: "wins" }),
+  achievements: Object.freeze({ label: "Achievements Earned", emoji: "badge", fallback: "⭐", metric: "achievements" })
 });
 
 function achievementCount(stats, ownedIds) {
@@ -145,25 +146,34 @@ export async function renderLeaderboardPage(prisma, category, viewerId, page = 0
   const lines = pageEntries.length
     ? pageEntries.map((entry, index) => {
         const rank = start + index + 1;
-        const medal = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : "**#" + rank + "**";
+        const medalPurpose = rank === 1 ? "crown" : rank === 2 ? "badge" : rank === 3 ? "reward-sparkle" : null;
+        const medalFallback = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : "**#" + rank + "**";
+        const medal = medalPurpose ? getServerEmoji(medalPurpose, medalFallback) : medalFallback;
         const you = entry.userId === viewerId ? " · **you**" : "";
-        return medal + "  <@" + entry.userId + "> " + you + "\n" + "-# " + formatScore(entry.score, category);
+        return medal + "  <@" + entry.userId + "> " + you + "\\n" + "-# " +
+          getServerEmoji(config.emoji, config.fallback) + " " + formatScore(entry.score, category);
       })
     : ["No rankings yet. Be the first to make the board."];
-  const container = new ContainerBuilder().setAccentColor(0x8b7cff);
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "-# AVERO / GLOBAL LEADERBOARDS\n## " + config.emoji + " " + config.label +
-    "\n\nRankings are global across Avero, not limited to this server.\n" +
-    (viewerRank >= 0 ? "Your position: **#" + (viewerRank + 1) + "** · " + formatScore(entries[viewerRank].score, category) : "Your position: **Unranked**")
-  ));
-  container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-  for (const line of lines) container.addTextDisplayComponents(new TextDisplayBuilder().setContent(line));
+  const container = createPanel({
+    eyebrow: "AVERO / GLOBAL LEADERBOARDS",
+    title: getServerEmoji(config.emoji, config.fallback) + " " + config.label,
+    description: "Rankings are global across Avero, not limited to this server.\\n" +
+      (viewerRank >= 0
+        ? "Your position: **#" + (viewerRank + 1) + "** · " + formatScore(entries[viewerRank].score, category)
+        : "Your position: **Unranked**"),
+    sections: [lines.join("\\n\\n")],
+    footer: "PAGE " + (currentPage + 1) + " / " + pageCount + " • " + entries.length + " ranked members • AVERO",
+    accentColor: THEME.colors.primary
+  });
   container.addActionRowComponents(new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder()
       .setCustomId("avero|" + viewerId + "|leaderboard_category")
       .setPlaceholder("Switch leaderboard")
       .addOptions(Object.entries(LEADERBOARD_CATEGORIES).map(([value, item]) => ({
-        label: item.label, value, emoji: item.emoji, default: value === category
+        label: item.label,
+        value,
+        emoji: parseEmoji(getServerEmoji(item.emoji, item.fallback)) ?? undefined,
+        default: value === category
       })))
   ));
   if (pageCount > 1) {
@@ -174,9 +184,5 @@ export async function renderLeaderboardPage(prisma, category, viewerId, page = 0
         .setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(currentPage === pageCount - 1)
     ));
   }
-  container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "-# PAGE " + (currentPage + 1) + " / " + pageCount + " • " + entries.length + " ranked members • AVERO"
-  ));
   return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
 }
