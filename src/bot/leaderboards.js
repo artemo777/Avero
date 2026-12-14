@@ -1,6 +1,6 @@
 import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags,
-  SectionBuilder, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder, ThumbnailBuilder
+  SectionBuilder, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder, ThumbnailBuilder, parseEmoji
 } from "discord.js";
 import { THEME } from "../../averoui/index.js";
 import { getServerEmoji } from "../../averoui/server-emojis.js";
@@ -18,11 +18,11 @@ const GAME_TYPES = [
 const WIN_TYPES = ["guess_win_play", "guess_win", "rps_win", "vault_win", "coinflip_win"];
 
 export const LEADERBOARD_CATEGORIES = Object.freeze({
-  money: Object.freeze({ label: "Richest Members", emoji: "coin", fallback: "💰", metric: "coins" }),
-  shifts: Object.freeze({ label: "Most Shifts", emoji: "work", fallback: "🧰", metric: "lifetime shifts" }),
-  played: Object.freeze({ label: "Games Played", emoji: "game", fallback: "🎮", metric: "games played" }),
-  wins: Object.freeze({ label: "Most Game Wins", emoji: "win", fallback: "🏆", metric: "wins" }),
-  achievements: Object.freeze({ label: "Achievements Earned", emoji: "badge", fallback: "⭐", metric: "achievements" })
+  money: Object.freeze({ label: "Richest Members", emoji: "coin", metric: "coins" }),
+  shifts: Object.freeze({ label: "Most Shifts", emoji: "work", metric: "lifetime shifts" }),
+  played: Object.freeze({ label: "Games Played", emoji: "game", metric: "games played" }),
+  wins: Object.freeze({ label: "Most Game Wins", emoji: "win", metric: "wins" }),
+  achievements: Object.freeze({ label: "Achievements Earned", emoji: "badge", metric: "achievements" })
 });
 
 function achievementCount(stats, ownedIds) {
@@ -152,17 +152,17 @@ export async function renderLeaderboardPage(prisma, category, viewerId, page = 0
   const lines = pageEntries.length
     ? pageEntries.map((entry, index) => {
         const rank = start + index + 1;
-        const scoreIcon = getServerEmoji(config.emoji, config.fallback);
+        const scoreIcon = getServerEmoji(config.emoji, "");
         const you = entry.userId === viewerId ? "  **YOU**" : "";
         return "**" + rank + ".**  <@" + entry.userId + ">  —  " +
-          "**" + scoreIcon + " " + formatScore(entry.score, category) + "**" + you;
+          "**" + (scoreIcon ? scoreIcon + " " : "") + formatScore(entry.score, category) + "**" + you;
       })
     : ["No rankings yet. Be the first to make the board."];
 
   const container = new ContainerBuilder().setAccentColor(THEME.colors.primary);
   const header = new SectionBuilder().addTextDisplayComponents(
     new TextDisplayBuilder().setContent(
-      "## " + getServerEmoji(config.emoji, config.fallback) + " " + config.label +
+      "## " + (getServerEmoji(config.emoji, "") ? getServerEmoji(config.emoji, "") + " " : "") + config.label +
       "\n-# GLOBAL AVERO LEADERBOARD · LIVE RANKINGS"
     )
   );
@@ -190,21 +190,21 @@ export async function renderLeaderboardPage(prisma, category, viewerId, page = 0
   container.addActionRowComponents(new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId(id + "prev|" + category + ":" + Math.max(0, currentPage - 1))
-      .setEmoji({ name: "◀️" })
+      /* ZIP-backed custom emoji only; use a text label until synced. */
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(currentPage === 0),
     new ButtonBuilder()
       .setCustomId(id + "category|" + category)
-      .setEmoji({ name: "▦" })
+      /* ZIP-backed custom emoji only; use a text label until synced. */
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(id + "next|" + category + ":" + Math.min(pageCount - 1, currentPage + 1))
-      .setEmoji({ name: "▶️" })
+      /* ZIP-backed custom emoji only; use a text label until synced. */
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(currentPage === pageCount - 1),
     new ButtonBuilder()
       .setCustomId(id + "info")
-      .setEmoji({ name: "ℹ️" })
+      /* ZIP-backed custom emoji only; use a text label until synced. */
       .setStyle(ButtonStyle.Secondary)
   ));
   return {
