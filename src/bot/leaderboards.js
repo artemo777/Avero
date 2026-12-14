@@ -157,7 +157,7 @@ export async function renderLeaderboardPage(prisma, category, viewerId, page = 0
   const container = createPanel({
     eyebrow: "AVERO / GLOBAL LEADERBOARDS",
     title: getServerEmoji(config.emoji, config.fallback) + " " + config.label,
-    description: "Rankings are global across Avero, not limited to this server.\\n" +
+    description: "Rankings are global across Avero, not limited to this server.\n" +
       (viewerRank >= 0
         ? "Your position: **#" + (viewerRank + 1) + "** · " + formatScore(entries[viewerRank].score, category)
         : "Your position: **Unranked**"),
