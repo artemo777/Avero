@@ -257,9 +257,14 @@ async function refreshOneBoard(client, prisma, setting, periodType, metric) {
   // This marker also prevents duplicate posts when a stored message ID goes stale.
   if (!boardMessage) {
     const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-    boardMessage = recent?.find((message) =>
-      message.author?.id === client.user?.id && message.content?.includes(marker)
-    ) ?? null;
+    const matches = recent
+      ? [...recent.values()].filter((message) =>
+        message.author?.id === client.user?.id && message.content?.includes(marker)
+      )
+      : [];
+    boardMessage = matches.shift() ?? null;
+    // Clean up any legacy duplicates bearing this board's stable marker.
+    for (const duplicate of matches) await duplicate.delete().catch(() => {});
   }
 
   if (boardMessage) {
