@@ -244,7 +244,8 @@ async function buildLiveLeaderboardPanel(prisma, guildId) {
     separators: true
   }));
 }
-\nexport function buildConfigPanel(settings, guildName) {
+
+export function buildConfigPanel(settings, guildName) {
   const themeLabel = THEME_LABELS[settings.profileTheme] || "Mono";
   const profileName = settings.profileName || "Avero";
   const profileBio = settings.profileBio || "No bio set.";
@@ -346,7 +347,27 @@ export async function handleConfigButton(interaction, prisma) {
   const parts = interaction.customId.split("|");
   const action = parts[1];
   const value = parts[2];
-  if (action === "live-boards" || action === "live-back") {\n    await interaction.deferUpdate();\n    if (action === "live-back") { const settings = await getGuildSettings(prisma, interaction.guildId); await interaction.editReply(buildConfigPanel(settings, interaction.guild.name)); }\n    else await interaction.editReply(await buildLiveLeaderboardPanel(prisma, interaction.guildId));\n    return true;\n  }\n  if (action === "live-channel") {\n    const key = value;\n    if (!["dailyVoice", "dailyChat", "weeklyVoice", "weeklyChat"].includes(key)) { await interaction.reply({ content: "Invalid leaderboard selection.", flags: MessageFlags.Ephemeral }); return true; }\n    await interaction.reply({ content: "Select the text channel where Avero should maintain the " + key + " leaderboard.", components: [channelSelectRow("avero-config-select|live-channel|" + key, "Choose leaderboard channel")], flags: MessageFlags.Ephemeral });\n    return true;\n  }\n  if (action === "live-rewards") {\n    const setting = await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId }, update: {} });\n    const modal = new ModalBuilder().setCustomId("avero-config-modal|live-rewards").setTitle("Top 10 placement rewards");\n    const field = new TextInputBuilder().setCustomId("rules").setLabel("JSON reward rules (max 4000 chars)").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(4000).setValue(JSON.stringify(Array.isArray(setting.rewardRules) ? setting.rewardRules : [], null, 2).slice(0, 4000));\n    modal.addComponents(new ActionRowBuilder().addComponents(field));\n    await interaction.showModal(modal);\n    return true;\n  }\n  if (action === "role-bonuses") {
+  if (action === "live-boards" || action === "live-back") {
+    await interaction.deferUpdate();
+    if (action === "live-back") { const settings = await getGuildSettings(prisma, interaction.guildId); await interaction.editReply(buildConfigPanel(settings, interaction.guild.name)); }
+    else await interaction.editReply(await buildLiveLeaderboardPanel(prisma, interaction.guildId));
+    return true;
+  }
+  if (action === "live-channel") {
+    const key = value;
+    if (!["dailyVoice", "dailyChat", "weeklyVoice", "weeklyChat"].includes(key)) { await interaction.reply({ content: "Invalid leaderboard selection.", flags: MessageFlags.Ephemeral }); return true; }
+    await interaction.reply({ content: "Select the text channel where Avero should maintain the " + key + " leaderboard.", components: [channelSelectRow("avero-config-select|live-channel|" + key, "Choose leaderboard channel")], flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (action === "live-rewards") {
+    const setting = await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId }, update: {} });
+    const modal = new ModalBuilder().setCustomId("avero-config-modal|live-rewards").setTitle("Top 10 placement rewards");
+    const field = new TextInputBuilder().setCustomId("rules").setLabel("JSON reward rules (max 4000 chars)").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(4000).setValue(JSON.stringify(Array.isArray(setting.rewardRules) ? setting.rewardRules : [], null, 2).slice(0, 4000));
+    modal.addComponents(new ActionRowBuilder().addComponents(field));
+    await interaction.showModal(modal);
+    return true;
+  }
+  if (action === "role-bonuses") {
     await interaction.deferUpdate();
     await interaction.editReply(await buildRoleBonusesPanel(prisma, interaction.guildId, interaction.guild.name));
     return true;
