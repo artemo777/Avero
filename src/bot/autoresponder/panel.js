@@ -71,12 +71,12 @@ export function validatePanelRule(data) {
   if (!MATCHES.includes(data.matchType)) throw new TypeError("Choose a supported trigger type from the menu.");
   if (!RESPONSES.includes(data.responseType)) throw new TypeError("Choose a supported response format from the menu.");
   if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) {
-    throw new TypeError("This trigger needs a phrase or keyword. Choose an attachment or mention trigger to leave it blank.");
+    throw new TypeError("This trigger needs a Trigger value. Choose an attachment or mention trigger to leave it blank.");
   }
   if (trigger.length > 200) throw new RangeError("Trigger text can contain up to 200 characters.");
   if (data.responseType === "random") {
     const choices = responseContent.split(/\s*\|\|\s*/).filter(Boolean);
-    if (choices.length < 2) throw new TypeError("Add at least two random responses, separated with ||.");
+    if (choices.length < 2) throw new TypeError("Random responses need at least two choices separated with ||.");
     if (choices.length > 10) throw new RangeError("Random responses support up to 10 choices.");
   }
   return { ...data, name, responseContent, trigger };
