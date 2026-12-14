@@ -4,7 +4,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 const REFRESH_MS = 5 * 60 * 1000;
 const SETTLE_MS = 60 * 1000;
-const PERIODS = Object.freeze({ daily: DAY_MS, weekly: WEEK_MS });\nconst settlingSessions = new Set();
+const PERIODS = Object.freeze({ daily: DAY_MS, weekly: WEEK_MS });
+const settlingSessions = new Set();
 
 export function getLivePeriod(now = Date.now(), periodType = "daily") {
   const duration = PERIODS[periodType];
@@ -213,7 +214,8 @@ async function deliverPeriodRewards(client, prisma, setting, periodType, metric)
     }
   }
 }
-\nasync function refreshOneBoard(client, prisma, setting, periodType, metric) {
+
+async function refreshOneBoard(client, prisma, setting, periodType, metric) {
   const key = periodType + metric[0].toUpperCase() + metric.slice(1);
   const channelId = setting[key + "ChannelId"];
   if (!channelId) return;
@@ -265,7 +267,24 @@ export function startLiveLeaderboards(client, prisma, logger = console) {
       running = false;
     }
   };
-  const recoverSessions = async () => {\n    try {\n      // Do not credit time while the process was offline. Rebuild only currently\n      // connected eligible members, starting their new session at this boot.\n      await prisma.activityVoiceSession.deleteMany();\n      const now = new Date();\n      for (const guild of client.guilds.cache.values()) {\n        for (const state of guild.voiceStates.cache.values()) {\n          if (!isEligibleVoiceState(state)) continue;\n          await prisma.activityVoiceSession.create({\n            data: { id: guild.id + ":" + state.id, guildId: guild.id, userId: state.id, channelId: state.channelId, lastSettledAt: now }\n          });\n        }\n      }\n    } catch (error) { logger.error?.("[Live leaderboard] Voice session recovery failed:", error); }\n  };\n  void recoverSessions().then(refresh);\n  const timer = setInterval(() => void refresh(), REFRESH_MS);
+  const recoverSessions = async () => {
+    try {
+      // Do not credit time while the process was offline. Rebuild only currently
+      // connected eligible members, starting their new session at this boot.
+      await prisma.activityVoiceSession.deleteMany();
+      const now = new Date();
+      for (const guild of client.guilds.cache.values()) {
+        for (const state of guild.voiceStates.cache.values()) {
+          if (!isEligibleVoiceState(state)) continue;
+          await prisma.activityVoiceSession.create({
+            data: { id: guild.id + ":" + state.id, guildId: guild.id, userId: state.id, channelId: state.channelId, lastSettledAt: now }
+          });
+        }
+      }
+    } catch (error) { logger.error?.("[Live leaderboard] Voice session recovery failed:", error); }
+  };
+  void recoverSessions().then(refresh);
+  const timer = setInterval(() => void refresh(), REFRESH_MS);
   timer.unref?.();
   void refresh();
   return () => { stopped = true; clearInterval(timer); };
