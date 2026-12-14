@@ -506,10 +506,17 @@ export async function handleConfigModal(interaction, prisma) {
     );
     const uniquePlaces = new Set(rules.map((rule) => [rule.periodType, rule.metric, rule.position].join(":")));
     if (!valid || uniquePlaces.size !== rules.length) throw new Error("Each rule needs periodType (daily/weekly), metric (voice/chat), a unique position (1–10) per board, optional roleId, coins and gems.");
-    for (const rule of rules) {
-      if (rule.roleId) {
+    const rulesWithRoles = rules.filter((rule) => rule.roleId);
+    if (rulesWithRoles.length) {
+      const botMember = interaction.guild.members.me ?? await interaction.guild.members.fetchMe().catch(() => null);
+      if (!botMember?.permissions.has(PermissionFlagsBits.ManageRoles)) {
+        throw new Error("Avero needs Manage Roles before it can grant leaderboard role rewards.");
+      }
+      for (const rule of rulesWithRoles) {
         const role = await interaction.guild.roles.fetch(rule.roleId).catch(() => null);
-        if (!role || role.managed || role.id === interaction.guild.id) throw new Error("One of the selected reward roles is unavailable or managed. Update that rule and try again.");
+        if (!role || role.managed || role.id === interaction.guild.id || role.position >= botMember.roles.highest.position) {
+          throw new Error("One reward role is unavailable or above Avero's highest role. Move Avero's role higher or choose another role.");
+        }
       }
     }
     await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId, rewardRules: rules }, update: { rewardRules: rules } });
