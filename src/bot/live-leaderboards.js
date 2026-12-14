@@ -132,7 +132,6 @@ function displayDuration(seconds) {
 async function renderBoard(client, prisma, guildId, periodType, metric) {
   const setting = await ensureSetting(prisma, guildId);
   const period = getLivePeriod(Date.now(), periodType);
-  await deliverPeriodRewards(client, prisma, setting, periodType, metric);
   const rows = await prisma.activityStat.findMany({
     where: { guildId, periodType, periodKey: period.key, OR: metric === "voice" ? [{ voiceSeconds: { gt: 0 } }] : [{ messages: { gt: 0 } }] },
     orderBy: metric === "voice"
@@ -151,8 +150,8 @@ async function renderBoard(client, prisma, guildId, periodType, metric) {
     })
     : ["No activity recorded yet. Be the first on the board."];
   return {
-    content: "**" + title + "**\\n-# Resets in " + hours + "h " + minutes + "m\\n\\n" + lines.join("\\n") +
-      "\\n\\n-# AVERO LIVE • " + periodType.toUpperCase() + " • Updates every 5 minutes",
+    content: "**" + title + "**\n-# Resets in " + hours + "h " + minutes + "m\n\n" + lines.join("\n") +
+      "\n\n-# AVERO LIVE • " + periodType.toUpperCase() + " • Updates every 5 minutes",
     allowedMentions: { parse: [] }
   };
 }
@@ -226,24 +225,44 @@ async function refreshOneBoard(client, prisma, setting, periodType, metric) {
   if (!channelId) return;
   const channel = await client.channels.fetch(channelId).catch(() => null);
   if (!channel?.isTextBased?.() || !channel.messages) return;
+
+  const marker = "avero-live-board:" + setting.guildId + ":" + key;
   const payload = await renderBoard(client, prisma, setting.guildId, periodType, metric);
+  payload.content += "\n-# " + marker;
   const messageField = key + "MessageId";
   let boardMessage = setting[messageField]
     ? await channel.messages.fetch(setting[messageField]).catch(() => null)
     : null;
+
+  // Recover a post created just before a process crash but not yet persisted.
+  // This marker also prevents duplicate posts when a stored message ID goes stale.
+  if (!boardMessage) {
+    const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+    boardMessage = recent?.find((message) =>
+      message.author?.id === client.user?.id && message.content?.includes(marker)
+    ) ?? null;
+  }
+
   if (boardMessage) {
-    await boardMessage.edit(payload);
-  } else {
-    boardMessage = await channel.send(payload);
-    try {
+    if (setting[messageField] !== boardMessage.id) {
       await prisma.activityBoardSetting.update({
         where: { guildId: setting.guildId },
         data: { [messageField]: boardMessage.id }
       });
-    } catch (error) {
-      await boardMessage.delete().catch(() => {});
-      throw error;
     }
+    await boardMessage.edit(payload);
+    return;
+  }
+
+  boardMessage = await channel.send(payload);
+  try {
+    await prisma.activityBoardSetting.update({
+      where: { guildId: setting.guildId },
+      data: { [messageField]: boardMessage.id }
+    });
+  } catch (error) {
+    await boardMessage.delete().catch(() => {});
+    throw error;
   }
 }
 
@@ -261,8 +280,12 @@ export function startLiveLeaderboards(client, prisma, logger = console) {
       for (const setting of settings) {
         for (const periodType of ["daily", "weekly"]) {
           for (const metric of ["voice", "chat"]) {
-            try { await refreshOneBoard(client, prisma, setting, periodType, metric); }
-            catch (error) { logger.error?.("[Live leaderboard] Board refresh failed:", error); }
+            try {
+              await deliverPeriodRewards(client, prisma, setting, periodType, metric);
+              await refreshOneBoard(client, prisma, setting, periodType, metric);
+            } catch (error) {
+              logger.error?.("[Live leaderboard] Board refresh failed:", error);
+            }
           }
         }
       }
