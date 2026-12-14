@@ -23,7 +23,7 @@ test("config dashboard summarizes role bonuses and separates understandable sett
     .join("\\n");
   assert.match(content, /SYSTEM STATUS/);
   assert.match(content, /DAILY ECONOMY/);
-  assert.match(content, /1 custom role bonus configured/);
+  assert.match(content, /1 custom reward/vote rule configured/);
   const componentIds = panel.components[0].toJSON().components.flatMap((part) =>
     part.type === 1 ? part.components.map((entry) => entry.custom_id) :
       part.type === 9 && part.accessory?.custom_id ? [part.accessory.custom_id] : []
