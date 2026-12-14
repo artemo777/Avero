@@ -38,6 +38,15 @@ function channelSelectRow(customId, placeholder) {
       ChannelType.GuildForum
     ]));
 }
+
+function liveBoardChannelSelectRow(customId, placeholder) {
+  return new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder()
+    .setCustomId(customId)
+    .setPlaceholder(placeholder)
+    .setMinValues(1)
+    .setMaxValues(1)
+    .setChannelTypes([ChannelType.GuildText, ChannelType.GuildAnnouncement]));
+}
 function userSelectRow(customId, placeholder) {
   return new ActionRowBuilder().addComponents(new UserSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(1).setMaxValues(1));
 }
@@ -356,7 +365,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "live-channel") {
     const key = value;
     if (!["dailyVoice", "dailyChat", "weeklyVoice", "weeklyChat"].includes(key)) { await interaction.reply({ content: "Invalid leaderboard selection.", flags: MessageFlags.Ephemeral }); return true; }
-    await interaction.reply({ content: "Select the text channel where Avero should maintain the " + key + " leaderboard.", components: [channelSelectRow("avero-config-select|live-channel|" + key, "Choose leaderboard channel")], flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: "Select the text channel where Avero should maintain the " + key + " leaderboard.", components: [liveBoardChannelSelectRow("avero-config-select|live-channel|" + key, "Choose leaderboard channel")], flags: MessageFlags.Ephemeral });
     return true;
   }
   if (action === "live-rewards") {
@@ -637,6 +646,16 @@ export async function handleConfigSelect(interaction, prisma) {
     const channelId = interaction.values?.[0];
     if (!["dailyVoice", "dailyChat", "weeklyVoice", "weeklyChat"].includes(key) || !ROLE_ID_PATTERN.test(channelId || "")) {
       await (interaction.deferred ? interaction.editReply({ content: "Invalid channel selection.", components: [] }) : interaction.update({ content: "Invalid channel selection.", components: [] }));
+      return true;
+    }
+    const selectedChannel = await interaction.guild.channels.fetch(channelId).catch(() => null);
+    if (!selectedChannel?.isTextBased?.() || !selectedChannel.messages) {
+      await (interaction.deferred ? interaction.editReply({ content: "Choose a standard text or announcement channel.", components: [] }) : interaction.update({ content: "Choose a standard text or announcement channel.", components: [] }));
+      return true;
+    }
+    const botPermissions = selectedChannel.permissionsFor(interaction.client.user);
+    if (!botPermissions?.has(["ViewChannel", "SendMessages", "ReadMessageHistory"])) {
+      await (interaction.deferred ? interaction.editReply({ content: "Avero needs View Channel, Send Messages, and Read Message History in that channel.", components: [] }) : interaction.update({ content: "Avero needs View Channel, Send Messages, and Read Message History in that channel.", components: [] }));
       return true;
     }
     const setting = await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId }, update: {} });
