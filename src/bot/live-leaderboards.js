@@ -292,18 +292,17 @@ async function refreshOneBoard(client, prisma, setting, periodType, metric) {
     ? await channel.messages.fetch(setting[messageField]).catch(() => null)
     : null;
 
-  // Recover a post created just before a process crash but not yet persisted.
-  // This marker also prevents duplicate posts when a stored message ID goes stale.
-  if (!boardMessage) {
-    const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
-    const matches = recent
-      ? [...recent.values()].filter((message) =>
-        message.author?.id === client.user?.id && message.components?.some((component) => componentContainsMarker(component, marker))
-      )
-      : [];
-    boardMessage = matches.shift() ?? null;
-    // Clean up any legacy duplicates bearing this board's stable marker.
-    for (const duplicate of matches) await duplicate.delete().catch(() => {});
+  // Recover a post created just before a process crash but not yet persisted,
+  // and remove any duplicate copies of this board's stable marker.
+  const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
+  const matches = recent
+    ? [...recent.values()].filter((message) =>
+      message.author?.id === client.user?.id && message.components?.some((component) => componentContainsMarker(component, marker))
+    )
+    : [];
+  if (!boardMessage) boardMessage = matches.shift() ?? null;
+  for (const duplicate of matches) {
+    if (duplicate.id !== boardMessage?.id) await duplicate.delete().catch(() => {});
   }
 
   if (boardMessage) {
