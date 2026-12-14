@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  calculateReputation, giveReputation, REPUTATION_COOLDOWN_MS
+  calculateReputation, giveReputation, DEFAULT_REPUTATION_DAILY_LIMIT,
+  getReputationDayWindow, resolveReputationDailyLimit
 } from "../src/db/reputation-repository.js";
 
 function createFakePrisma() {
@@ -15,18 +16,16 @@ function createFakePrisma() {
         return cooldowns.get(key);
       },
       async updateMany({ where, data }) {
-        const key = where.guildId + ":" + where.giverId;
-        const row = cooldowns.get(key);
-        const eligible = row.lastGivenAt === null || row.lastGivenAt <= where.OR[1].lastGivenAt.lte;
-        if (!eligible) return { count: 0 };
+        const row = cooldowns.get(where.guildId + ":" + where.giverId);
         row.lastGivenAt = data.lastGivenAt;
         return { count: 1 };
-      },
-      async findUnique({ where }) {
-        return cooldowns.get(where.guildId_giverId.guildId + ":" + where.guildId_giverId.giverId);
       }
     },
     reputationVote: {
+      async count({ where }) {
+        return votes.filter((vote) => vote.guildId === where.guildId && vote.giverId === where.giverId &&
+          vote.createdAt >= where.createdAt.gte && vote.createdAt < where.createdAt.lt).length;
+      },
       async create({ data }) {
         const vote = { id: String(votes.length + 1), ...data };
         votes.push(vote);
@@ -46,19 +45,57 @@ test("invalid score inputs are normalized safely", () => {
   assert.deepEqual(calculateReputation("5", "2"), { positive: 5, negative: 2, net: 3 });
 });
 
-test("cooldown is 24 hours", () => {
-  assert.equal(REPUTATION_COOLDOWN_MS, 24 * 60 * 60 * 1000);
+test("default daily reputation allowance is three votes", () => {
+  assert.equal(DEFAULT_REPUTATION_DAILY_LIMIT, 3);
 });
 
-test("a member can give one vote and then hits the server-scoped cooldown", async () => {
+test("UTC vote window resets at midnight", () => {
+  const window = getReputationDayWindow(new Date("2026-11-09T23:59:00.000Z"));
+  assert.equal(window.start.toISOString(), "2026-11-09T00:00:00.000Z");
+  assert.equal(window.end.toISOString(), "2026-11-10T00:00:00.000Z");
+});
+
+test("a member can give three votes per UTC day and the fourth is rejected", async () => {
   const prisma = createFakePrisma();
   const now = new Date("2026-11-09T12:00:00.000Z");
-  const first = await giveReputation(prisma, { guildId: "guild", giverId: "giver", receiverId: "one", value: 1, now });
-  const second = await giveReputation(prisma, { guildId: "guild", giverId: "giver", receiverId: "two", value: 1, now: new Date(now.getTime() + 1000) });
-  assert.equal(first.ok, true);
-  assert.equal(second.ok, false);
-  assert.equal(second.code, "COOLDOWN");
-  assert.equal(prisma.votes.length, 1);
+  const results = [];
+  for (let index = 0; index < 4; index += 1) {
+    results.push(await giveReputation(prisma, {
+      guildId: "guild", giverId: "giver", receiverId: "target-" + index, value: 1,
+      now: new Date(now.getTime() + index * 1000)
+    }));
+  }
+  assert.deepEqual(results.map((result) => result.ok), [true, true, true, false]);
+  assert.equal(results[3].code, "DAILY_LIMIT");
+  assert.equal(results[3].limit, 3);
+  assert.equal(results[3].retryAt.toISOString(), "2026-11-10T00:00:00.000Z");
+  assert.equal(prisma.votes.length, 3);
+});
+
+test("daily reputation allowance resets on the next UTC day", async () => {
+  const prisma = createFakePrisma();
+  const beforeMidnight = new Date("2026-11-09T23:59:00.000Z");
+  for (let index = 0; index < 3; index += 1) {
+    await giveReputation(prisma, { guildId: "guild", giverId: "giver", receiverId: "a" + index, value: 1, now: beforeMidnight });
+  }
+  const nextDay = await giveReputation(prisma, {
+    guildId: "guild", giverId: "giver", receiverId: "next-day", value: 1,
+    now: new Date("2026-11-10T00:00:00.000Z")
+  });
+  assert.equal(nextDay.ok, true);
+  assert.equal(prisma.votes.length, 4);
+});
+
+test("role and personal rules grant higher daily vote allowances", () => {
+  const settings = { roleBonusRules: [
+    { roleId: "role-a", coins: 0, gems: 0, voteLimit: 5 },
+    { roleId: "role-b", coins: 0, gems: 0, voteLimit: 8 },
+    { userId: "user-a", coins: 0, gems: 0, voteLimit: 12 }
+  ] };
+  assert.equal(resolveReputationDailyLimit(settings, { roles: ["role-a"] }, "member"), 5);
+  assert.equal(resolveReputationDailyLimit(settings, { roles: ["role-a", "role-b"] }, "member"), 8);
+  assert.equal(resolveReputationDailyLimit(settings, { roles: ["role-b"] }, "user-a"), 12);
+  assert.equal(resolveReputationDailyLimit({}, { roles: [] }, "member"), 3);
 });
 
 test("self-votes and reasonless negative votes are rejected", async () => {
