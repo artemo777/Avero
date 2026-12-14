@@ -371,7 +371,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "live-rewards") {
     const setting = await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId }, update: {} });
     const modal = new ModalBuilder().setCustomId("avero-config-modal|live-rewards").setTitle("Top 10 placement rewards");
-    const field = new TextInputBuilder().setCustomId("rules").setLabel("JSON reward rules (max 4000 chars)").setPlaceholder('[{"periodType":"daily","metric":"voice","position":1,"roleId":"ROLE_ID","coins":500,"gems":10}]').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(4000).setValue(JSON.stringify(Array.isArray(setting.rewardRules) ? setting.rewardRules : [], null, 2).slice(0, 4000));
+    const field = new TextInputBuilder().setCustomId("rules").setLabel("JSON reward rules (max 4000 chars)").setPlaceholder('[{"periodType":"daily","metric":"voice","position":1,"roleId":"ROLE_ID","coins":500,"gems":10}]').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(4000).setValue(JSON.stringify(Array.isArray(setting.rewardRules) ? setting.rewardRules : []).slice(0, 4000));
     modal.addComponents(new ActionRowBuilder().addComponents(field));
     await interaction.showModal(modal);
     return true;
@@ -494,7 +494,16 @@ export async function handleConfigModal(interaction, prisma) {
     let rules = [];
     if (raw) { try { rules = JSON.parse(raw); } catch { throw new Error("Rewards must be valid JSON."); } }
     if (!Array.isArray(rules) || rules.length > 40) throw new Error("Provide an array of up to 40 reward rules.");
-    const valid = rules.every((rule) => rule && ["daily", "weekly"].includes(rule.periodType) && ["voice", "chat"].includes(rule.metric) && Number.isInteger(rule.position) && rule.position >= 1 && rule.position <= 10 && (rule.roleId == null || ROLE_ID_PATTERN.test(rule.roleId)) && Number.isInteger(rule.coins ?? 0) && (rule.coins ?? 0) >= 0 && Number.isInteger(rule.gems ?? 0) && (rule.gems ?? 0) >= 0);
+    const valid = rules.every((rule) =>
+      rule &&
+      ["daily", "weekly"].includes(rule.periodType) &&
+      ["voice", "chat"].includes(rule.metric) &&
+      Number.isInteger(rule.position) && rule.position >= 1 && rule.position <= 10 &&
+      (rule.enabled === undefined || typeof rule.enabled === "boolean") &&
+      (rule.roleId == null || ROLE_ID_PATTERN.test(rule.roleId)) &&
+      Number.isSafeInteger(rule.coins ?? 0) && (rule.coins ?? 0) >= 0 && (rule.coins ?? 0) <= 1000000 &&
+      Number.isSafeInteger(rule.gems ?? 0) && (rule.gems ?? 0) >= 0 && (rule.gems ?? 0) <= 1000000
+    );
     const uniquePlaces = new Set(rules.map((rule) => [rule.periodType, rule.metric, rule.position].join(":")));
     if (!valid || uniquePlaces.size !== rules.length) throw new Error("Each rule needs periodType (daily/weekly), metric (voice/chat), a unique position (1–10) per board, optional roleId, coins and gems.");
     for (const rule of rules) {
