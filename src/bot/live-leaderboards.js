@@ -386,7 +386,20 @@ export async function startLiveLeaderboards(client, prisma, logger = console) {
   await refresh();
   const timer = setInterval(() => void refresh(), REFRESH_MS);
   timer.unref?.();
-  return () => { stopped = true; clearInterval(timer); };
+  return async () => {
+    stopped = true;
+    clearInterval(timer);
+    const sessions = await prisma.activityVoiceSession.findMany();
+    const now = Date.now();
+    for (const session of sessions) {
+      await serializeVoiceTask(session.guildId + ":" + session.userId, async () => {
+        const current = await prisma.activityVoiceSession.findUnique({
+          where: { guildId_userId: { guildId: session.guildId, userId: session.userId } }
+        });
+        if (current) await settleVoiceSession(prisma, current, now);
+      });
+    }
+  };
 }
 
 export function registerLiveLeaderboardEvents(client, prisma, logger = console) {
