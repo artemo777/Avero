@@ -191,7 +191,7 @@ export function startLiveLeaderboards(client, prisma, logger = console) {
       running = false;
     }
   };
-  const timer = setInterval(() => void refresh(), REFRESH_MS);
+  const recoverSessions = async () => {\n    try {\n      // Do not credit time while the process was offline. Rebuild only currently\n      // connected eligible members, starting their new session at this boot.\n      await prisma.activityVoiceSession.deleteMany();\n      const now = new Date();\n      for (const guild of client.guilds.cache.values()) {\n        for (const state of guild.voiceStates.cache.values()) {\n          if (!isEligibleVoiceState(state)) continue;\n          await prisma.activityVoiceSession.create({\n            data: { id: guild.id + ":" + state.id, guildId: guild.id, userId: state.id, channelId: state.channelId, lastSettledAt: now }\n          });\n        }\n      }\n    } catch (error) { logger.error?.("[Live leaderboard] Voice session recovery failed:", error); }\n  };\n  void recoverSessions().then(refresh);\n  const timer = setInterval(() => void refresh(), REFRESH_MS);
   timer.unref?.();
   void refresh();
   return () => { stopped = true; clearInterval(timer); };
