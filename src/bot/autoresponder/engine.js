@@ -1,5 +1,6 @@
-import { EmbedBuilder, PermissionFlagsBits } from "discord.js";
+import { AttachmentBuilder, EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { listAutoResponseRules, createAutoResponseLog } from "../../db/autoresponder-repository.js";
+import { decodeAutoResponseContent, getAutoResponseMediaPath } from "./media.js";
 const MAX_CONTENT_LENGTH = 2000;
 const MAX_MATCH_INPUT = 4000;
 const COOLDOWN_SCOPE_GLOBAL = "__global__";
@@ -42,7 +43,7 @@ function chooseResponse(rule) {
     const options = Array.isArray(rule.randomResponses) ? rule.randomResponses.filter(Boolean).slice(0, 10) : [];
     if (options.length) return options[Math.floor(Math.random() * options.length)];
   }
-  return rule.responseContent;
+  return decodeAutoResponseContent(rule.responseContent).content;
 }
 export function renderAutoResponseTemplate(template, message) {
   const replacements = {
@@ -89,13 +90,25 @@ async function claimRuleCooldowns(prisma, rule, userId) {
   return false;
 }
 async function sendResponse(rule, message) {
+  const decoded = decodeAutoResponseContent(rule.responseContent);
   const rendered = renderAutoResponseTemplate(chooseResponse(rule), message);
   const allowedMentions = { parse: [], users: [message.author.id], roles: [], repliedUser: false };
+  const mediaPath = getAutoResponseMediaPath(decoded.media);
+  const file = mediaPath ? new AttachmentBuilder(mediaPath, { name: decoded.media.filename }) : null;
+  const files = file ? [file] : [];
+  const embed = rule.responseType === "embed" ? new EmbedBuilder().setDescription(rendered) : null;
+  if (embed && file && decoded.media.mimeType.startsWith("image/")) {
+    embed.setImage("attachment://" + decoded.media.filename);
+  }
+  const payload = {
+    allowedMentions,
+    ...(files.length ? { files } : {}),
+    ...(embed ? { embeds: [embed] } : { content: rendered })
+  };
   let sent;
-  if (rule.responseType === "dm") sent = await message.author.send({ content: rendered, allowedMentions });
-  else if (rule.responseType === "embed") sent = await message.channel.send({ embeds: [new EmbedBuilder().setDescription(rendered)], allowedMentions });
-  else if (rule.responseType === "reply") sent = await message.reply({ content: rendered, allowedMentions });
-  else sent = await message.channel.send({ content: rendered, allowedMentions });
+  if (rule.responseType === "dm") sent = await message.author.send(payload);
+  else if (rule.responseType === "reply") sent = await message.reply(payload);
+  else sent = await message.channel.send(payload);
   if (sent && rule.deleteAfterSeconds > 0) {
     const delay = Math.min(rule.deleteAfterSeconds, 86400) * 1000;
     const timer = setTimeout(() => sent.delete().catch(() => {}), delay);
@@ -122,7 +135,9 @@ export async function handleAutoResponseMessage(message, prisma) {
   let sentCount = 0;
   for (const rule of rules) {
     if (!rule.enabled || !isAllowed(rule, message) || !matchesAutoResponseRule(rule, message, message.client?.user?.id)) continue;
+    const media = decodeAutoResponseContent(rule.responseContent).media;
     if (rule.responseType === "embed" && !permissions.has(PermissionFlagsBits.EmbedLinks)) continue;
+    if (media && !permissions.has(PermissionFlagsBits.AttachFiles)) continue;
     if (!await claimRuleCooldowns(prisma, rule, message.author.id)) continue;
     try {
       await sendResponse(rule, message);
