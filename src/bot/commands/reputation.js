@@ -10,6 +10,11 @@ import { getGuildSettings } from "../../db/guild-settings-repository.js";
 
 const DARK = 0x343840;
 const fmt = (value) => Number(value ?? 0).toLocaleString("en-US");
+function reputationLimitMessage(result) {
+  const retryAt = Math.floor((result.retryAt ?? new Date(Date.now() + 2000)).getTime() / 1000);
+  if (result.code === "RETRY") return "Your reputation vote is being processed. Please try again <t:" + retryAt + ":R>.";
+  return "You've used all " + (result.limit ?? 3) + " reputation votes for today. Your allowance resets <t:" + retryAt + ":R>.";
+}
 const repId = (action, targetId = "") => ["avero-rep", action, targetId].filter(Boolean).join("|");
 const repEmoji = (purpose, fallback) => getServerEmoji(purpose, fallback);
 const repButtonEmoji = (purpose, fallback) => {
@@ -196,7 +201,7 @@ export const reputationCommand = Object.freeze({
         throw error;
       }
       if (!result.ok) {
-        await interaction.editReply({ content: "You've used all " + (result.limit ?? 3) + " reputation votes for today. Your allowance resets <t:" + Math.floor((result.retryAt ?? new Date()).getTime() / 1000) + ":R>." });
+        await interaction.editReply({ content: reputationLimitMessage(result) });
         return;
       }
       await interaction.editReply(reputationConfirmation(interaction.user, target, value, interaction.options.getString("reason")));
@@ -232,7 +237,7 @@ export async function handleReputationPrefix(message, prisma) {
       dailyLimit: resolveReputationDailyLimit(settings, message.member, message.author.id)
     });
     if (!result.ok) {
-      await message.reply({ content: "You've used all " + (result.limit ?? 3) + " reputation votes for today. Your allowance resets <t:" + Math.floor((result.retryAt ?? new Date()).getTime() / 1000) + ":R>.", allowedMentions: { parse: [] } });
+      await message.reply({ content: reputationLimitMessage(result), allowedMentions: { parse: [] } });
       return true;
     }
     await message.reply({
@@ -273,7 +278,7 @@ export async function handleReputationComponent(interaction, prisma) {
       dailyLimit: resolveReputationDailyLimit(settings, interaction.member, interaction.user.id)
     });
     if (!result.ok) {
-      await interaction.reply({ content: "You've used all " + (result.limit ?? 3) + " reputation votes for today. Your allowance resets <t:" + Math.floor((result.retryAt ?? new Date()).getTime() / 1000) + ":R>.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: reputationLimitMessage(result), flags: MessageFlags.Ephemeral });
       return;
     }
     const target = await resolveUser(interaction, targetId);
@@ -308,7 +313,7 @@ export async function handleReputationModal(interaction, prisma) {
     dailyLimit: resolveReputationDailyLimit(settings, interaction.member, interaction.user.id)
   });
   if (!result.ok) {
-    await interaction.editReply({ content: "You've used all " + (result.limit ?? 3) + " reputation votes for today. Your allowance resets <t:" + Math.floor((result.retryAt ?? new Date()).getTime() / 1000) + ":R>." });
+    await interaction.editReply({ content: reputationLimitMessage(result) });
     return true;
   }
   const target = await resolveUser(interaction, targetId);
