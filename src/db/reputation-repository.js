@@ -50,7 +50,7 @@ export async function giveReputation(prisma, {
   if (!Number.isSafeInteger(dailyLimit) || dailyLimit < DEFAULT_REPUTATION_DAILY_LIMIT || dailyLimit > MAX_REPUTATION_DAILY_LIMIT) {
     throw new RangeError("The daily reputation vote limit must be between 3 and 50.");
   }
-  const cleanReason = typeof reason === "string" ? reason.trim().replace(/\\s+/g, " ") : "";
+  const cleanReason = typeof reason === "string" ? reason.trim().replace(/\s+/g, " ") : "";
   if (value < 0 && cleanReason.length < 3) throw new RangeError("Negative reputation needs a short, respectful reason (at least 3 characters).");
   if (cleanReason.length > REPUTATION_REASON_MAX_LENGTH) throw new RangeError("Reputation reasons must be 180 characters or fewer.");
 
