@@ -3,7 +3,7 @@ import {
   SectionBuilder, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder, ThumbnailBuilder, parseEmoji
 } from "discord.js";
 import { THEME } from "../../averoui/index.js";
-import { getServerEmoji } from "../../averoui/server-emojis.js";
+import { getFlaticonEmoji, getServerEmoji } from "../../averoui/server-emojis.js";
 import { SHOP_ITEMS } from "./shop-catalog.js";
 import { buildCollectionSetProgress } from "./collection-sets.js";
 
@@ -187,25 +187,21 @@ export async function renderLeaderboardPage(prisma, category, viewerId, page = 0
   );
 
   const id = "avero|" + viewerId + "|leaderboard_";
+  const makeControl = (action, payload, iconName, label, disabled = false) => {
+    const button = new ButtonBuilder()
+      .setCustomId(id + action + (payload ? "|" + payload : ""))
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(disabled);
+    const customEmoji = parseEmoji(getFlaticonEmoji(iconName, ""));
+    if (customEmoji?.id) button.setEmoji(customEmoji);
+    else button.setLabel(label);
+    return button;
+  };
   container.addActionRowComponents(new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId(id + "prev|" + category + ":" + Math.max(0, currentPage - 1))
-      /* ZIP-backed custom emoji only; use a text label until synced. */
-      .setStyle(ButtonStyle.Secondary)
-      .setDisabled(currentPage === 0),
-    new ButtonBuilder()
-      .setCustomId(id + "category|" + category)
-      /* ZIP-backed custom emoji only; use a text label until synced. */
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId(id + "next|" + category + ":" + Math.min(pageCount - 1, currentPage + 1))
-      /* ZIP-backed custom emoji only; use a text label until synced. */
-      .setStyle(ButtonStyle.Secondary)
-      .setDisabled(currentPage === pageCount - 1),
-    new ButtonBuilder()
-      .setCustomId(id + "info")
-      /* ZIP-backed custom emoji only; use a text label until synced. */
-      .setStyle(ButtonStyle.Secondary)
+    makeControl("prev", category + ":" + Math.max(0, currentPage - 1), "chevrons-left", "Prev", currentPage === 0),
+    makeControl("category", category, "grid", "Category"),
+    makeControl("next", category + ":" + Math.min(pageCount - 1, currentPage + 1), "chevrons-right", "Next", currentPage === pageCount - 1),
+    makeControl("info", "", "lightbulb", "Info")
   ));
   return {
     flags: MessageFlags.IsComponentsV2,
