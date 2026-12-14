@@ -172,7 +172,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         interaction.customId.startsWith("avero-config-select|")) {
       try {
         const [, action, extra] = interaction.customId.split("|");
-        const opensModal = (action === "bonus-role" && extra === "edit") ||
+        const opensModal = ((action === "bonus-role" || action === "bonus-user") && extra === "edit") ||
           action === "reaction-user-paste" || action === "reaction-paste";
         const componentInteraction = opensModal
           ? interaction
@@ -205,7 +205,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
     if ((interaction.isStringSelectMenu() || interaction.isChannelSelectMenu() || interaction.isRoleSelectMenu()) && interaction.customId.startsWith("avero-autoresponder|")) {
       try {
-        const [, kind] = interaction.customId.slice("avero-autoresponder|".length).split("|");
+        const [kind] = interaction.customId.slice("avero-autoresponder|".length).split("|");
         const selected = interaction.values?.[0];
         const opensModal = kind === "rule-response" ||
           (kind === "milestone-do" && selected === "edit");

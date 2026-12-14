@@ -16,6 +16,7 @@ export const perksCommand = Object.freeze({
     const settings = await getGuildSettings(prisma, interaction.guildId);
     const perk = getRolePerk(settings, interaction.member);
     const customBonuses = (Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules : [])
+      .filter((rule) => rule.roleId && (rule.coins > 0 || rule.gems > 0))
       .map((rule) => "<@&" + rule.roleId + "> · +" + rule.coins.toLocaleString("en-US") + " coins · +" + rule.gems.toLocaleString("en-US") + " gems");
     const configured = [
       ...customBonuses,

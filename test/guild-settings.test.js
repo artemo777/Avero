@@ -103,6 +103,22 @@ test("daily role bonus is added once and does not stack", () => {
   assert.throws(() => getDailyRewardForMember(0, {}, { roles: [] }), /positive safe integer/);
 });
 
+test("role and user reward rules can configure higher reputation vote limits", async () => {
+  const prisma = fakePrisma();
+  await getGuildSettings(prisma, "12345678901234567");
+  const saved = await updateGuildSettings(prisma, "12345678901234567", {
+    roleBonusRules: [
+      { roleId: "12345678901234568", coins: 0, gems: 0, voteLimit: 8 },
+      { userId: "12345678901234569", coins: 0, gems: 0, voteLimit: 12 }
+    ]
+  });
+  assert.equal(saved.roleBonusRules[0].voteLimit, 8);
+  assert.equal(saved.roleBonusRules[1].voteLimit, 12);
+  await assert.rejects(updateGuildSettings(prisma, "12345678901234567", {
+    roleBonusRules: [{ userId: "12345678901234569", coins: 0, gems: 0, voteLimit: 2 }]
+  }), /between 3 and 50/);
+});
+
 test("custom role bonuses support any role and both currencies without stacking", async () => {
   const prisma = fakePrisma();
   await getGuildSettings(prisma, "12345678901234567");
@@ -115,8 +131,8 @@ test("custom role bonuses support any role and both currencies without stacking"
   assert.equal(perk.perk.id, "custom:12345678901234568");
   await assert.rejects(updateGuildSettings(prisma, "12345678901234567", {
     roleBonusRules: [{ roleId: "invalid", coins: 1, gems: 0 }]
-  }), /unique valid Discord role ID/);
+  }), /unique valid Discord role or user ID/);
   await assert.rejects(updateGuildSettings(prisma, "12345678901234567", {
     roleBonusRules: [{ roleId: "12345678901234568", coins: 0, gems: 0 }]
-  }), /must award coins, gems, or both/);
+  }), /must award coins, gems, or set a reputation vote limit/);
 });

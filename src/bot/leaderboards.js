@@ -150,18 +150,18 @@ export async function renderLeaderboardPage(prisma, category, viewerId, page = 0
         const medalFallback = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : "**#" + rank + "**";
         const medal = medalPurpose ? getServerEmoji(medalPurpose, medalFallback) : medalFallback;
         const you = entry.userId === viewerId ? " · **you**" : "";
-        return medal + "  <@" + entry.userId + "> " + you + "\\n" + "-# " +
+        return medal + "  <@" + entry.userId + "> " + you + "\n" + "-# " +
           getServerEmoji(config.emoji, config.fallback) + " " + formatScore(entry.score, category);
       })
     : ["No rankings yet. Be the first to make the board."];
   const container = createPanel({
     eyebrow: "AVERO / GLOBAL LEADERBOARDS",
     title: getServerEmoji(config.emoji, config.fallback) + " " + config.label,
-    description: "Rankings are global across Avero, not limited to this server.\\n" +
+    description: "Rankings are global across Avero, not limited to this server.\n" +
       (viewerRank >= 0
         ? "Your position: **#" + (viewerRank + 1) + "** · " + formatScore(entries[viewerRank].score, category)
         : "Your position: **Unranked**"),
-    sections: [lines.join("\\n\\n")],
+    sections: [lines.join("\n\n")],
     footer: "PAGE " + (currentPage + 1) + " / " + pageCount + " • " + entries.length + " ranked members • AVERO",
     accentColor: THEME.colors.primary
   });

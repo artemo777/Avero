@@ -7,7 +7,7 @@ function hasRole(member, roleId) {
 }
 export function getRolePerk(settings, member) {
   const configured = Array.isArray(settings?.roleBonusRules) ? settings.roleBonusRules : [];
-  const matched = configured.find((rule) => hasRole(member, rule.roleId));
+  const matched = configured.find((rule) => rule.roleId && hasRole(member, rule.roleId) && (rule.coins > 0 || rule.gems > 0));
   if (matched) return { id: "custom:" + matched.roleId, label: "Configured role bonus", dailyBonus: matched.coins, gemBonus: matched.gems, coins: matched.coins, gems: matched.gems };
   if (hasRole(member, settings?.funderRoleId)) return { id: "funder", label: "Funder", dailyBonus: 15, gemBonus: 0, coins: 15, gems: 0, flair: "✦ Funder" };
   if (hasRole(member, settings?.boosterRoleId)) return { id: "booster", label: "Server Booster", dailyBonus: 10, gemBonus: 0, coins: 10, gems: 0, flair: "↗ Booster" };
