@@ -567,7 +567,8 @@ export async function handleConfigSelect(interaction, prisma) {
     const targetId = interaction.values?.[0];
     const mode = extra;
     if (!["edit", "remove"].includes(mode) || !ROLE_ID_PATTERN.test(targetId || "")) {
-      await interaction.update({ content: "That role or member selection was invalid.", components: [] });
+      const finish = interaction.deferred ? interaction.editReply.bind(interaction) : interaction.update.bind(interaction);
+      await finish({ content: "That role or member selection was invalid.", components: [] });
       return true;
     }
     const isUser = action === "bonus-user";
@@ -575,7 +576,8 @@ export async function handleConfigSelect(interaction, prisma) {
       ? await interaction.guild.members.fetch(targetId).catch(() => null)
       : await interaction.guild.roles.fetch(targetId).catch(() => null);
     if (!target || (!isUser && (target.id === interaction.guild.id || target.managed))) {
-      await interaction.update({ content: isUser ? "Choose a current server member." : "Choose a regular server role.", components: [] });
+      const finish = interaction.deferred ? interaction.editReply.bind(interaction) : interaction.update.bind(interaction);
+      await finish({ content: isUser ? "Choose a current server member." : "Choose a regular server role.", components: [] });
       return true;
     }
     const settings = await getGuildSettings(prisma, interaction.guildId);
@@ -584,7 +586,8 @@ export async function handleConfigSelect(interaction, prisma) {
     if (mode === "remove") {
       const next = rules.filter((rule) => rule[key] !== targetId);
       await updateGuildSettings(prisma, interaction.guildId, { roleBonusRules: next });
-      await interaction.update({ content: next.length === rules.length ? target.toString() + " did not have a configured rule." : "Removed the custom reward/vote rule for " + target.toString() + ".", components: [] });
+      const finish = interaction.deferred ? interaction.editReply.bind(interaction) : interaction.update.bind(interaction);
+      await finish({ content: next.length === rules.length ? target.toString() + " did not have a configured rule." : "Removed the custom reward/vote rule for " + target.toString() + ".", components: [] });
       return true;
     }
     const existing = rules.find((rule) => rule[key] === targetId);
