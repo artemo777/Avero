@@ -194,7 +194,7 @@ export async function renderLeaderboardPage(prisma, category, viewerId, page = 0
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(currentPage === 0),
     new ButtonBuilder()
-      .setCustomId(id + "category")
+      .setCustomId(id + "category|" + category)
       .setEmoji("▦")
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
