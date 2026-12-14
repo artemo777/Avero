@@ -27,6 +27,6 @@ export const leaderboardCommand = Object.freeze({
     }
     const category = interaction.options.getString("category") ?? "money";
     await interaction.deferReply();
-    await interaction.editReply(await renderLeaderboardPage(prisma, category, interaction.user.id));
+    await interaction.editReply(await renderLeaderboardPage(prisma, category, interaction.user.id, 0, interaction.client.user.displayAvatarURL({ size: 128 })));
   }
 });
