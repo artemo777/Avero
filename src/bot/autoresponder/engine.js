@@ -137,7 +137,7 @@ export async function handleAutoResponseMessage(message, prisma) {
     if (!rule.enabled || !isAllowed(rule, message) || !matchesAutoResponseRule(rule, message, message.client?.user?.id)) continue;
     const media = decodeAutoResponseContent(rule.responseContent).media;
     if (rule.responseType === "embed" && !permissions.has(PermissionFlagsBits.EmbedLinks)) continue;
-    if (media && !permissions.has(PermissionFlagsBits.AttachFiles)) continue;
+    if (media && rule.responseType !== "dm" && !permissions.has(PermissionFlagsBits.AttachFiles)) continue;
     if (!await claimRuleCooldowns(prisma, rule, message.author.id)) continue;
     try {
       await sendResponse(rule, message);
