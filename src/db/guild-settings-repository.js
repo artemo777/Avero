@@ -33,7 +33,7 @@ function validateSettings(input) {
       if (value !== null && (typeof value !== "string" || value.length > TEXT_LIMITS[field])) throw new TypeError(field + " must be text up to " + TEXT_LIMITS[field] + " characters.");
       data[field] = value?.trim() || null;
     } else if (field === "roleBonusRules") {
-      if (!Array.isArray(value) || value.length > 50) throw new TypeError("roleBonusRules must be an array of up to 50 role bonuses.");
+      if (!Array.isArray(value) || value.length > 50) throw new TypeError("roleBonusRules must be an array of up to 50 role or user rules.");
       const seen = new Set();
       data[field] = value.map((rule) => {
         if (!rule || typeof rule !== "object") throw new TypeError("Each reward rule must target a role or user.");
