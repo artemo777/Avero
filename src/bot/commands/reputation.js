@@ -3,9 +3,10 @@ import {
   ModalBuilder, TextInputBuilder, TextInputStyle
 } from "discord.js";
 import {
-  giveReputation, getReputationSummary, getReputationHistory
+  giveReputation, getReputationSummary, getReputationHistory, resolveReputationDailyLimit
 } from "../../db/reputation-repository.js";
 import { getServerEmoji } from "../../../averoui/server-emojis.js";
+import { getGuildSettings } from "../../db/guild-settings-repository.js";
 
 const DARK = 0x343840;
 const fmt = (value) => Number(value ?? 0).toLocaleString("en-US");
@@ -38,7 +39,7 @@ function profilePayload(target, summary, note = "") {
       { name: "Total votes", value: "**" + fmt(summary.total) + "**", inline: true }
     )
     .setThumbnail(target.displayAvatarURL({ size: 128 }))
-    .setFooter({ text: "One vote per member every 24 hours  •  This server only" });
+    .setFooter({ text: "3 votes per UTC day by default · Higher role/user limits may apply · This server only" });
   const row = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(repId("give", target.id)).setLabel("Give positive").setEmoji(repButtonEmoji("reputation-positive", "👍")).setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId(repId("negative", target.id)).setLabel("Give negative").setEmoji(repButtonEmoji("reputation-negative", "👎")).setStyle(ButtonStyle.Secondary),
@@ -105,7 +106,7 @@ function reputationConfirmation(giver, target, value, reason = null) {
       { name: "Recipient", value: target.toString(), inline: true },
       ...(reason ? [{ name: "Reason", value: reason }] : [])
     )
-    .setFooter({ text: "Avero Reputation • One vote per member every 24 hours" })],
+    .setFooter({ text: "Avero Reputation • Daily vote limits apply" })],
     allowedMentions: { users: [target.id] }
   };
 }
@@ -138,7 +139,7 @@ export const reputationCommand = Object.freeze({
       ] },
     ]
   }),
-  async execute(interaction, { prisma } = {}) {
+  async execute(interaction, { prisma, settings = {} } = {}) {
     if (!prisma) throw new Error("Reputation requires a database connection.");
     if (!interaction.guildId) {
       await interaction.reply({ content: "Reputation is available inside a server.", flags: MessageFlags.Ephemeral });
@@ -184,7 +185,8 @@ export const reputationCommand = Object.freeze({
       try {
         result = await giveReputation(prisma, {
           guildId: interaction.guildId, giverId: interaction.user.id, receiverId: target.id,
-          value, reason: interaction.options.getString("reason")
+          value, reason: interaction.options.getString("reason"),
+          dailyLimit: resolveReputationDailyLimit(settings, interaction.member, interaction.user.id)
         });
       } catch (error) {
         if (error instanceof RangeError || error instanceof TypeError) {
@@ -194,7 +196,7 @@ export const reputationCommand = Object.freeze({
         throw error;
       }
       if (!result.ok) {
-        await interaction.editReply({ content: "You've already given reputation recently. You can vote again <t:" + Math.floor(result.retryAt.getTime() / 1000) + ":R>." });
+        await interaction.editReply({ content: "You've used all " + (result.limit ?? 3) + " reputation votes for today. Your allowance resets <t:" + Math.floor((result.retryAt ?? new Date()).getTime() / 1000) + ":R>." });
         return;
       }
       await interaction.editReply(reputationConfirmation(interaction.user, target, value, interaction.options.getString("reason")));
@@ -224,11 +226,13 @@ export async function handleReputationPrefix(message, prisma) {
   try {
     const member = await message.guild.members.fetch(receiverId);
     if (member.user.bot) throw new RangeError("Bots cannot receive reputation.");
+    const settings = await getGuildSettings(prisma, message.guildId);
     const result = await giveReputation(prisma, {
-      guildId: message.guildId, giverId: message.author.id, receiverId: member.id, value, reason
+      guildId: message.guildId, giverId: message.author.id, receiverId: member.id, value, reason,
+      dailyLimit: resolveReputationDailyLimit(settings, message.member, message.author.id)
     });
     if (!result.ok) {
-      await message.reply({ content: "You've already given reputation recently. You can vote again <t:" + Math.floor(result.retryAt.getTime() / 1000) + ":R>.", allowedMentions: { parse: [] } });
+      await message.reply({ content: "You've used all " + (result.limit ?? 3) + " reputation votes for today. Your allowance resets <t:" + Math.floor((result.retryAt ?? new Date()).getTime() / 1000) + ":R>.", allowedMentions: { parse: [] } });
       return true;
     }
     await message.reply({
@@ -263,11 +267,13 @@ export async function handleReputationComponent(interaction, prisma) {
       await interaction.reply({ content: "Bots cannot receive reputation.", flags: MessageFlags.Ephemeral });
       return;
     }
+    const settings = await getGuildSettings(prisma, interaction.guildId);
     const result = await giveReputation(prisma, {
-      guildId: interaction.guildId, giverId: interaction.user.id, receiverId: targetId, value: 1
+      guildId: interaction.guildId, giverId: interaction.user.id, receiverId: targetId, value: 1,
+      dailyLimit: resolveReputationDailyLimit(settings, interaction.member, interaction.user.id)
     });
     if (!result.ok) {
-      await interaction.reply({ content: "You've already given reputation recently. You can vote again <t:" + Math.floor(result.retryAt.getTime() / 1000) + ":R>.", flags: MessageFlags.Ephemeral });
+      await interaction.reply({ content: "You've used all " + (result.limit ?? 3) + " reputation votes for today. Your allowance resets <t:" + Math.floor((result.retryAt ?? new Date()).getTime() / 1000) + ":R>.", flags: MessageFlags.Ephemeral });
       return;
     }
     const target = await resolveUser(interaction, targetId);
@@ -296,11 +302,13 @@ export async function handleReputationModal(interaction, prisma) {
     await interaction.editReply({ content: "Bots cannot receive reputation." });
     return true;
   }
+  const settings = await getGuildSettings(prisma, interaction.guildId);
   const result = await giveReputation(prisma, {
-    guildId: interaction.guildId, giverId: interaction.user.id, receiverId: targetId, value: -1, reason
+    guildId: interaction.guildId, giverId: interaction.user.id, receiverId: targetId, value: -1, reason,
+    dailyLimit: resolveReputationDailyLimit(settings, interaction.member, interaction.user.id)
   });
   if (!result.ok) {
-    await interaction.editReply({ content: "You've already given reputation recently. You can vote again <t:" + Math.floor(result.retryAt.getTime() / 1000) + ":R>." });
+    await interaction.editReply({ content: "You've used all " + (result.limit ?? 3) + " reputation votes for today. Your allowance resets <t:" + Math.floor((result.retryAt ?? new Date()).getTime() / 1000) + ":R>." });
     return true;
   }
   const target = await resolveUser(interaction, targetId);
