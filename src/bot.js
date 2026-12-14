@@ -252,7 +252,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         }
         if (action === "leaderboard_info") {
           await interaction.reply({
-            content: "These are Avero-wide rankings. Use the ◀️ and ▶️ buttons to browse pages, and ▦ to switch ranking categories.",
+            content: "These are Avero-wide rankings. Use the previous and next controls to browse pages, and the category control to switch rankings.",
             flags: MessageFlags.Ephemeral
           });
           return;
