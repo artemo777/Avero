@@ -190,21 +190,21 @@ export async function renderLeaderboardPage(prisma, category, viewerId, page = 0
   container.addActionRowComponents(new ActionRowBuilder().addComponents(
     new ButtonBuilder()
       .setCustomId(id + "prev|" + category + ":" + Math.max(0, currentPage - 1))
-      .setEmoji("◀️")
+      .setEmoji({ name: "◀️" })
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(currentPage === 0),
     new ButtonBuilder()
       .setCustomId(id + "category|" + category)
-      .setEmoji("▦")
+      .setEmoji({ name: "▦" })
       .setStyle(ButtonStyle.Secondary),
     new ButtonBuilder()
       .setCustomId(id + "next|" + category + ":" + Math.min(pageCount - 1, currentPage + 1))
-      .setEmoji("▶️")
+      .setEmoji({ name: "▶️" })
       .setStyle(ButtonStyle.Secondary)
       .setDisabled(currentPage === pageCount - 1),
     new ButtonBuilder()
       .setCustomId(id + "info")
-      .setEmoji("ℹ️")
+      .setEmoji({ name: "ℹ️" })
       .setStyle(ButtonStyle.Secondary)
   ));
   return {
