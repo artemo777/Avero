@@ -1,4 +1,8 @@
-import { Events } from "discord.js";
+import {
+  ContainerBuilder, Events, MessageFlags, SectionBuilder, SeparatorBuilder,
+  SeparatorSpacingSize, TextDisplayBuilder, ThumbnailBuilder
+} from "discord.js";
+import { THEME } from "../../averoui/index.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
@@ -146,8 +150,7 @@ function displayDuration(seconds) {
   return h ? h + "h " + m + "m" : m + "m";
 }
 
-async function renderBoard(client, prisma, guildId, periodType, metric) {
-  const setting = await ensureSetting(prisma, guildId);
+async function renderBoard(client, prisma, guildId, periodType, metric, marker) {
   const period = getLivePeriod(Date.now(), periodType);
   const rows = await prisma.activityStat.findMany({
     where: { guildId, periodType, periodKey: period.key, OR: metric === "voice" ? [{ voiceSeconds: { gt: 0 } }] : [{ messages: { gt: 0 } }] },
@@ -160,17 +163,50 @@ async function renderBoard(client, prisma, guildId, periodType, metric) {
   const remaining = Math.max(0, period.remainingMs);
   const hours = Math.floor(remaining / 3600000);
   const minutes = Math.floor((remaining % 3600000) / 60000);
+  const days = Math.floor(hours / 24);
+  const clock = days
+    ? days + "d " + (hours % 24) + "h " + minutes + "m"
+    : hours + "h " + minutes + "m";
   const lines = rows.length
     ? rows.map((row, index) => {
       const value = metric === "voice" ? displayDuration(row.voiceSeconds) : row.messages.toLocaleString("en-US") + " messages";
-      return "**" + String(index + 1).padStart(2, "0") + ".** <@" + row.userId + "> — **" + value + "**";
+      return "**" + String(index + 1).padStart(2, "0") + ".**  <@" + row.userId + ">  —  **" + value + "**";
     })
-    : ["No activity recorded yet. Be the first on the board."];
+    : ["No activity recorded yet. Be the first to make the board."];
+
+  const container = new ContainerBuilder().setAccentColor(THEME.colors.primary);
+  const header = new SectionBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      "## " + title +
+      "\n-# AVERO LIVE ACTIVITY · " + (periodType === "daily" ? "24-HOUR" : "7-DAY") + " RANKINGS"
+    )
+  );
+  const avatarUrl = client.user?.displayAvatarURL({ size: 128 });
+  if (typeof avatarUrl === "string" && /^https:\/\/.+/i.test(avatarUrl)) {
+    header.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl));
+  }
+  container.addSectionComponents(header);
+  container.addSeparatorComponents(
+    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small)
+  );
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join("\n")));
+  container.addSeparatorComponents(
+    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small)
+  );
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    "-# RESETS IN " + clock + "  ·  TOP 10  ·  REFRESHES EVERY 5 MINUTES\n-# " + marker
+  ));
   return {
-    content: "**" + title + "**\n-# Resets in " + hours + "h " + minutes + "m\n\n" + lines.join("\n") +
-      "\n\n-# AVERO LIVE • " + periodType.toUpperCase() + " • Updates every 5 minutes",
+    flags: MessageFlags.IsComponentsV2,
+    components: [container],
     allowedMentions: { parse: [] }
   };
+}
+
+function componentContainsMarker(component, marker) {
+  if (typeof component?.content === "string" && component.content.includes(marker)) return true;
+  return Array.isArray(component?.components) &&
+    component.components.some((child) => componentContainsMarker(child, marker));
 }
 
 
@@ -250,8 +286,7 @@ async function refreshOneBoard(client, prisma, setting, periodType, metric) {
   if (!channel?.isTextBased?.() || !channel.messages) return;
 
   const marker = "avero-live-board:" + setting.guildId + ":" + key;
-  const payload = await renderBoard(client, prisma, setting.guildId, periodType, metric);
-  payload.content += "\n-# " + marker;
+  const payload = await renderBoard(client, prisma, setting.guildId, periodType, metric, marker);
   const messageField = key + "MessageId";
   let boardMessage = setting[messageField]
     ? await channel.messages.fetch(setting[messageField]).catch(() => null)
@@ -263,7 +298,7 @@ async function refreshOneBoard(client, prisma, setting, periodType, metric) {
     const recent = await channel.messages.fetch({ limit: 50 }).catch(() => null);
     const matches = recent
       ? [...recent.values()].filter((message) =>
-        message.author?.id === client.user?.id && message.content?.includes(marker)
+        message.author?.id === client.user?.id && message.components?.some((component) => componentContainsMarker(component, marker))
       )
       : [];
     boardMessage = matches.shift() ?? null;
