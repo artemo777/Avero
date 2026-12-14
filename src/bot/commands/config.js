@@ -615,7 +615,7 @@ export async function handleConfigModal(interaction, prisma) {
     if (!["daily", "weekly"].includes(periodType) || !["voice", "chat"].includes(metric) || !Number.isInteger(position) || position < 1 || position > 10) throw new Error("That placement selection expired. Reopen the reward editor.");
     const parseAmount = (field, label) => {
       const raw = interaction.fields.getTextInputValue(field).trim(), value = Number(raw);
-      if (!/^\\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 0 || value > 1000000) throw new Error(label + " must be a whole number from 0 to 1,000,000.");
+      if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 0 || value > 1000000) throw new Error(label + " must be a whole number from 0 to 1,000,000.");
       return value;
     };
     const coins = parseAmount("coins", "Coins"), gems = parseAmount("gems", "Gems");
