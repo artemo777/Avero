@@ -190,19 +190,28 @@ async function buildRoleBonusesPanel(prisma, guildId, guildName) {
   const settings = await getGuildSettings(prisma, guildId);
   const rules = Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules : [];
   const sections = rules.length
-    ? rules.map((rule) => "<@&" + rule.roleId + "> · **" + rule.coins.toLocaleString("en-US") + " coins** + **" + rule.gems.toLocaleString("en-US") + " gems** per daily claim.")
-    : ["No custom role bonuses configured. Add any regular server role; names like Booster or Voter are not required."];
+    ? rules.map((rule) => {
+      const target = rule.roleId ? "<@&" + rule.roleId + ">" : "<@" + rule.userId + ">";
+      const rewards = rule.coins || rule.gems
+        ? "**" + rule.coins.toLocaleString("en-US") + " coins** + **" + rule.gems.toLocaleString("en-US") + " gems** per daily claim"
+        : "No daily currency bonus";
+      const votes = rule.voteLimit ? " · **" + rule.voteLimit + " reputation votes/day**" : "";
+      return target + " · " + rewards + votes + ".";
+    })
+    : ["No custom role or user rules configured yet. The default reputation allowance is 3 votes per day."];
   return gamePayload(createGamePanel({
-    title: "Role reward bonuses",
+    title: "Role rewards & vote limits",
     eyebrow: "AVERO / CONFIG / REWARDS",
-    description: "Choose any server role and set its daily reward bonus. A member receives the first matching configured role bonus. These are additive to the server's base daily reward.",
+    description: "Set daily coin/gem bonuses and higher reputation vote allowances for specific roles or individual members. Everyone starts with 3 reputation votes per UTC day; matching role limits use the highest configured value, while an individual user rule takes priority.",
     sections,
     buttons: [
-      { customId: "avero-config|bonus-add", label: "Add / edit role bonus", style: ButtonStyle.Primary },
-      { customId: "avero-config|bonus-remove", label: "Remove role bonus", style: ButtonStyle.Secondary },
+      { customId: "avero-config|bonus-add", label: "Add / edit role", style: ButtonStyle.Primary },
+      { customId: "avero-config|bonus-remove", label: "Remove role", style: ButtonStyle.Secondary },
+      { customId: "avero-config|bonus-user-add", label: "Set user vote limit", style: ButtonStyle.Primary },
+      { customId: "avero-config|bonus-user-remove", label: "Remove user limit", style: ButtonStyle.Secondary },
       { customId: "avero-config|bonus-back", label: "Back to settings", style: ButtonStyle.Secondary }
     ],
-    footer: "DAILY REWARDS • COINS AND GEMS • SERVER-SCOPED",
+    footer: "3 VOTES/DAY DEFAULT • ROLE OR USER OVERRIDES UP TO 50 • SERVER-SCOPED",
     separators: true
   }));
 }
@@ -314,8 +323,16 @@ export async function handleConfigButton(interaction, prisma) {
   }
   if (action === "bonus-add" || action === "bonus-remove") {
     await interaction.reply({
-      content: action === "bonus-remove" ? "Choose the role whose bonus should be removed." : "Choose any regular server role to configure its daily coin and/or gem bonus.",
+      content: action === "bonus-remove" ? "Choose the role rule to remove." : "Choose a regular server role to configure its daily rewards and/or reputation vote limit.",
       components: [roleSelectRow("avero-config-select|bonus-role|" + (action === "bonus-remove" ? "remove" : "edit"), "Select a server role")],
+      flags: MessageFlags.Ephemeral
+    });
+    return true;
+  }
+  if (action === "bonus-user-add" || action === "bonus-user-remove") {
+    await interaction.reply({
+      content: action === "bonus-user-remove" ? "Choose the member whose personal vote limit should be removed." : "Choose a member and set their personal reputation votes per day (3–50).",
+      components: [userSelectRow("avero-config-select|bonus-user|" + (action === "bonus-user-remove" ? "remove" : "edit"), "Select a server member")],
       flags: MessageFlags.Ephemeral
     });
     return true;
@@ -412,25 +429,41 @@ export async function handleConfigModal(interaction, prisma) {
     return true;
   }
   const [, kind, modalRoleId] = interaction.customId.split("|");
-  if (kind === "role-bonus") {
-    const roleId = modalRoleId;
-    if (!ROLE_ID_PATTERN.test(roleId || "")) throw new Error("That role selection expired. Please choose the role again.");
-    const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
-    if (!role || role.id === interaction.guild.id || role.managed) throw new Error("Choose a regular server role that Avero can recognize.");
-    const parseBonus = (field) => {
+  if (kind === "role-bonus" || kind === "user-vote-limit") {
+    const targetId = modalRoleId;
+    if (!ROLE_ID_PATTERN.test(targetId || "")) throw new Error("That role or member selection expired. Please choose it again.");
+    const isUser = kind === "user-vote-limit";
+    const target = isUser
+      ? await interaction.guild.members.fetch(targetId).catch(() => null)
+      : await interaction.guild.roles.fetch(targetId).catch(() => null);
+    if (!target || (!isUser && (target.id === interaction.guild.id || target.managed))) {
+      throw new Error(isUser ? "Choose a current server member." : "Choose a regular server role that Avero can recognize.");
+    }
+    const parseInteger = (field, min, max, label) => {
       const raw = interaction.fields.getTextInputValue(field).trim();
       const value = Number(raw);
-      if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 0 || value > 100000) throw new Error("Coin and gem bonuses must be whole numbers from 0 to 100000.");
+      if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < min || value > max) {
+        throw new Error(label + " must be a whole number from " + min + " to " + max + ".");
+      }
       return value;
     };
-    const coins = parseBonus("bonusCoins");
-    const gems = parseBonus("bonusGems");
-    if (coins === 0 && gems === 0) throw new Error("Set a coin bonus, a gem bonus, or both.");
+    const voteLimit = parseInteger("voteLimit", 3, 50, "Reputation votes per day");
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    const rules = (Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules : []).filter((rule) => rule.roleId !== roleId);
-    rules.push({ roleId, coins, gems });
+    const key = isUser ? "userId" : "roleId";
+    const rules = (Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules : [])
+      .filter((rule) => rule[key] !== targetId);
+    if (isUser) {
+      rules.push({ userId: targetId, coins: 0, gems: 0, voteLimit });
+      await updateGuildSettings(prisma, interaction.guildId, { roleBonusRules: rules });
+      await interaction.reply({ content: "Saved a personal reputation allowance of **" + voteLimit + " votes per UTC day** for " + target.toString() + ".", flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    const coins = parseInteger("bonusCoins", 0, 100000, "Daily bonus coins");
+    const gems = parseInteger("bonusGems", 0, 100000, "Daily bonus gems");
+    if (coins === 0 && gems === 0 && voteLimit === 3) throw new Error("Set a coin bonus, a gem bonus, or a reputation vote limit higher than 3.");
+    rules.push({ roleId: targetId, coins, gems, ...(voteLimit > 3 ? { voteLimit } : {}) });
     await updateGuildSettings(prisma, interaction.guildId, { roleBonusRules: rules });
-    await interaction.reply({ content: "Saved daily bonus for " + role.toString() + ": **" + coins.toLocaleString("en-US") + " coins** and **" + gems.toLocaleString("en-US") + " gems**.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: "Saved rule for " + target.toString() + ": **" + coins.toLocaleString("en-US") + " coins**, **" + gems.toLocaleString("en-US") + " gems**, and **" + voteLimit + " reputation votes per UTC day**.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (kind === "reaction-emoji") {
@@ -530,32 +563,43 @@ export async function handleConfigSelect(interaction, prisma) {
   }
 
   const [, action, extra] = interaction.customId.split("|");
-  if (action === "bonus-role") {
-    const roleId = interaction.values?.[0];
+  if (action === "bonus-role" || action === "bonus-user") {
+    const targetId = interaction.values?.[0];
     const mode = extra;
-    if (!["edit", "remove"].includes(mode) || !ROLE_ID_PATTERN.test(roleId || "")) {
-      await interaction.update({ content: "That role selection was invalid.", components: [] });
+    if (!["edit", "remove"].includes(mode) || !ROLE_ID_PATTERN.test(targetId || "")) {
+      await interaction.update({ content: "That role or member selection was invalid.", components: [] });
       return true;
     }
-    const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
-    if (!role || role.id === interaction.guild.id || role.managed) {
-      await interaction.update({ content: "Choose a regular server role.", components: [] });
+    const isUser = action === "bonus-user";
+    const target = isUser
+      ? await interaction.guild.members.fetch(targetId).catch(() => null)
+      : await interaction.guild.roles.fetch(targetId).catch(() => null);
+    if (!target || (!isUser && (target.id === interaction.guild.id || target.managed))) {
+      await interaction.update({ content: isUser ? "Choose a current server member." : "Choose a regular server role.", components: [] });
       return true;
     }
     const settings = await getGuildSettings(prisma, interaction.guildId);
     const rules = Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules : [];
+    const key = isUser ? "userId" : "roleId";
     if (mode === "remove") {
-      const next = rules.filter((rule) => rule.roleId !== roleId);
+      const next = rules.filter((rule) => rule[key] !== targetId);
       await updateGuildSettings(prisma, interaction.guildId, { roleBonusRules: next });
-      await interaction.update({ content: next.length === rules.length ? role.toString() + " did not have a configured bonus." : "Removed the daily reward bonus for " + role.toString() + ".", components: [] });
+      await interaction.update({ content: next.length === rules.length ? target.toString() + " did not have a configured rule." : "Removed the custom reward/vote rule for " + target.toString() + ".", components: [] });
       return true;
     }
-    const existing = rules.find((rule) => rule.roleId === roleId);
-    const modal = new ModalBuilder().setCustomId("avero-config-modal|role-bonus|" + roleId).setTitle("Daily role bonus");
-    modal.addComponents(
-      textInput("bonusCoins", "Daily bonus coins (0–100000)", existing?.coins ?? 0, { required: true }),
-      textInput("bonusGems", "Daily bonus gems (0–100000)", existing?.gems ?? 0, { required: true })
-    );
+    const existing = rules.find((rule) => rule[key] === targetId);
+    const modal = new ModalBuilder()
+      .setCustomId("avero-config-modal|" + (isUser ? "user-vote-limit|" : "role-bonus|") + targetId)
+      .setTitle(isUser ? "Personal reputation vote limit" : "Role rewards & vote limit");
+    if (isUser) {
+      modal.addComponents(textInput("voteLimit", "Reputation votes per UTC day (3–50)", existing?.voteLimit ?? 3, { required: true, maxLength: 2 }));
+    } else {
+      modal.addComponents(
+        textInput("bonusCoins", "Daily bonus coins (0–100000)", existing?.coins ?? 0, { required: true }),
+        textInput("bonusGems", "Daily bonus gems (0–100000)", existing?.gems ?? 0, { required: true }),
+        textInput("voteLimit", "Reputation votes per UTC day (3–50)", existing?.voteLimit ?? 3, { required: true, maxLength: 2 })
+      );
+    }
     await interaction.showModal(modal);
     return true;
   }
