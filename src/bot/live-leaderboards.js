@@ -199,12 +199,18 @@ async function deliverPeriodRewards(client, prisma, setting, periodType, metric)
     if (!claim || claim.userId !== winner.userId) continue;
     if (!claim.currencyGranted) {
       await prisma.$transaction(async (tx) => {
+        // Claim the currency grant with a conditional write. If two refresh
+        // workers overlap, only the transaction that flips false -> true pays.
+        const reserved = await tx.activityRewardClaim.updateMany({
+          where: { id: claim.id, currencyGranted: false },
+          data: { currencyGranted: true }
+        });
+        if (reserved.count !== 1) return;
         await tx.currencyAccount.upsert({
           where: { guildId_userId: { guildId: setting.guildId, userId: claim.userId } },
           create: { guildId: setting.guildId, userId: claim.userId, balance: claim.coins, gemBalance: claim.gems },
           update: { balance: { increment: claim.coins }, gemBalance: { increment: claim.gems } }
         });
-        await tx.activityRewardClaim.update({ where: { id: claim.id }, data: { currencyGranted: true } });
       });
       claim.currencyGranted = true;
     }
