@@ -290,7 +290,7 @@ async function refreshOneBoard(client, prisma, setting, periodType, metric) {
   }
 }
 
-export function startLiveLeaderboards(client, prisma, logger = console) {
+export async function startLiveLeaderboards(client, prisma, logger = console) {
   let stopped = false;
   let running = false;
   const refresh = async () => {
@@ -342,7 +342,10 @@ export function startLiveLeaderboards(client, prisma, logger = console) {
       }
     } catch (error) { logger.error?.("[Live leaderboard] Voice session recovery failed:", error); }
   };
-  void recoverSessions().then(refresh);
+  // Complete recovery before registering live events so a late startup cleanup
+  // cannot erase a newly-created session.
+  await recoverSessions();
+  await refresh();
   const timer = setInterval(() => void refresh(), REFRESH_MS);
   timer.unref?.();
   return () => { stopped = true; clearInterval(timer); };
