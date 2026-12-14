@@ -12,6 +12,7 @@ import { renderRegisteredAsset } from "../../averoui/render-asset.js";
 import { awardGameReward, claimDailyReward, claimScavengeReward, getCurrencyAccount, getCurrencyPurchases, purchaseCurrencyItem, recordGuessResult, recordGameResult } from "../db/currency-repository.js";
 import { equipProfileBadge, equipProfileFrame, getMemberProfile, unequipProfileBadge, unequipProfileFrame, updateProfileCustomization } from "../db/member-repository.js";
 import { renderProfilePayload, showProfileBioModal, PROFILE_ACCENTS, PROFILE_DECORATIONS, PROFILE_FRAME_IDS } from "./commands/profile.js";
+import { renderLeaderboardPage } from "./leaderboards.js";
 import { PROFILE_BANNERS, renderProfileCard, renderAnimatedProfileCard } from "../../averoui/profile-card.js";
 import { runJobShift } from "../db/work-repository.js";
 import { SHOP_ITEMS, SHOP_CATEGORIES, getWeeklyFeaturedItems } from "./shop-catalog.js";
@@ -875,6 +876,18 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       const page = Number(parts[1] ?? 0);
       const source = parts[2] === "shop" ? "shop" : "inventory";
       payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, itemId, Number.isInteger(page) && page >= 0 ? page : 0, source);
+      break;
+    }
+    case "leaderboard_category": {
+      if (!interaction.isStringSelectMenu() || !interaction.values?.[0]) return unavailable();
+      payload = await renderLeaderboardPage(prisma, interaction.values[0], interaction.user.id);
+      break;
+    }
+    case "leaderboard_page": {
+      const [category, pageText] = String(parsed.arg ?? "").split(":");
+      const page = Number(pageText);
+      if (!Number.isInteger(page) || page < 0 || page > 100) return unavailable();
+      payload = await renderLeaderboardPage(prisma, category, interaction.user.id, page);
       break;
     }
     case "balance": payload = await renderBalance(prisma, interaction.guildId, interaction.user.id); break;

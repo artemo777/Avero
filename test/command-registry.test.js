@@ -9,7 +9,7 @@ test("all Avero slash commands have unique valid names and executable handlers",
 
   assert.ok(definitions.length > 0);
   assert.equal(map.has("rank"), false, "the retired /rank command must not be registered");
-  assert.equal(map.has("leaderboard"), false, "the retired /leaderboard command must not be registered");
+  assert.ok(map.has("leaderboard"), "the global /leaderboard command must be registered");
   assert.equal(map.has("activity"), false, "the retired /activity command must not be registered");
   assert.ok(map.has("admin"), "the admin economy controls must be registered globally");
   assert.ok(map.has("ai"), "the Avero AI slash command must be registered globally");

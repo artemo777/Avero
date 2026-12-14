@@ -25,6 +25,7 @@ import { workCommand } from "./work.js";
 import { vaultCommand } from "./vault.js";
 import { titlesCommand } from "./titles.js";
 import { reputationCommand } from "./reputation.js";
+import { leaderboardCommand } from "./leaderboard.js";
 
 export const commands = Object.freeze([
   pingCommand,
@@ -54,5 +55,6 @@ export const commands = Object.freeze([
   vaultCommand,
   titlesCommand,
   setupCommand,
-  reputationCommand
+  reputationCommand,
+  leaderboardCommand
 ]);
