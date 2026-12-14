@@ -1,6 +1,6 @@
 # Flaticon animated icon integration
 
-Avero's maintainer supplied a ZIP containing 65 numeric GIF files from Flaticon. The files are mapped to descriptive names in `averoui/flaticon-icons.js`.
+Avero's maintainer supplied a ZIP containing 65 numeric GIF files from Flaticon. The files are mapped to descriptive names in `averoui/flaticon-icons.js`. Avero also includes 24 original gradient accent emoji designs in `assets/icons/profile-accent-sheet.svg`; they are cropped to 128×128 PNGs at upload time and do not depend on the Flaticon ZIP.
 
 ## Import locally
 
@@ -16,7 +16,7 @@ This writes the GIFs to `assets/flaticon/`, which is deliberately git-ignored. T
 
 Discord does not allow arbitrary GIF files to be used as inline message glyphs or button emojis. Inline animated icons must be uploaded as animated custom emojis to a server where Avero can access them. The bot's existing server-emoji resolver can then use those custom emoji IDs. GIF attachments can instead be displayed as media in supported message layouts; they cannot replace every inline emoji position.
 
-The 65 GIFs are 640x640 source files totaling about 30.1 MB before any optional optimization. Keep them out of startup loading paths and load only the icon needed by a response.
+The 65 GIFs are 640x640 source files totaling about 30.1 MB before any optional optimization. Keep them out of startup loading paths and load only the icon needed by a response. The 24 accent emojis are original static gradient PNGs generated from the local SVG sprite sheet.
 
 ## Native emoji use in Avero UI
 
@@ -31,4 +31,4 @@ The supplied ZIP contains numeric filenames only and no author names or per-icon
 
 ## Install as server emojis
 
-After importing the optimized ZIP and deploying the branch, use `/admin emojis action:Status` to inspect the server, then `/admin emojis action:Sync missing emojis` to upload the missing ones. The command requires the operator's Manage Server permission and the bot's Manage Expressions permission. It uploads only missing `avero_*` names, stops if Discord rejects an upload (for example, because the server has no remaining animated emoji slots), and never deletes existing emojis. The command can be run again after server capacity is increased.
+After importing the optimized ZIP and deploying the branch, use `/admin emojis action:Status` to inspect the server, then `/admin emojis action:Sync missing emojis` to upload the missing ones. The command requires the operator's Manage Server permission and the bot's Manage Expressions permission. It uploads only missing `avero_*` names, including the 65 animated icons and 24 static `avero_accent_*` gradient emojis, stops if Discord rejects an upload (for example, because the server has no remaining emoji slots), and never deletes existing emojis. The command can be run again after server capacity is increased.

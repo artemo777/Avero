@@ -18,6 +18,8 @@ export const ASSETS = Object.freeze({
   gemEpic: Object.freeze({ id: "gem-epic", kind: "svg", path: "icons/gem-epic.svg", description: "Epic rarity gem", uses: Object.freeze(["inventory","item-details"]) }),
   gemLegendary: Object.freeze({ id: "gem-legendary", kind: "svg", path: "icons/gem-legendary.svg", description: "Legendary rarity gem", uses: Object.freeze(["inventory","item-details"]) }),
   badge: Object.freeze({ id: "badge", kind: "svg", path: "icons/badge.svg", description: "Avero collectible badge", uses: Object.freeze(["profiles","milestones","collection"]) }),
+  profileAccentSheet: Object.freeze({ id: "profile-accent-sheet", kind: "svg", path: "icons/profile-accent-sheet.svg", description: "Original 24-palette gradient accent emoji sprite sheet", uses: Object.freeze(["profile-editor", "profile-card", "server-emojis"]) }),
+  achievementBadgeSheet: Object.freeze({ id: "achievement-badge-sheet", kind: "svg", path: "icons/achievement-badge-sheet.svg", description: "25 purpose-built achievement badge icon designs", uses: Object.freeze(["profile", "achievements", "collection"]) }),
   rewardSparkle: Object.freeze({ id: "reward-sparkle", kind: "svg", path: "icons/reward-sparkle.svg", description: "Reward and milestone accent", uses: Object.freeze(["rewards","milestones"]) }),
   loader: Object.freeze({ id: "loader", kind: "svg", path: "icons/loader.svg", description: "Static loading spinner artwork", uses: Object.freeze(["loading-states","deferred-panels"]) }),
   brandMarkSvg: Object.freeze({ id: "brand-mark-svg", kind: "svg", path: "icons/brand-mark.svg", description: "Avero geometric brand mark", uses: Object.freeze(["headers","profile","canvas"]) }),
@@ -263,9 +265,9 @@ const COLLECTIBLE_ASSETS = Object.freeze({
 });
 
 const CATEGORY_ASSETS = Object.freeze({
-  badges: "collectible-neon-badge",
+  badges: "collectible-archive-key",
   cosmetics: "collectible-prism-crown",
-  tools: "collectible-vault-badge",
+  tools: "collectible-archive-key",
   coins: "coin"
 });
 

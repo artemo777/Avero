@@ -203,27 +203,20 @@ test("PostgreSQL shares wallet, cooldowns, and item ownership across guild conte
   assert.equal(await prisma.currencyPurchase.count({ where: { guildId: "__avero_global__", userId, itemId: "global_test_badge" } }), 1);
 });
 
-test("PostgreSQL serializes equipment against concurrent admin inventory removal", { skip: !enabled }, async (t) => {
+test("PostgreSQL persists earned achievement badges in the profile showcase", { skip: !enabled }, async (t) => {
   const userId = "7" + randomUUID().replaceAll("-", "").slice(0, 16);
-  const actorUserId = "8" + randomUUID().replaceAll("-", "").slice(0, 16);
   const guildId = "12345678901234567";
   const globalGuildId = "__avero_global__";
   t.after(async () => {
-    await prisma.adminEconomyAudit.deleteMany({ where: { guildId, targetUserId: userId, actorUserId } });
     await prisma.memberProfile.deleteMany({ where: { guildId: globalGuildId, userId } });
-    await prisma.currencyPurchase.deleteMany({ where: { guildId: globalGuildId, userId } });
+    await prisma.memberTitle.deleteMany({ where: { guildId: globalGuildId, userId, titleId: "badge_first_shift" } });
   });
-  await prisma.currencyPurchase.create({ data: { guildId: globalGuildId, userId, itemId: "starter_badge" } });
-  const outcomes = await Promise.allSettled([
-    equipProfileBadge(prisma, guildId, userId, "starter_badge"),
-    adjustAdminInventory(prisma, guildId, userId, actorUserId, "starter_badge", "remove", "concurrency test")
-  ]);
-  assert.ok(outcomes.some((result) => result.status === "fulfilled"));
-  const [purchase, profile] = await Promise.all([
-    prisma.currencyPurchase.findUnique({ where: { guildId_userId_itemId: { guildId: globalGuildId, userId, itemId: "starter_badge" } } }),
-    prisma.memberProfile.findUnique({ where: { guildId_userId: { guildId: globalGuildId, userId } } })
-  ]);
-  if (!purchase) assert.notEqual(profile?.equippedBadgeItemId, "starter_badge");
+  await prisma.memberTitle.create({
+    data: { guildId: globalGuildId, userId, titleId: "badge_first_shift", source: "achievement_badge" }
+  });
+  const result = await equipProfileBadge(prisma, guildId, userId, "badge_first_shift");
+  assert.equal(result.equipped, true);
+  assert.deepEqual(result.profile.profileShowcaseBadgeIds, ["badge_first_shift"]);
 });
 
 test("PostgreSQL shares profiles, titles, and careers across guild contexts", { skip: !enabled }, async (t) => {

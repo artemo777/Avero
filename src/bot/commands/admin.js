@@ -1,9 +1,10 @@
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
 import { loadFlaticonIconBuffer } from "../../../averoui/asset-loader.js";
+import { PROFILE_ACCENT_PRESETS, renderProfileAccentEmoji } from "../../../averoui/profile-accent-emojis.js";
 import { FLATICON_ICONS } from "../../../averoui/flaticon-icons.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { adjustAdminInventory } from "../../db/admin-economy-repository.js";
-import { getServerEmoji, getFlaticonEmoji } from "../../../averoui/server-emojis.js";
+import { getServerEmoji, getFlaticonEmoji, setServerEmojis } from "../../../averoui/server-emojis.js";
 
 const ITEM_ACTION_CHOICES = [
   { name: "Grant", value: "grant" },
@@ -17,11 +18,13 @@ function canManageEconomy(interaction) {
   );
 }
 
-export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffer) {
+export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffer, loadAccentIcon = renderProfileAccentEmoji) {
   if (!guild?.emojis?.fetch || !guild?.emojis?.create) throw new TypeError("A server emoji manager is required.");
   const existing = await guild.emojis.fetch();
   const byName = new Map([...existing.values()].map((emoji) => [emoji.name, emoji]));
-  const names = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
+  const flaticonNames = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
+  const accentNames = PROFILE_ACCENT_PRESETS.map((name) => "avero_accent_" + name);
+  const names = [...flaticonNames, ...accentNames];
   const alreadyPresent = names.filter((name) => byName.has(name));
   const created = [];
   const failures = [];
@@ -45,6 +48,27 @@ export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffe
       break;
     }
   }
+  if (!failures.length) {
+    for (const [index, accentName] of PROFILE_ACCENT_PRESETS.entries()) {
+      const emojiName = "avero_accent_" + accentName;
+      if (byName.has(emojiName)) continue;
+      try {
+        const attachment = await loadAccentIcon(index, 128);
+        if (attachment.length > 256000) throw new Error("Gradient accent PNG exceeds Discord's 256 KiB emoji upload limit.");
+        const emoji = await guild.emojis.create({
+          attachment,
+          name: emojiName,
+          reason: "Install Avero's original gradient profile accent emoji set"
+        });
+        created.push(emoji);
+        byName.set(emojiName, emoji);
+      } catch (error) {
+        failures.push({ name: emojiName, message: String(error?.message ?? error).slice(0, 180) });
+        break;
+      }
+    }
+  }
+  setServerEmojis([...byName.values()]);
   return {
     expected: names.length,
     existing: alreadyPresent.length,
@@ -93,7 +117,7 @@ export const adminCommand = Object.freeze({
         ]
       },
       {
-        type: 1, name: "emojis", description: "Install or inspect Avero's animated server emoji set.",
+        type: 1, name: "emojis", description: "Install or inspect Avero's animated icons and gradient accent emojis.",
         options: [
           { type: 3, name: "action", description: "Inspect installed icons or upload missing ones.", required: true,
             choices: [{ name: "Status", value: "status" }, { name: "Sync missing emojis", value: "sync" }, { name: "Clear ALL server emojis", value: "clear-all" }] },
@@ -111,7 +135,7 @@ export const adminCommand = Object.freeze({
   }),
   async autocomplete(interaction) {
     const query = interaction.options.getFocused().trim().toLocaleLowerCase();
-    const matches = SHOP_ITEMS.filter((item) =>
+    const matches = SHOP_ITEMS.filter((item) => !item.hidden).filter((item) =>
       [item.name, item.id, item.category].join(" ").toLocaleLowerCase().includes(query)
     ).slice(0, 25);
     await interaction.respond(matches.map((item) => ({
@@ -159,17 +183,21 @@ export const adminCommand = Object.freeze({
       }
       if (action === "status") {
         const emojis = await guild.emojis.fetch();
-        const expected = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
+        const expectedAnimated = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
+        const expectedAccents = PROFILE_ACCENT_PRESETS.map((name) => "avero_accent_" + name);
+        const expected = [...expectedAnimated, ...expectedAccents];
         const installed = expected.filter((name) => emojis.some((emoji) => emoji.name === name));
         const animatedServerCount = emojis.filter((emoji) => emoji.animated).size;
-        const averoAnimatedCount = emojis.filter((emoji) => expected.includes(emoji.name) && emoji.animated).size;
+        const averoAnimatedCount = emojis.filter((emoji) => expectedAnimated.includes(emoji.name) && emoji.animated).size;
+        const accentCount = emojis.filter((emoji) => expectedAccents.includes(emoji.name)).size;
         const otherAnimatedCount = Math.max(0, animatedServerCount - averoAnimatedCount);
         await interaction.editReply(response(
-          getFlaticonEmoji("analytics", "📊") + " **Avero animated emoji status**\n" +
+          getFlaticonEmoji("analytics", "📊") + " **Avero emoji status**\n" +
           "Installed: **" + installed.length + "/" + expected.length + "**\n" +
+          "Animated icons: **" + averoAnimatedCount + "/" + expectedAnimated.length + "**\n" +
+          "Gradient accent PNGs: **" + accentCount + "/" + expectedAccents.length + "**\n" +
           "Missing: **" + (expected.length - installed.length) + "**\n" +
-          "Server animated emojis: **" + animatedServerCount + "** total\n" +
-          "Other animated emojis: **" + otherAnimatedCount + "**\n" +
+          "Other server animated emojis: **" + otherAnimatedCount + "**\n" +
           "Existing server emojis are left untouched."
         ));
         return;

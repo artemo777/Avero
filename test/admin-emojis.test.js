@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { syncFlaticonEmojis } from "../src/bot/commands/admin.js";
 import { FLATICON_ICONS } from "../averoui/flaticon-icons.js";
+import { PROFILE_ACCENT_PRESETS } from "../averoui/profile-accent-emojis.js";
 
 test("emoji sync uploads only missing icons with stable Avero names", async () => {
   const created = [];
@@ -11,7 +12,7 @@ test("emoji sync uploads only missing icons with stable Avero names", async () =
       fetch: async () => existing,
       create: async (payload) => {
         assert.ok(payload.attachment.length <= 256 * 1024);
-        const emoji = { id: String(created.length + 1), name: payload.name, animated: true };
+        const emoji = { id: String(created.length + 1), name: payload.name, animated: !payload.name.startsWith("avero_accent_") };
         created.push({ payload, emoji });
         existing.set(emoji.name, emoji);
         return emoji;
@@ -21,12 +22,17 @@ test("emoji sync uploads only missing icons with stable Avero names", async () =
   const result = await syncFlaticonEmojis(guild, async (name) => {
     assert.ok(FLATICON_ICONS[name]);
     return Buffer.from("gif");
+  }, async (index) => {
+    assert.ok(PROFILE_ACCENT_PRESETS[index]);
+    return Buffer.from("png");
   });
-  assert.equal(result.expected, 65);
+  assert.equal(result.expected, 65 + PROFILE_ACCENT_PRESETS.length);
   assert.equal(result.existing, 1);
-  assert.equal(result.created.length, 64);
+  assert.equal(result.created.length, 64 + PROFILE_ACCENT_PRESETS.length);
   assert.equal(result.remaining, 0);
   assert.equal(created[0].payload.name, "avero_gem_donation");
+  assert.equal(created.at(-1).payload.name, "avero_accent_bronze");
+  assert.equal(created.at(-1).emoji.animated, false);
 });
 
 test("emoji sync stops safely when Discord rejects an upload", async () => {
@@ -38,6 +44,6 @@ test("emoji sync stops safely when Discord rejects an upload", async () => {
   };
   const result = await syncFlaticonEmojis(guild, async () => Buffer.from("gif"));
   assert.equal(result.created.length, 0);
-  assert.equal(result.remaining, 65);
+  assert.equal(result.remaining, 65 + PROFILE_ACCENT_PRESETS.length);
   assert.match(result.failures[0].message, /Maximum number/);
 });

@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { MessageFlags } from "discord.js";
 import { achievementsCommand, renderAchievementsPage } from "../src/bot/commands/achievements.js";
-import { SHOP_ITEMS } from "../src/bot/shop-catalog.js";
 function panelText(response) { return response.components[0].toJSON().components.filter((item) => item.type === 10).map((item) => item.content).join("\n"); }
 function panelRows(response) { return response.components[0].toJSON().components.filter((item) => item.type === 1); }
 
@@ -26,7 +25,9 @@ test("achievements show global milestone progress and unique collection counts",
       { itemId: "vault_badge" },
       { itemId: "starlight_badge" },
       { itemId: "retired_collectible_from_old_catalog" }
-    ] }
+    ] },
+    currencyAccount: { findUnique: async () => ({ dailyStreak: 7 }) },
+    memberTitle: { upsert: async ({ create }) => create }
   };
 
   await achievementsCommand.execute({
@@ -40,14 +41,14 @@ test("achievements show global milestone progress and unique collection counts",
 
   const text = panelText(response);
   assert.match(text, /Ada's achievements/);
-  assert.match(text, /7 \/ 12 unlocked/);
-  assert.match(text, /Curator[\s\S]*Unlocked/);
-  assert.match(text, new RegExp("Full Set[\\s\\S]*3 \\/ " + SHOP_ITEMS.length));
+  assert.match(text, /8 \/ 25 unlocked/);
+  assert.match(text, /First Shift[\s\S]*Unlocked/);
+  assert.match(text, /First Expedition[\s\S]*Unlocked/);
   assert.deepEqual(response.allowedMentions, { parse: [] });
   const secondPage = await renderAchievementsPage(prisma, "guild-1", { id: "user-1", username: "Ada" }, "user-1", 1);
   const secondText = panelText(secondPage);
-  assert.match(secondText, /Big Spender[\s\S]*Unlocked/);
-  assert.match(secondText, /Archive Keeper[\s\S]*0 \/ 1/);
+  assert.match(secondText, /Arcade Regular[\s\S]*Unlocked/);
+  assert.match(secondText, /Collection Master[\s\S]*0 \/ 3/);
   assert.equal(panelRows(secondPage).length, 1);
 
 });

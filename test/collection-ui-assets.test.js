@@ -16,16 +16,23 @@ function fakePrisma(itemIds = [], balance = 800) {
         ? { itemId: where.guildId_userId_itemId.itemId } : null
     },
     currencyAccount: {
-      findUnique: async () => ({ balance })
+      findUnique: async () => ({ balance, dailyStreak: 0 })
     },
+    currencyTransaction: { groupBy: async () => [] },
     memberProfile: {
       findUnique: async () => null
     },
     memberTitle: {
       records: new Map(),
+      findMany: async () => [...prisma.memberTitle.records.values()],
       findUnique: async ({ where }) => {
         const key = where.guildId_userId_titleId.titleId;
         return prisma.memberTitle.records.get(key) ?? null;
+      },
+      upsert: async ({ create }) => {
+        const row = { ...create };
+        prisma.memberTitle.records.set(create.titleId, row);
+        return row;
       },
       create: async ({ data }) => {
         const row = { ...data, titleId: data.titleId };
@@ -72,9 +79,9 @@ test("shop catalogue entries resolve to local product artwork", () => {
     assert.ok(getCollectibleAssetId(item.id, item.category), item.id + " has a category artwork fallback");
   }
   assert.equal(getCollectibleAssetId("neon_badge"), "collectible-neon-badge");
-  assert.equal(getCollectibleAssetId("other_badge", "badges"), "collectible-neon-badge");
+  assert.equal(getCollectibleAssetId("other_badge", "badges"), "collectible-archive-key");
   assert.equal(getCollectibleAssetId("other_cosmetic", "cosmetics"), "collectible-prism-crown");
-  assert.equal(getCollectibleAssetId("other_tool", "tools"), "collectible-vault-badge");
+  assert.equal(getCollectibleAssetId("other_tool", "tools"), "collectible-archive-key");
   assert.equal(getCollectibleAssetId("other_coin", "coins"), "coin");
 });
 
@@ -108,7 +115,7 @@ test("unmapped custom component emojis fall back to a valid Unicode emoji", () =
 });
 
 test("completed collection sets persist their title entitlement immediately", async () => {
-  const prisma = fakePrisma(["neon_badge", "vault_badge", "avero_relic"]);
+  const prisma = fakePrisma(["archive_key", "library_card", "field_notebook"]);
   await renderCollectionSets(prisma, "guild-1", "user-1");
   assert.ok(prisma.memberTitle.records.has("archive_keeper"));
   assert.ok(!prisma.memberTitle.records.has("circuit_breaker"));
@@ -130,7 +137,7 @@ test("every frame and avatar decoration has distinct registered shop artwork", a
 
 
 test("all 25 profile badges have unique local artwork that rasterizes to small PNG icons", async () => {
-  const badges = SHOP_ITEMS.filter((item) => item.category === "badges");
+  const badges = SHOP_ITEMS.filter((item) => item.category === "legacy_badges");
   assert.equal(badges.length, 25, "the badge collection must contain exactly 25 designs");
   const assetIds = badges.map((item) => getCollectibleAssetId(item.id));
   assert.equal(new Set(assetIds).size, 25, "every badge must have its own artwork");

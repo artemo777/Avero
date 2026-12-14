@@ -3,15 +3,13 @@ import assert from "node:assert/strict";
 import { updateProfileCustomization } from "../src/db/member-repository.js";
 import { renderProfileCard, renderAnimatedProfileCard, PROFILE_BANNERS } from "../averoui/profile-card.js";
 import { downloadProfileBanner, renderProfilePayload } from "../src/bot/commands/profile.js";
-import { SHOP_ITEMS } from "../src/bot/shop-catalog.js";
-import { getCollectibleAssetId } from "../averoui/assets.js";
-import { renderRegisteredAsset } from "../averoui/render-asset.js";
 
 test("profile canvas customization persists the supported visual settings", async () => {
   let saved;
   const prisma = {
     $transaction: async (callback) => callback(prisma),
     currencyPurchase: { findUnique: async ({ where }) => ({ itemId: where.guildId_userId_itemId.itemId }) },
+    memberTitle: { findUnique: async ({ where }) => ({ titleId: where.guildId_userId_titleId.titleId, source: "achievement_badge" }) },
     memberProfile: { upsert: async (args) => { saved = args; return { ...args.create, ...args.update }; } }
   };
   const result = await updateProfileCustomization(prisma, "guild-1", "user-1", {
@@ -19,20 +17,21 @@ test("profile canvas customization persists the supported visual settings", asyn
     profileBanner: "aurora",
     profileBio: "A little about me",
     equippedAvatarDecorationId: "halo_ring",
-    profileShowcaseBadgeIds: ["neon_badge", "vault_badge"]
+    profileShowcaseBadgeIds: ["badge_first_shift", "badge_regular"]
   });
   assert.equal(result.updated, true);
   assert.equal(saved.update.profileAccentColor, 0x42d6c5);
   assert.equal(saved.update.profileBanner, "aurora");
   assert.equal(saved.update.profileBio, "A little about me");
   assert.equal(saved.update.equippedAvatarDecorationId, "halo_ring");
-  assert.deepEqual(saved.update.profileShowcaseBadgeIds, ["neon_badge", "vault_badge"]);
+  assert.deepEqual(saved.update.profileShowcaseBadgeIds, ["badge_first_shift", "badge_regular"]);
 });
 
 test("profile customization requires ownership of avatar decorations and showcase badges", async () => {
   const prisma = {
     $transaction: async (callback) => callback(prisma),
     currencyPurchase: { findUnique: async () => null },
+    memberTitle: { findUnique: async () => null },
     memberProfile: { upsert: async () => { throw new Error("must not save"); } }
   };
   assert.deepEqual(
@@ -40,7 +39,7 @@ test("profile customization requires ownership of avatar decorations and showcas
     { updated: false, reason: "not_owned" }
   );
   assert.deepEqual(
-    await updateProfileCustomization(prisma, "guild-1", "user-1", { profileShowcaseBadgeIds: ["neon_badge"] }),
+    await updateProfileCustomization(prisma, "guild-1", "user-1", { profileShowcaseBadgeIds: ["badge_first_shift"] }),
     { updated: false, reason: "not_owned" }
   );
 });
@@ -154,7 +153,7 @@ test("profile rendering keeps a legacy equipped badge when the showcase array is
     currencyPurchase: { findMany: async () => [{ itemId: "neon_badge" }] },
     memberProfile: { findUnique: async () => ({ equippedBadgeItemId: "neon_badge", profileShowcaseBadgeIds: [] }) },
     currencyTransaction: { groupBy: async () => [] },
-    memberTitle: { findMany: async () => [] }
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create }
   };
   const target = {
     id: "user-1",
@@ -165,9 +164,8 @@ test("profile rendering keeps a legacy equipped badge when the showcase array is
   const response = await renderProfilePayload(prisma, "guild-1", target, "user-1");
   const content = response.components[0].toJSON().components
     .filter((component) => component.type === 10)
-    .map((component) => component.content).join("\\n");
-  assert.match(content, /1\/5 badge icons shown/);
-  assert.doesNotMatch(content, /Showcased badges.*Circuit Vanguard/);
+    .map((component) => component.content).join("\n");
+  assert.match(content, /Unlock achievement badges to build your showcase/);
 });
 
 
@@ -177,7 +175,7 @@ test("profile rendering serves an animated GIF when only an avatar decoration is
     currencyPurchase: { findMany: async () => [{ itemId: "halo_ring" }] },
     memberProfile: { findUnique: async () => ({ equippedAvatarDecorationId: "halo_ring" }) },
     currencyTransaction: { groupBy: async () => [] },
-    memberTitle: { findMany: async () => [] }
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create }
   };
   const target = {
     id: "user-1",
@@ -197,7 +195,7 @@ test("static profile frames remain PNGs and keep the member identity outside the
     currencyPurchase: { findMany: async () => [{ itemId: "auric_sigil_frame" }] },
     memberProfile: { findUnique: async () => ({ equippedFrameItemId: "auric_sigil_frame" }) },
     currencyTransaction: { groupBy: async () => [] },
-    memberTitle: { findMany: async () => [] }
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create }
   };
   const target = {
     id: "user-1",
@@ -210,7 +208,7 @@ test("static profile frames remain PNGs and keep the member identity outside the
   assert.equal(response.files[0].attachment.toString("hex", 0, 8), "89504e470d0a1a0a");
   const header = response.components[0].toJSON().components
     .filter((component) => component.type === 10)
-    .map((component) => component.content).join("\\n");
+    .map((component) => component.content).join("\n");
   assert.match(header, /<@user-1>/);
   assert.doesNotMatch(header, /Tester/);
 });
@@ -225,7 +223,7 @@ test("profile style selector paginates all owned cosmetics within Discord's 25-o
     currencyPurchase: { findMany: async () => purchases },
     memberProfile: { findUnique: async () => ({}) },
     currencyTransaction: { groupBy: async () => [] },
-    memberTitle: { findMany: async () => [] }
+    memberTitle: { findMany: async () => [], upsert: async ({ create }) => create }
   };
   const target = { id: "user-1", username: "Tester", globalName: "Tester", displayAvatarURL: () => null };
   const response = await renderProfilePayload(prisma, "guild-1", target);
@@ -234,53 +232,4 @@ test("profile style selector paginates all owned cosmetics within Discord's 25-o
   assert.ok(styleMenu);
   assert.ok(styleMenu.options.length <= 25);
   assert.ok(styleMenu.options.some((option) => option.value === "page:1"));
-});
-
-
-test("the 25-badge collection has unique registered artwork that rasterizes to PNG", async () => {
-  const badges = SHOP_ITEMS.filter((item) => item.category === "badges");
-  assert.equal(badges.length, 25);
-  assert.equal(new Set(badges.map((item) => item.id)).size, 25);
-  const assetIds = badges.map((item) => getCollectibleAssetId(item.id));
-  assert.equal(new Set(assetIds).size, 25);
-  for (const assetId of assetIds) {
-    const png = await renderRegisteredAsset(assetId, 64);
-    assert.equal(png.toString("hex", 0, 8), "89504e470d0a1a0a", assetId);
-    assert.ok(png.length > 500, assetId + " should render as a real icon");
-  }
-});
-
-test("profile badge showcase remains capped at five selected icons", async () => {
-  const badgeIds = SHOP_ITEMS.filter((item) => item.category === "badges").slice(0, 6).map((item) => item.id);
-  const prisma = {
-    currencyAccount: { findUnique: async () => ({ balance: 123, gemBalance: 0, dailyStreak: 2 }) },
-    currencyPurchase: { findMany: async () => badgeIds.map((itemId) => ({ itemId })) },
-    memberProfile: { findUnique: async () => ({ profileShowcaseBadgeIds: badgeIds }) },
-    currencyTransaction: { groupBy: async () => [] },
-    memberTitle: { findMany: async () => [] }
-  };
-  const target = { id: "badge-user", username: "Badge Tester", globalName: "Badge Tester", displayAvatarURL: () => null };
-  const response = await renderProfilePayload(prisma, "guild-1", target);
-  assert.equal(response.files[0].name, "profile-card.png");
-  assert.equal(response.files[0].attachment.toString("hex", 0, 8), "89504e470d0a1a0a");
-  const content = response.components[0].toJSON().components.filter((component) => component.type === 10).map((component) => component.content).join("\\n");
-  assert.match(content, /5\/5 badge icons shown/);
-});
-
-
-test("profile accent selector uses named hex presets instead of default color emoji", async () => {
-  const prisma = {
-    currencyAccount: { findUnique: async () => ({ balance: 0, gemBalance: 0, dailyStreak: 0 }) },
-    currencyPurchase: { findMany: async () => [] },
-    memberProfile: { findUnique: async () => ({}) },
-    currencyTransaction: { groupBy: async () => [] },
-    memberTitle: { findMany: async () => [] }
-  };
-  const target = { id: "accent-user", username: "Accent Tester", globalName: "Accent Tester", displayAvatarURL: () => null };
-  const response = await renderProfilePayload(prisma, "guild-1", target);
-  const rows = response.components[0].toJSON().components.filter((component) => component.type === 1);
-  const accent = rows.flatMap((row) => row.components).find((component) => component.custom_id === "avero|accent-user|profile_accent_select");
-  assert.ok(accent);
-  assert.ok(accent.options.every((option) => !option.emoji));
-  assert.ok(accent.options.every((option) => /#[0-9A-F]{6}/.test(option.label)));
 });

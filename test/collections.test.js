@@ -10,10 +10,13 @@ test("collections command renders route-linked set progress for a global member"
     currencyPurchase: {
       findMany: async ({ where }) => {
         assert.deepEqual(where, { guildId: "__avero_global__", userId: "user-1" });
-        return [{ itemId: "neon_badge" }, { itemId: "vault_badge" }, { itemId: "avero_relic" }];
+        return [{ itemId: "archive_key" }, { itemId: "library_card" }, { itemId: "field_notebook" }];
       }
     },
+    currencyTransaction: { groupBy: async () => [] },
+    currencyAccount: { findUnique: async () => ({ dailyStreak: 0 }) },
     memberTitle: {
+      findMany: async () => [...unlockedTitles.values()],
       findUnique: async ({ where }) => unlockedTitles.get(where.guildId_userId_titleId.titleId) ?? null,
       create: async ({ data }) => {
         const title = { ...data };
