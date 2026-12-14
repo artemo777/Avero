@@ -1,0 +1,207 @@
+import { Events } from "discord.js";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const WEEK_MS = 7 * DAY_MS;
+const REFRESH_MS = 5 * 60 * 1000;
+const SETTLE_MS = 60 * 1000;
+const PERIODS = Object.freeze({ daily: DAY_MS, weekly: WEEK_MS });
+
+export function getLivePeriod(now = Date.now(), periodType = "daily") {
+  const duration = PERIODS[periodType];
+  if (!duration) throw new TypeError("Unknown live leaderboard period.");
+  const start = Math.floor(now / duration) * duration;
+  return { key: String(start), start: new Date(start), end: new Date(start + duration), remainingMs: start + duration - now };
+}
+
+function isEligibleVoiceState(state) {
+  const channel = state.channel;
+  return Boolean(channel && !state.member?.user?.bot && !channel.isVoiceBased?.() === false &&
+    !state.selfDeaf && !state.serverDeaf && !state.selfMute && !state.serverMute);
+}
+
+async function ensureSetting(prisma, guildId) {
+  return prisma.activityBoardSetting.upsert({
+    where: { guildId },
+    create: { guildId },
+    update: {}
+  });
+}
+
+async function incrementStat(prisma, guildId, userId, periodType, periodKey, field, amount) {
+  if (amount <= 0) return;
+  await prisma.activityStat.upsert({
+    where: { guildId_userId_periodType_periodKey: { guildId, userId, periodType, periodKey } },
+    create: { id: guildId + ":" + userId + ":" + periodType + ":" + periodKey, guildId, userId, periodType, periodKey, [field]: amount },
+    update: { [field]: { increment: amount } }
+  });
+}
+
+async function addActivity(prisma, guildId, userId, field, amount, now = Date.now()) {
+  for (const periodType of Object.keys(PERIODS)) {
+    const period = getLivePeriod(now, periodType);
+    await incrementStat(prisma, guildId, userId, periodType, period.key, field, amount);
+  }
+}
+
+async function settleVoiceSession(prisma, session, now = Date.now()) {
+  const last = new Date(session.lastSettledAt).getTime();
+  const elapsed = Math.max(0, Math.floor((now - last) / 1000));
+  if (!elapsed) return;
+  // Split a long session at daily/weekly UTC period boundaries so time is never
+  // assigned to the wrong period when the bot was paused or a timer was delayed.
+  let cursor = last;
+  while (cursor < now) {
+    const day = getLivePeriod(cursor, "daily");
+    const week = getLivePeriod(cursor, "weekly");
+    const boundary = Math.min(day.end.getTime(), week.end.getTime(), now);
+    const seconds = Math.max(0, Math.floor((boundary - cursor) / 1000));
+    if (seconds) {
+      await incrementStat(prisma, session.guildId, session.userId, "daily", day.key, "voiceSeconds", seconds);
+      await incrementStat(prisma, session.guildId, session.userId, "weekly", week.key, "voiceSeconds", seconds);
+    }
+    cursor = boundary;
+  }
+  await prisma.activityVoiceSession.update({
+    where: { id: session.id },
+    data: { lastSettledAt: new Date(now) }
+  });
+}
+
+export async function recordLiveMessage(message, prisma) {
+  if (!message.guildId || message.author?.bot || message.webhookId) return false;
+  try {
+    await prisma.activityMessageReceipt.create({
+      data: { messageId: message.id, guildId: message.guildId, userId: message.author.id }
+    });
+  } catch (error) {
+    if (error?.code === "P2002") return false;
+    throw error;
+  }
+  await addActivity(prisma, message.guildId, message.author.id, "messages", 1);
+  return true;
+}
+
+export async function handleLiveVoiceState(oldState, newState, prisma) {
+  const guildId = newState.guild?.id || oldState.guild?.id;
+  const userId = newState.id || oldState.id;
+  if (!guildId || !userId) return;
+  const existing = await prisma.activityVoiceSession.findUnique({
+    where: { guildId_userId: { guildId, userId } }
+  });
+  const oldChannel = oldState.channelId;
+  const nextEligible = isEligibleVoiceState(newState);
+  const now = new Date();
+
+  if (existing) await settleVoiceSession(prisma, existing, now.getTime());
+
+  if (!nextEligible) {
+    if (existing) await prisma.activityVoiceSession.delete({ where: { id: existing.id } });
+    return;
+  }
+
+  if (existing) {
+    await prisma.activityVoiceSession.update({
+      where: { id: existing.id },
+      data: { channelId: newState.channelId, lastSettledAt: now }
+    });
+  } else {
+    await prisma.activityVoiceSession.create({
+      data: { id: guildId + ":" + userId, guildId, userId, channelId: newState.channelId, lastSettledAt: now }
+    });
+  }
+}
+
+function displayDuration(seconds) {
+  const h = Math.floor(seconds / 3600);
+  const m = Math.floor((seconds % 3600) / 60);
+  return h ? h + "h " + m + "m" : m + "m";
+}
+
+async function renderBoard(client, prisma, guildId, periodType, metric) {
+  const setting = await ensureSetting(prisma, guildId);
+  const period = getLivePeriod(Date.now(), periodType);
+  const rows = await prisma.activityStat.findMany({
+    where: { guildId, periodType, periodKey: period.key, OR: metric === "voice" ? [{ voiceSeconds: { gt: 0 } }] : [{ messages: { gt: 0 } }] },
+    orderBy: metric === "voice"
+      ? [{ voiceSeconds: "desc" }, { userId: "asc" }]
+      : [{ messages: "desc" }, { userId: "asc" }],
+    take: 10
+  });
+  const title = (periodType === "daily" ? "Daily" : "Weekly") + " " + (metric === "voice" ? "Voice" : "Chat") + " Leaderboard";
+  const remaining = Math.max(0, period.remainingMs);
+  const hours = Math.floor(remaining / 3600000);
+  const minutes = Math.floor((remaining % 3600000) / 60000);
+  const lines = rows.length
+    ? rows.map((row, index) => {
+      const value = metric === "voice" ? displayDuration(row.voiceSeconds) : row.messages.toLocaleString("en-US") + " messages";
+      return "**" + String(index + 1).padStart(2, "0") + ".** <@" + row.userId + "> — **" + value + "**";
+    })
+    : ["No activity recorded yet. Be the first on the board."];
+  return {
+    content: "**" + title + "**\\n-# Resets in " + hours + "h " + minutes + "m\\n\\n" + lines.join("\\n") +
+      "\\n\\n-# AVERO LIVE • " + periodType.toUpperCase() + " • Updates every 5 minutes",
+    allowedMentions: { parse: [] }
+  };
+}
+
+async function refreshOneBoard(client, prisma, setting, periodType, metric) {
+  const key = periodType + metric[0].toUpperCase() + metric.slice(1);
+  const channelId = setting[key + "ChannelId"];
+  if (!channelId) return;
+  const channel = await client.channels.fetch(channelId).catch(() => null);
+  if (!channel?.isTextBased?.() || !channel.messages) return;
+  const payload = await renderBoard(client, prisma, setting.guildId, periodType, metric);
+  const messageField = key + "MessageId";
+  let boardMessage = setting[messageField]
+    ? await channel.messages.fetch(setting[messageField]).catch(() => null)
+    : null;
+  if (boardMessage) {
+    await boardMessage.edit(payload);
+  } else {
+    boardMessage = await channel.send(payload);
+    await prisma.activityBoardSetting.update({
+      where: { guildId: setting.guildId },
+      data: { [messageField]: boardMessage.id }
+    });
+  }
+}
+
+export function startLiveLeaderboards(client, prisma, logger = console) {
+  let stopped = false;
+  let running = false;
+  const refresh = async () => {
+    if (stopped || running) return;
+    running = true;
+    try {
+      const sessions = await prisma.activityVoiceSession.findMany();
+      const now = Date.now();
+      for (const session of sessions) await settleVoiceSession(prisma, session, now);
+      const settings = await prisma.activityBoardSetting.findMany();
+      for (const setting of settings) {
+        for (const periodType of ["daily", "weekly"]) {
+          for (const metric of ["voice", "chat"]) {
+            try { await refreshOneBoard(client, prisma, setting, periodType, metric); }
+            catch (error) { logger.error?.("[Live leaderboard] Board refresh failed:", error); }
+          }
+        }
+      }
+    } catch (error) {
+      logger.error?.("[Live leaderboard] Refresh cycle failed:", error);
+    } finally {
+      running = false;
+    }
+  };
+  const timer = setInterval(() => void refresh(), REFRESH_MS);
+  timer.unref?.();
+  void refresh();
+  return () => { stopped = true; clearInterval(timer); };
+}
+
+export function registerLiveLeaderboardEvents(client, prisma, logger = console) {
+  client.on(Events.MessageCreate, (message) => {
+    void recordLiveMessage(message, prisma).catch((error) => logger.error?.("[Live leaderboard] Message tracking failed:", error));
+  });
+  client.on(Events.VoiceStateUpdate, (oldState, newState) => {
+    void handleLiveVoiceState(oldState, newState, prisma).catch((error) => logger.error?.("[Live leaderboard] Voice tracking failed:", error));
+  });
+}
