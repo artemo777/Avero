@@ -1,10 +1,32 @@
-export const REPUTATION_COOLDOWN_MS = 24 * 60 * 60 * 1000;
+export const DEFAULT_REPUTATION_DAILY_LIMIT = 3;
+export const MAX_REPUTATION_DAILY_LIMIT = 50;
 export const REPUTATION_REASON_MAX_LENGTH = 180;
 
 export function calculateReputation(positive = 0, negative = 0) {
   const up = Math.max(0, Number(positive) || 0);
   const down = Math.max(0, Number(negative) || 0);
   return Object.freeze({ positive: up, negative: down, net: up - down });
+}
+
+export function resolveReputationDailyLimit(settings, member, userId) {
+  const rules = Array.isArray(settings?.roleBonusRules) ? settings.roleBonusRules : [];
+  const userRule = rules.find((rule) => rule.userId === userId && Number.isSafeInteger(rule.voteLimit));
+  if (userRule) return Math.max(DEFAULT_REPUTATION_DAILY_LIMIT, Math.min(MAX_REPUTATION_DAILY_LIMIT, userRule.voteLimit));
+  const roles = member?.roles?.cache?.keys
+    ? [...member.roles.cache.keys()]
+    : Array.isArray(member?.roles) ? member.roles : [];
+  const roleLimits = rules
+    .filter((rule) => rule.roleId && roles.includes(rule.roleId) && Number.isSafeInteger(rule.voteLimit))
+    .map((rule) => rule.voteLimit);
+  return Math.max(DEFAULT_REPUTATION_DAILY_LIMIT, ...roleLimits.map((limit) =>
+    Math.min(MAX_REPUTATION_DAILY_LIMIT, limit)
+  ));
+}
+
+export function getReputationDayWindow(now = new Date()) {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  return { start, end };
 }
 
 export async function getReputationSummary(prisma, guildId, userId) {
@@ -20,16 +42,19 @@ export async function getReputationSummary(prisma, guildId, userId) {
 
 export async function giveReputation(prisma, {
   guildId, giverId, receiverId, value, reason = null, now = new Date(),
-  cooldownMs = REPUTATION_COOLDOWN_MS
+  dailyLimit = DEFAULT_REPUTATION_DAILY_LIMIT
 }) {
   if (!guildId || !giverId || !receiverId) throw new TypeError("A server, giver, and recipient are required.");
   if (giverId === receiverId) throw new RangeError("You cannot give reputation to yourself.");
   if (value !== 1 && value !== -1) throw new RangeError("Reputation must be positive or negative.");
-  const cleanReason = typeof reason === "string" ? reason.trim().replace(/\s+/g, " ") : "";
+  if (!Number.isSafeInteger(dailyLimit) || dailyLimit < DEFAULT_REPUTATION_DAILY_LIMIT || dailyLimit > MAX_REPUTATION_DAILY_LIMIT) {
+    throw new RangeError("The daily reputation vote limit must be between 3 and 50.");
+  }
+  const cleanReason = typeof reason === "string" ? reason.trim().replace(/\\s+/g, " ") : "";
   if (value < 0 && cleanReason.length < 3) throw new RangeError("Negative reputation needs a short, respectful reason (at least 3 characters).");
   if (cleanReason.length > REPUTATION_REASON_MAX_LENGTH) throw new RangeError("Reputation reasons must be 180 characters or fewer.");
 
-  const cutoff = new Date(now.getTime() - cooldownMs);
+  const { start, end } = getReputationDayWindow(now);
   try {
     return await prisma.$transaction(async (tx) => {
       await tx.reputationCooldown.upsert({
@@ -37,29 +62,26 @@ export async function giveReputation(prisma, {
         create: { guildId, giverId, lastGivenAt: null },
         update: {}
       });
-      const claimed = await tx.reputationCooldown.updateMany({
-        where: {
-          guildId,
-          giverId,
-          OR: [{ lastGivenAt: null }, { lastGivenAt: { lte: cutoff } }]
-        },
+      // Touch the single per-member row on every attempt. This serializes
+      // concurrent vote attempts for the same member without adding schema.
+      await tx.reputationCooldown.updateMany({
+        where: { guildId, giverId },
         data: { lastGivenAt: now }
       });
-      if (claimed.count !== 1) {
-        const cooldown = await tx.reputationCooldown.findUnique({
-          where: { guildId_giverId: { guildId, giverId } }
-        });
-        const retryAt = new Date(cooldown.lastGivenAt.getTime() + cooldownMs);
-        return { ok: false, code: "COOLDOWN", retryAt };
+      const used = await tx.reputationVote.count({
+        where: { guildId, giverId, createdAt: { gte: start, lt: end } }
+      });
+      if (used >= dailyLimit) {
+        return { ok: false, code: "DAILY_LIMIT", used, limit: dailyLimit, retryAt: end };
       }
       const vote = await tx.reputationVote.create({
-        data: { guildId, giverId, receiverId, value, reason: cleanReason || null }
+        data: { guildId, giverId, receiverId, value, reason: cleanReason || null, createdAt: now }
       });
-      return { ok: true, vote };
-    });
+      return { ok: true, vote, used: used + 1, limit: dailyLimit };
+    }, { isolationLevel: "Serializable" });
   } catch (error) {
-    if (error?.code === "P2002" || error?.code === "P2034") {
-      return { ok: false, code: "COOLDOWN", retryAt: new Date(now.getTime() + cooldownMs) };
+    if (error?.code === "P2034") {
+      return { ok: false, code: "DAILY_LIMIT", retryAt: end, limit: dailyLimit };
     }
     throw error;
   }
