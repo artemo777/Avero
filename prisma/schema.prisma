@@ -331,3 +331,53 @@ model GameSession {
   @@index([guildId, userId, status])
   @@index([expiresAt])
 }
+
+
+model ActivityBoardSetting {
+  guildId String @id
+  dailyVoiceChannelId String?
+  dailyVoiceMessageId String?
+  dailyChatChannelId String?
+  dailyChatMessageId String?
+  weeklyVoiceChannelId String?
+  weeklyVoiceMessageId String?
+  weeklyChatChannelId String?
+  weeklyChatMessageId String?
+  rewardRules Json @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ActivityStat {
+  id String @id
+  guildId String
+  userId String
+  periodType String
+  periodKey String
+  messages Int @default(0)
+  voiceSeconds Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, userId, periodType, periodKey])
+  @@index([guildId, periodType, periodKey])
+}
+
+model ActivityMessageReceipt {
+  messageId String @id
+  guildId String
+  userId String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ActivityVoiceSession {
+  id String @id
+  guildId String
+  userId String
+  channelId String
+  lastSettledAt DateTime @default(now())
+
+  @@unique([guildId, userId])
+}
