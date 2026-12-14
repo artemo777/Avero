@@ -68,3 +68,6 @@ CREATE UNIQUE INDEX "ActivityRewardClaim_guildId_periodType_periodKey_metric_pos
   ON "ActivityRewardClaim"("guildId", "periodType", "periodKey", "metric", "position");
 CREATE INDEX "ActivityRewardClaim_guildId_periodType_periodKey_idx"
   ON "ActivityRewardClaim"("guildId", "periodType", "periodKey");
+
+ALTER TABLE "ActivityRewardClaim" ADD COLUMN "itemId" TEXT;
+ALTER TABLE "ActivityRewardClaim" ADD COLUMN "itemGranted" BOOLEAN NOT NULL DEFAULT false;
