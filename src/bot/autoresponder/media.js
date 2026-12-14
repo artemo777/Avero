@@ -54,7 +54,7 @@ export function validateAutoResponseUploadMetadata(attachment) {
   if (Number.isFinite(size) && size > MAX_AUTORESPONSE_MEDIA_BYTES) {
     throw new RangeError("Attachments must be 8 MB or smaller.");
   }
-  const mimeType = String(attachment.content_type ?? "").split(";")[0].trim().toLowerCase();
+  const mimeType = String(attachment.content_type ?? attachment.contentType ?? "").split(";")[0].trim().toLowerCase();
   if (!Object.hasOwn(MIME_EXTENSIONS, mimeType)) {
     throw new TypeError("Supported attachments: PNG, JPG, GIF, WEBP, MP4, WEBM, or MOV.");
   }
@@ -103,7 +103,7 @@ async function readLimitedResponse(response) {
 
 export async function saveAutoResponseUpload(attachment) {
   const { mimeType, extension } = validateAutoResponseUploadMetadata(attachment);
-  const source = attachment.url || attachment.proxy_url;
+  const source = attachment.url || attachment.proxy_url || attachment.proxyURL;
   if (!source) throw new TypeError("Discord did not provide a downloadable attachment URL.");
   const url = new URL(source);
   if (url.protocol !== "https:" || !/(^|\.)discordapp\.(com|net)$/.test(url.hostname)) {
