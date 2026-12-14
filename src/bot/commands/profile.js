@@ -133,11 +133,11 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
   const container = new ContainerBuilder().setAccentColor(accent);
   const badgeMedalIcons = { COMMON: "🏅", UNCOMMON: "🏅", RARE: "🏅", EPIC: "🏆", LEGENDARY: "🏆", MYTHIC: "🏆" };
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "-# AVERO / MEMBER PROFILE\\n## " + getFlaticonEmoji("identity-card", "▣") + " <@" + target.id + ">" +
-    (equippedTitle ? "\\n**✦ " + equippedTitle.name + " ✦**" : "\\n-# No title equipped") +
-    (badges.length ? "\\n" + badges.map((item) => item.emoji).join("  ") + "  -# " + badges.length + "/5 showcased" : "\\n-# Unlock achievement badges to build your showcase.") +
-    "\\n-# Your Avero identity at a glance."
-  ));;
+    "-# AVERO / MEMBER PROFILE\n## " + getFlaticonEmoji("identity-card", "▣") + " <@" + target.id + ">" +
+    (equippedTitle ? "\n**✦ " + equippedTitle.name + " ✦**" : "\n-# No title equipped") +
+    (badges.length ? "\n" + badges.map((item) => item.emoji).join("  ") + "  -# " + badges.length + "/5 showcased" : "\n-# Unlock achievement badges to build your showcase.") +
+    "\n-# Your Avero identity at a glance."
+  ));
   container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL("attachment://" + cardFilename).setDescription("Avero member profile card")
   ));
@@ -200,7 +200,7 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
         ownedBadges.length ? { minValues: 0, maxValues: Math.min(5, ownedBadges.length) } : { minValues: 1, maxValues: 1, disabled: true })
     );
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      "**PROFILE STUDIO** · Changes apply instantly\\nChoose an accent, background, owned frame/decor, title, and up to five unlocked achievement badges.\\n-# For text and banner uploads use **/profile-edit bio:** or **/profile-edit banner:**."
+      "**PROFILE STUDIO** · Changes apply instantly\nChoose an accent, background, owned frame/decor, title, and up to five unlocked achievement badges.\n-# For text and banner uploads use **/profile-edit bio:** or **/profile-edit banner:**."
     ));
   }
   return {
