@@ -152,7 +152,7 @@ function ruleModal(ruleId, matchType, responseType, rule = null) {
   const contentLabel = responseType === "random" ? "Response variations" : "Response message";
   const contentDescription = responseType === "random"
     ? "Enter 2–10 options separated by ||. Example: Hello! || Welcome back!"
-    : "Discord Markdown is supported. Placeholders: {user}, {username}, {server}, {channel}, {member_count}, {bot}.";
+    : "Markdown + placeholders: {user}, {username}, {server}, {channel}, {member_count}, {bot}.";
   return {
     custom_id: PREFIX + "rule-save|" + ruleId + "|" + matchType + "|" + responseType,
     title: rule ? "Edit autoresponder rule" : "Create autoresponder rule",
@@ -163,7 +163,7 @@ function ruleModal(ruleId, matchType, responseType, rule = null) {
         : "Not required for the selected attachment or mention trigger.",
         text("trigger", 1, 200, false, rule?.trigger ?? "")),
       label(contentLabel, contentDescription, text("response", 2, 1800, true, decoded.content)),
-      label("Optional media attachment", "One image, GIF, or video. Maximum 8 MB. Supported: PNG, JPG, GIF, WEBP, MP4, WEBM, MOV. Leave empty to keep the current file.",
+      label("Optional media attachment", "Optional image, GIF, or video up to 8 MB. PNG/JPG/GIF/WEBP/MP4/WEBM/MOV.",
         { type: 19, custom_id: "media", min_values: 0, max_values: 1, required: false, file_types: ["image", "video", ".gif"] })
     ]
   };
@@ -513,7 +513,7 @@ export async function handleAutoresponderPanelModal(i, prisma) {
           allowedRoleIds: current.allowedRoleIds,
           ignoredRoleIds: current.ignoredRoleIds
         });
-        if (newMedia && oldMedia) await deleteAutoResponseMedia(oldMedia);
+        if (newMedia && oldMedia) await deleteAutoResponseMedia(oldMedia).catch(() => {});
       } else {
         await createAutoResponseRule(prisma, i.guildId, { ...valid, responseContent, randomResponses });
       }
