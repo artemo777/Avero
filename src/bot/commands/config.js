@@ -254,7 +254,7 @@ function liveRewardBoardPicker() {
     description: "Choose the leaderboard you want to configure. Each leaderboard has independent rewards for places 1–10.",
     sections: ["**DAILY** · Voice + chat reset every 24 hours.", "**WEEKLY** · Voice + chat reset every 7 days.", "**REWARD TYPES** · Server role, coins, gems and one shop item. Reward types can be combined."],
     selectMenus: [new ActionRowBuilder().addComponents(menu)],
-    buttons: [{ customId: "avero-config|live-reward-back", label: "Back to live boards" }],
+    buttons: [{ customId: "avero-config|live-reward-boards", label: "Back to live boards" }],
     footer: "CHANGES APPLY TO FUTURE COMPLETED PERIODS • SERVER-SCOPED", separators: true
   }));
 }
