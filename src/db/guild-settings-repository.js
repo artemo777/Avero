@@ -36,12 +36,28 @@ function validateSettings(input) {
       if (!Array.isArray(value) || value.length > 50) throw new TypeError("roleBonusRules must be an array of up to 50 role bonuses.");
       const seen = new Set();
       data[field] = value.map((rule) => {
-        if (!rule || typeof rule !== "object" || typeof rule.roleId !== "string" || !/^\d{17,20}$/.test(rule.roleId) || seen.has(rule.roleId)) throw new TypeError("Each role bonus needs a unique valid Discord role ID.");
-        seen.add(rule.roleId);
-        for (const currency of ["coins", "gems"]) if (!Number.isSafeInteger(rule[currency]) || rule[currency] < 0 || rule[currency] > 100000) throw new RangeError("Role bonuses must be between 0 and 100000.");
-        if (rule.coins === 0 && rule.gems === 0) throw new TypeError("A role bonus must award coins, gems, or both.");
-        return { roleId: rule.roleId, coins: rule.coins, gems: rule.gems };
-      });
+        if (!rule || typeof rule !== "object") throw new TypeError("Each reward rule must target a role or user.");
+        const targetField = typeof rule.roleId === "string" ? "roleId" : "userId";
+        const targetId = rule[targetField];
+        const key = targetField + ":" + targetId;
+        if (typeof targetId !== "string" || !/^\\d{17,20}$/.test(targetId) || seen.has(key)) {
+          throw new TypeError("Each reward rule needs a unique valid Discord role or user ID.");
+        }
+        seen.add(key);
+        const coins = rule.coins ?? 0;
+        const gems = rule.gems ?? 0;
+        if (!Number.isSafeInteger(coins) || coins < 0 || coins > 100000 || !Number.isSafeInteger(gems) || gems < 0 || gems > 100000) {
+          throw new RangeError("Role bonuses must be whole numbers between 0 and 100000.");
+        }
+        const voteLimit = rule.voteLimit;
+        if (voteLimit !== undefined && (!Number.isSafeInteger(voteLimit) || voteLimit < 3 || voteLimit > 50)) {
+          throw new RangeError("Reputation vote limits must be between 3 and 50 per day.");
+        }
+        if (coins === 0 && gems === 0 && voteLimit === undefined) {
+          throw new TypeError("A reward rule must award coins, gems, or set a reputation vote limit.");
+        }
+        return { [targetField]: targetId, coins, gems, ...(voteLimit === undefined ? {} : { voteLimit }) };
+      });;
     } else if (field === "profileTheme") {
       if (!THEMES.has(value)) throw new TypeError("Choose a supported Avero profile theme.");
       data[field] = value;
