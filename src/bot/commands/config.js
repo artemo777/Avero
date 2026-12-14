@@ -362,7 +362,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "live-rewards") {
     const setting = await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId }, update: {} });
     const modal = new ModalBuilder().setCustomId("avero-config-modal|live-rewards").setTitle("Top 10 placement rewards");
-    const field = new TextInputBuilder().setCustomId("rules").setLabel("JSON reward rules (max 4000 chars)").setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(4000).setValue(JSON.stringify(Array.isArray(setting.rewardRules) ? setting.rewardRules : [], null, 2).slice(0, 4000));
+    const field = new TextInputBuilder().setCustomId("rules").setLabel("JSON reward rules (max 4000 chars)").setPlaceholder('[{"periodType":"daily","metric":"voice","position":1,"roleId":"ROLE_ID","coins":500,"gems":10}]').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(4000).setValue(JSON.stringify(Array.isArray(setting.rewardRules) ? setting.rewardRules : [], null, 2).slice(0, 4000));
     modal.addComponents(new ActionRowBuilder().addComponents(field));
     await interaction.showModal(modal);
     return true;
