@@ -6,8 +6,6 @@ CREATE TABLE "ActivityBoardSetting" (
   "dailyChatMessageId" TEXT,
   "weeklyVoiceChannelId" TEXT,
   "weeklyVoiceMessageId" TEXT,
-  "weeklyVoiceChannelId" TEXT,
-  "weeklyVoiceMessageId" TEXT,
   "weeklyChatChannelId" TEXT,
   "weeklyChatMessageId" TEXT,
   "rewardRules" JSONB NOT NULL DEFAULT '[]'::jsonb,
