@@ -6,6 +6,7 @@ import { commands } from "./bot/commands/index.js";
 import { loadBotConfig } from "./bot/config.js";
 import { getPrismaClient, disconnectPrismaClient } from "./db/client.js";
 import { handleGameComponent } from "./bot/game-ui.js";
+import { renderLeaderboardPage, nextLeaderboardCategory, LEADERBOARD_CATEGORIES } from "./bot/leaderboards.js";
 import { getGuildSettings, warmGuildSettingsCache } from "./db/guild-settings-repository.js";
 import { acknowledgeComponentUpdate, acknowledgeProfileCommand } from "./bot/interaction-ack.js";
 import { handleConfigButton, handleConfigModal, handleConfigSelect, AVERO_SUPPORT_URL } from "./bot/commands/config.js";
@@ -243,6 +244,39 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return;
       }
       const action = interaction.customId.split("|")[2];
+      if (action.startsWith("leaderboard_")) {
+        const ownerId = interaction.customId.split("|")[1];
+        if (ownerId !== interaction.user.id) {
+          await interaction.reply({ content: "This leaderboard belongs to another member. Run /leaderboard to open your own.", flags: MessageFlags.Ephemeral });
+          return;
+        }
+        if (action === "leaderboard_info") {
+          await interaction.reply({
+            content: "These are Avero-wide rankings. Use the previous and next controls to browse pages, and the category control to switch rankings.",
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+        await interaction.deferUpdate();
+        const prisma = getPrismaClient();
+        if (action === "leaderboard_category") {
+          const currentCategory = interaction.customId.split("|")[3] ?? "money";
+          const category = nextLeaderboardCategory(currentCategory);
+          await interaction.editReply(await renderLeaderboardPage(
+            prisma, category, ownerId, 0, interaction.client.user.displayAvatarURL({ size: 128 })
+          ));
+          return;
+        }
+        const payload = interaction.customId.split("|")[3] ?? "";
+        const [category, pageValue] = payload.split(":");
+        if (!Object.hasOwn(LEADERBOARD_CATEGORIES, category)) return;
+        const page = Number.parseInt(pageValue, 10);
+        await interaction.editReply(await renderLeaderboardPage(
+          prisma, category, ownerId, Number.isInteger(page) ? page : 0,
+          interaction.client.user.displayAvatarURL({ size: 128 })
+        ));
+        return;
+      }
       // Opening a modal must be the initial acknowledgement; deferUpdate would make
       // Discord reject showModal. The modal submit performs the current feature check.
       if (action === "profile_bio") {

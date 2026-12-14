@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getLeaderboardEntries, renderLeaderboardPage } from "../src/bot/leaderboards.js";
+import { getLeaderboardEntries, renderLeaderboardPage, nextLeaderboardCategory } from "../src/bot/leaderboards.js";
 import { leaderboardCommand } from "../src/bot/commands/leaderboard.js";
 
 test("leaderboard command is registered with five supported categories", () => {
@@ -61,21 +61,34 @@ test("achievement leaderboard counts unlocked lifetime milestones", async () => 
   assert.ok(rows[0].score >= 3);
 });
 
-test("leaderboard panel shows global scope, own rank, category selector and pagination", async () => {
+test("leaderboard panel matches compact reference layout and keeps four controls", async () => {
   const response = await renderLeaderboardPage({
     currencyAccount: { findMany: async () => Array.from({ length: 12 }, (_, index) => ({
       userId: "member-" + (index + 1), balance: 1200 - index * 10
     })) }
-  }, "money", "member-11", 1);
+  }, "money", "member-11", 1, "https://cdn.example.com/avero.png");
   assert.equal(response.flags > 0, true);
   const panel = response.components[0].toJSON();
-  const text = panel.components.filter((component) => component.type === 10).map((component) => component.content).join("\n");
-  assert.match(text, /GLOBAL LEADERBOARDS/);
-  assert.match(text, /global across Avero/);
-  assert.match(text, /Your position: \*\*#11\*\*/);
+  const text = panel.components.flatMap((component) => [
+    ...(component.type === 10 ? [component.content] : []),
+    ...(component.type === 9 ? component.components.filter((child) => child.type === 10).map((child) => child.content) : [])
+  ]).join("\n");
+  assert.match(text, /GLOBAL AVERO LEADERBOARD/);
+  assert.ok(text.includes("PAGE 2 / 2"));
   assert.match(text, /<@member-11>/);
-  assert.ok(panel.components.some((component) => component.type === 1 && component.components.some((child) => child.type === 3)));
-  assert.ok(panel.components.some((component) => component.type === 1 && component.components.some((child) => child.custom_id?.includes("leaderboard_page"))));
+  assert.ok(text.includes("**11.**  <@member-11>"));
+  assert.ok(panel.components.some((component) => component.type === 9), "header uses a thumbnail section");
+  const controls = panel.components.find((component) => component.type === 1);
+  assert.equal(controls.components.length, 4);
+  assert.ok(controls.components[0].custom_id.includes("leaderboard_prev"));
+  assert.ok(controls.components[1].custom_id.includes("leaderboard_category"));
+  assert.ok(controls.components[2].custom_id.includes("leaderboard_next"));
+  assert.ok(controls.components[3].custom_id.includes("leaderboard_info"));
+});
+
+test("leaderboard category control cycles through all supported rankings", () => {
+  assert.equal(nextLeaderboardCategory("money"), "shifts");
+  assert.equal(nextLeaderboardCategory("achievements"), "money");
 });
 
 test("invalid leaderboard category is rejected", async () => {

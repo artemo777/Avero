@@ -96,14 +96,20 @@ async function sendResponse(rule, message) {
   const mediaPath = getAutoResponseMediaPath(decoded.media);
   const file = mediaPath ? new AttachmentBuilder(mediaPath, { name: decoded.media.filename }) : null;
   const files = file ? [file] : [];
-  const embed = rule.responseType === "embed" ? new EmbedBuilder().setDescription(rendered) : null;
-  if (embed && file && decoded.media.mimeType.startsWith("image/")) {
+  const hasImage = Boolean(file && decoded.media.mimeType.startsWith("image/"));
+  const embed = rule.responseType === "embed" && (rendered || hasImage) ? new EmbedBuilder() : null;
+  if (embed && rendered) embed.setDescription(rendered);
+  if (embed && hasImage) {
     embed.setImage("attachment://" + decoded.media.filename);
   }
+  const content = rule.responseType === "mention"
+    ? [message.author.toString(), rendered].filter(Boolean).join(" ")
+    : rendered;
   const payload = {
     allowedMentions,
     ...(files.length ? { files } : {}),
-    ...(embed ? { embeds: [embed] } : { content: rendered })
+    ...(embed ? { embeds: [embed] } : {}),
+    ...(!embed && content ? { content } : {})
   };
   let sent;
   if (rule.responseType === "dm") sent = await message.author.send(payload);

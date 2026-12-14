@@ -390,20 +390,24 @@ export async function renderProfileCard({
       ctx.font = "500 17px sans-serif";
       ctx.fillText("No badges showcased yet", 68, 548);
     } else {
-      visibleBadges.forEach((badge, index) => {
+      for (let index = 0; index < visibleBadges.length; index += 1) {
+        const badge = visibleBadges[index];
         const x = 68 + index * 214;
         rounded(ctx, x, 526, 198, 52, 14);
         ctx.fillStyle = "rgba(255,255,255,0.08)";
         ctx.fill();
         ctx.strokeStyle = "rgba(255,255,255,0.13)";
         ctx.stroke();
+        try {
+          const png = await renderAchievementBadgeIcon(Number(badge.iconIndex ?? 0), 72);
+          const icon = await loadImage(png);
+          ctx.drawImage(icon, x + 10, 532, 40, 40);
+        } catch { /* Missing badge art must never break a profile render. */ }
         ctx.font = "600 16px sans-serif";
-        ctx.fillStyle = accent;
-        ctx.textBaseline = "middle";
-        ctx.fillText(String(badge.icon ?? "✦"), x + 14, 552);
         ctx.fillStyle = "#f5f6fa";
-        ctx.fillText(String(badge.name).slice(0, 18), x + 42, 552, 140);
-      });
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(badge.name).slice(0, 18), x + 58, 552, 128);
+      }
     }
   }
 
