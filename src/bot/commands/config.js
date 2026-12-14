@@ -479,7 +479,25 @@ export async function handleConfigModal(interaction, prisma) {
     await interaction.reply({ content: "You need **Manage Server** to save these settings.", flags: MessageFlags.Ephemeral });
     return true;
   }
-  const [, kind, modalRoleId] = interaction.customId.split("|");\n  if (kind === "live-rewards") {\n    const raw = interaction.fields.getTextInputValue("rules").trim();\n    let rules = [];\n    if (raw) { try { rules = JSON.parse(raw); } catch { throw new Error("Rewards must be valid JSON."); } }\n    if (!Array.isArray(rules) || rules.length > 40) throw new Error("Provide an array of up to 40 reward rules.");\n    const valid = rules.every((rule) => rule && ["daily", "weekly"].includes(rule.periodType) && ["voice", "chat"].includes(rule.metric) && Number.isInteger(rule.position) && rule.position >= 1 && rule.position <= 10 && (rule.roleId == null || ROLE_ID_PATTERN.test(rule.roleId)) && Number.isInteger(rule.coins ?? 0) && (rule.coins ?? 0) >= 0 && Number.isInteger(rule.gems ?? 0) && (rule.gems ?? 0) >= 0);\n    if (!valid) throw new Error("Each rule needs periodType (daily/weekly), metric (voice/chat), position (1–10), optional roleId, coins and gems.");\n    await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId, rewardRules: rules }, update: { rewardRules: rules } });\n    await interaction.reply({ content: "Saved " + rules.length + " custom live leaderboard reward rules.", flags: MessageFlags.Ephemeral });\n    return true;\n  }
+  const [, kind, modalRoleId] = interaction.customId.split("|");
+  if (kind === "live-rewards") {
+    const raw = interaction.fields.getTextInputValue("rules").trim();
+    let rules = [];
+    if (raw) { try { rules = JSON.parse(raw); } catch { throw new Error("Rewards must be valid JSON."); } }
+    if (!Array.isArray(rules) || rules.length > 40) throw new Error("Provide an array of up to 40 reward rules.");
+    const valid = rules.every((rule) => rule && ["daily", "weekly"].includes(rule.periodType) && ["voice", "chat"].includes(rule.metric) && Number.isInteger(rule.position) && rule.position >= 1 && rule.position <= 10 && (rule.roleId == null || ROLE_ID_PATTERN.test(rule.roleId)) && Number.isInteger(rule.coins ?? 0) && (rule.coins ?? 0) >= 0 && Number.isInteger(rule.gems ?? 0) && (rule.gems ?? 0) >= 0);
+    const uniquePlaces = new Set(rules.map((rule) => [rule.periodType, rule.metric, rule.position].join(":")));
+    if (!valid || uniquePlaces.size !== rules.length) throw new Error("Each rule needs periodType (daily/weekly), metric (voice/chat), a unique position (1–10) per board, optional roleId, coins and gems.");
+    for (const rule of rules) {
+      if (rule.roleId) {
+        const role = await interaction.guild.roles.fetch(rule.roleId).catch(() => null);
+        if (!role || role.managed || role.id === interaction.guild.id) throw new Error("One of the selected reward roles is unavailable or managed. Update that rule and try again.");
+      }
+    }
+    await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId, rewardRules: rules }, update: { rewardRules: rules } });
+    await interaction.reply({ content: "Saved " + rules.length + " custom live leaderboard reward rules.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
   if (kind === "role-bonus" || kind === "user-vote-limit") {
     const targetId = modalRoleId;
     if (!ROLE_ID_PATTERN.test(targetId || "")) throw new Error("That role or member selection expired. Please choose it again.");
@@ -613,7 +631,26 @@ export async function handleConfigSelect(interaction, prisma) {
     return true;
   }
 
-  const [, action, extra] = interaction.customId.split("|");\n  if (action === "live-channel") {\n    const key = extra; const channelId = interaction.values?.[0];\n    if (!["dailyVoice", "dailyChat", "weeklyVoice", "weeklyChat"].includes(key) || !ROLE_ID_PATTERN.test(channelId || "")) { await (interaction.deferred ? interaction.editReply({ content: "Invalid channel selection.", components: [] }) : interaction.update({ content: "Invalid channel selection.", components: [] })); return true; }\n    await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId, [key + "ChannelId"]: channelId }, update: { [key + "ChannelId"]: channelId } });\n    await (interaction.deferred ? interaction.editReply({ content: "Saved the " + key + " leaderboard channel. Avero will create or update one persistent post there.", components: [] }) : interaction.update({ content: "Saved the " + key + " leaderboard channel. Avero will create or update one persistent post there.", components: [] }));\n    return true;\n  }
+  const [, action, extra] = interaction.customId.split("|");
+  if (action === "live-channel") {
+    const key = extra;
+    const channelId = interaction.values?.[0];
+    if (!["dailyVoice", "dailyChat", "weeklyVoice", "weeklyChat"].includes(key) || !ROLE_ID_PATTERN.test(channelId || "")) {
+      await (interaction.deferred ? interaction.editReply({ content: "Invalid channel selection.", components: [] }) : interaction.update({ content: "Invalid channel selection.", components: [] }));
+      return true;
+    }
+    const setting = await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId }, update: {} });
+    const previousChannelId = setting[key + "ChannelId"];
+    const previousMessageId = setting[key + "MessageId"];
+    if (previousChannelId && previousMessageId && previousChannelId !== channelId) {
+      const previousChannel = await interaction.client.channels.fetch(previousChannelId).catch(() => null);
+      const previousMessage = previousChannel?.messages ? await previousChannel.messages.fetch(previousMessageId).catch(() => null) : null;
+      if (previousMessage) await previousMessage.delete().catch(() => {});
+    }
+    await prisma.activityBoardSetting.update({ where: { guildId: interaction.guildId }, data: { [key + "ChannelId"]: channelId, ...(previousChannelId !== channelId ? { [key + "MessageId"]: null } : {}) } });
+    await (interaction.deferred ? interaction.editReply({ content: "Saved the " + key + " leaderboard channel. Avero will create or update one persistent post there.", components: [] }) : interaction.update({ content: "Saved the " + key + " leaderboard channel. Avero will create or update one persistent post there.", components: [] }));
+    return true;
+  }
   if (action === "bonus-role" || action === "bonus-user") {
     const targetId = interaction.values?.[0];
     const mode = extra;
