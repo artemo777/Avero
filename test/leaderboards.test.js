@@ -69,7 +69,7 @@ test("leaderboard panel matches compact reference layout and keeps four controls
   }, "money", "member-11", 1, "https://cdn.example.com/avero.png");
   assert.equal(response.flags > 0, true);
   const panel = response.components[0].toJSON();
-  const text = panel.components.filter((component) => component.type === 10).map((component) => component.content).join("\\n");
+  const text = panel.components.filter((component) => component.type === 10).map((component) => component.content).join("\n");
   assert.match(text, /GLOBAL AVERO LEADERBOARD/);
   assert.match(text, /PAGE 2 \\/ 2/);
   assert.match(text, /<@member-11>/);
