@@ -228,10 +228,15 @@ async function deliverPeriodRewards(client, prisma, setting, periodType, metric)
     await boardMessage.edit(payload);
   } else {
     boardMessage = await channel.send(payload);
-    await prisma.activityBoardSetting.update({
-      where: { guildId: setting.guildId },
-      data: { [messageField]: boardMessage.id }
-    });
+    try {
+      await prisma.activityBoardSetting.update({
+        where: { guildId: setting.guildId },
+        data: { [messageField]: boardMessage.id }
+      });
+    } catch (error) {
+      await boardMessage.delete().catch(() => {});
+      throw error;
+    }
   }
 }
 
