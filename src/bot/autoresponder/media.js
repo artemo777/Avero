@@ -111,6 +111,10 @@ export async function saveAutoResponseUpload(attachment) {
   }
   const response = await fetch(url, { redirect: "follow" });
   if (!response.ok) throw new Error("Avero could not download the uploaded attachment. Please try again.");
+  const finalUrl = new URL(response.url || url.href);
+  if (finalUrl.protocol !== "https:" || !/(^|\.)discordapp\.(com|net)$/.test(finalUrl.hostname)) {
+    throw new TypeError("The uploaded attachment redirected to an untrusted URL.");
+  }
   const buffer = await readLimitedResponse(response);
   if (!buffer.length || !hasExpectedSignature(buffer, mimeType)) {
     throw new TypeError("The uploaded file does not match its declared image or video type.");
