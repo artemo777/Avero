@@ -150,57 +150,38 @@ function displayDuration(seconds) {
   return h ? h + "h " + m + "m" : m + "m";
 }
 
-async function renderBoard(client, prisma, guildId, periodType, metric, marker) {
+async function renderBoard(client, prisma, guildId, periodType, marker) {
   const period = getLivePeriod(Date.now(), periodType);
-  const rows = await prisma.activityStat.findMany({
-    where: { guildId, periodType, periodKey: period.key, OR: metric === "voice" ? [{ voiceSeconds: { gt: 0 } }] : [{ messages: { gt: 0 } }] },
-    orderBy: metric === "voice"
-      ? [{ voiceSeconds: "desc" }, { userId: "asc" }]
-      : [{ messages: "desc" }, { userId: "asc" }],
+  const [voiceRows, chatRows] = await Promise.all(["voice", "chat"].map((metric) => prisma.activityStat.findMany({
+    where: { guildId, periodType, periodKey: period.key, ...(metric === "voice" ? { voiceSeconds: { gt: 0 } } : { messages: { gt: 0 } }) },
+    orderBy: metric === "voice" ? [{ voiceSeconds: "desc" }, { userId: "asc" }] : [{ messages: "desc" }, { userId: "asc" }],
     take: 10
-  });
-  const title = (periodType === "daily" ? "Daily" : "Weekly") + " " + (metric === "voice" ? "Voice" : "Chat") + " Leaderboard";
+  })));
+  const title = (periodType === "daily" ? "Daily" : "Weekly") + " Activity Leaderboard";
   const remaining = Math.max(0, period.remainingMs);
   const hours = Math.floor(remaining / 3600000);
   const minutes = Math.floor((remaining % 3600000) / 60000);
   const days = Math.floor(hours / 24);
-  const clock = days
-    ? days + "d " + (hours % 24) + "h " + minutes + "m"
-    : hours + "h " + minutes + "m";
-  const lines = rows.length
+  const clock = days ? days + "d " + (hours % 24) + "h " + minutes + "m" : hours + "h " + minutes + "m";
+  const formatRows = (rows, metric) => rows.length
     ? rows.map((row, index) => {
       const value = metric === "voice" ? displayDuration(row.voiceSeconds) : row.messages.toLocaleString("en-US") + " messages";
       return "**" + String(index + 1).padStart(2, "0") + ".**  <@" + row.userId + ">  —  **" + value + "**";
-    })
-    : ["No activity recorded yet. Be the first to make the board."];
+    }).join("\n")
+    : "No activity recorded yet.";
 
   const container = new ContainerBuilder().setAccentColor(THEME.colors.primary);
   const header = new SectionBuilder().addTextDisplayComponents(
-    new TextDisplayBuilder().setContent(
-      "## " + title +
-      "\n-# AVERO LIVE ACTIVITY · " + (periodType === "daily" ? "24-HOUR" : "7-DAY") + " RANKINGS"
-    )
+    new TextDisplayBuilder().setContent("## " + title + "\n-# AVERO LIVE ACTIVITY · " + (periodType === "daily" ? "24-HOUR" : "7-DAY") + " RANKINGS")
   );
   const avatarUrl = client.user?.displayAvatarURL({ size: 128 });
-  if (typeof avatarUrl === "string" && /^https:\/\/.+/i.test(avatarUrl)) {
-    header.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl));
-  }
+  if (typeof avatarUrl === "string" && /^https:\/\/.+/i.test(avatarUrl)) header.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl));
   container.addSectionComponents(header);
-  container.addSeparatorComponents(
-    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small)
-  );
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(lines.join("\n")));
-  container.addSeparatorComponents(
-    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small)
-  );
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "-# RESETS IN " + clock + "  ·  TOP 10  ·  REFRESHES EVERY 5 MINUTES\n-# " + marker
-  ));
-  return {
-    flags: MessageFlags.IsComponentsV2,
-    components: [container],
-    allowedMentions: { parse: [] }
-  };
+  container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("### 🎙️ Voice activity\n" + formatRows(voiceRows, "voice") + "\n\n### 💬 Chat activity\n" + formatRows(chatRows, "chat")));
+  container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# RESETS IN " + clock + "  ·  TOP 10 PER CATEGORY  ·  REFRESHES EVERY 5 MINUTES\n-# " + marker));
+  return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
 }
 
 function componentContainsMarker(component, marker) {
@@ -278,15 +259,15 @@ async function deliverPeriodRewards(client, prisma, setting, periodType, metric)
   }
 }
 
-async function refreshOneBoard(client, prisma, setting, periodType, metric) {
-  const key = periodType + metric[0].toUpperCase() + metric.slice(1);
+async function refreshOneBoard(client, prisma, setting, periodType) {
+  const key = periodType;
   const channelId = setting[key + "ChannelId"];
   if (!channelId) return;
   const channel = await client.channels.fetch(channelId).catch(() => null);
   if (!channel?.isTextBased?.() || !channel.messages) return;
 
   const marker = "avero-live-board:" + setting.guildId + ":" + key;
-  const payload = await renderBoard(client, prisma, setting.guildId, periodType, metric, marker);
+  const payload = await renderBoard(client, prisma, setting.guildId, periodType, marker);
   const messageField = key + "MessageId";
   let boardMessage = setting[messageField]
     ? await channel.messages.fetch(setting[messageField]).catch(() => null)
@@ -348,13 +329,11 @@ export async function startLiveLeaderboards(client, prisma, logger = console) {
       const settings = await prisma.activityBoardSetting.findMany();
       for (const setting of settings) {
         for (const periodType of ["daily", "weekly"]) {
-          for (const metric of ["voice", "chat"]) {
-            try {
-              await deliverPeriodRewards(client, prisma, setting, periodType, metric);
-              await refreshOneBoard(client, prisma, setting, periodType, metric);
-            } catch (error) {
-              logger.error?.("[Live leaderboard] Board refresh failed:", error);
-            }
+          try {
+            for (const metric of ["voice", "chat"]) await deliverPeriodRewards(client, prisma, setting, periodType, metric);
+            await refreshOneBoard(client, prisma, setting, periodType);
+          } catch (error) {
+            logger.error?.("[Live leaderboard] Board refresh failed:", error);
           }
         }
       }
