@@ -10,7 +10,7 @@ import {
   listAutoResponseMilestones, listAutoResponseRules, removeAutoResponseMilestone,
   toggleAutoResponseMilestone, upsertAutoResponseMilestone, updateAutoResponseRule
 } from "../../db/autoresponder-repository.js";
-import { MESSAGE_MILESTONE_MAX, MESSAGE_MILESTONE_STEP, isValidMessageMilestone } from "./milestones.js";
+import { isValidMessageMilestone } from "./milestones.js";
 import {
   decodeAutoResponseContent, deleteAutoResponseMedia, encodeAutoResponseContent,
   saveAutoResponseUpload
@@ -276,21 +276,20 @@ function previewPanel(rule) {
 function findModalComponent(components, customId) {
   for (const entry of components ?? []) {
     const component = entry.component ?? entry;
-    if (component?.custom_id === customId) return component;
+    if (component?.customId === customId || component?.custom_id === customId) return component;
     const nested = findModalComponent(component?.components ?? entry.components, customId);
     if (nested) return nested;
   }
   return null;
 }
 function modalValue(interaction, customId) {
-  const component = findModalComponent(interaction.data?.components, customId);
+  const component = findModalComponent(interaction.components, customId);
   if (!component || typeof component.value !== "string") throw new TypeError("The form is missing the " + customId + " field. Please try again.");
   return component.value;
 }
 function uploadedAttachment(interaction) {
-  const field = findModalComponent(interaction.data?.components, "media");
-  const attachmentId = field?.values?.[0];
-  return attachmentId ? interaction.data?.resolved?.attachments?.[attachmentId] ?? null : null;
+  const uploads = interaction.fields?.getUploadedFiles?.("media");
+  return uploads?.first?.() ?? null;
 }
 
 export async function handleAutoresponderPanelButton(i, prisma) {
