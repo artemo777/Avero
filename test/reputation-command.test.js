@@ -17,6 +17,10 @@ function fakePrisma() {
         findMany: async () => []
       }
     }),
+    guildSettings: {
+      findUnique: async () => ({ roleBonusRules: [] }),
+      upsert: async ({ create }) => create
+    },
     reputationVote: {
       groupBy: async () => [{ value: 1, _count: { _all: 1 } }]
     }
