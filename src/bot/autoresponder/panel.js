@@ -1,6 +1,6 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder,
-  StringSelectMenuBuilder, TextInputBuilder, TextInputStyle
+  ActionRowBuilder, ButtonStyle, ChannelSelectMenuBuilder, MessageFlags, ModalBuilder,
+  RoleSelectMenuBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle
 } from "discord.js";
 import { THEME } from "../../../averoui/theme.js";
 import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
@@ -8,106 +8,174 @@ import { createGamePanel, gamePayload } from "../game-ui.js";
 import {
   createAutoResponseRule, deleteAutoResponseRule, getAutoResponseLogs, getAutoResponseStats,
   listAutoResponseMilestones, listAutoResponseRules, removeAutoResponseMilestone,
-  toggleAutoResponseMilestone, upsertAutoResponseMilestone,
-  updateAutoResponseRule
+  toggleAutoResponseMilestone, upsertAutoResponseMilestone, updateAutoResponseRule
 } from "../../db/autoresponder-repository.js";
-import { MESSAGE_MILESTONE_MAX, MESSAGE_MILESTONE_STEP, isValidMessageMilestone } from "./milestones.js";
+import { isValidMessageMilestone } from "./milestones.js";
+import {
+  decodeAutoResponseContent, deleteAutoResponseMedia, encodeAutoResponseContent,
+  saveAutoResponseUpload
+} from "./media.js";
 
 const PREFIX = "avero-autoresponder|";
 const MATCHES = ["exact", "contains", "starts_with", "ends_with", "attachment", "user_mention", "bot_mention"];
 const RESPONSES = ["text", "embed", "reply", "random", "dm"];
+const MATCH_LABELS = Object.freeze({
+  exact: "Exact phrase", contains: "Contains text", starts_with: "Starts with",
+  ends_with: "Ends with", attachment: "Any attachment", user_mention: "Member mention", bot_mention: "Avero mention"
+});
+const RESPONSE_LABELS = Object.freeze({
+  text: "Send a message", embed: "Rich embed", reply: "Reply to the message",
+  random: "Random response", dm: "Send a direct message"
+});
 const input = (id, label, value, style = TextInputStyle.Short, required = false, max = 1000) => {
   const field = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(required).setMaxLength(max);
   if (value !== undefined && value !== null && String(value).length) field.setValue(String(value).slice(0, max));
   return new ActionRowBuilder().addComponents(field);
 };
 const canManage = (i) => Boolean(i.memberPermissions?.has("ManageGuild") || i.memberPermissions?.has("Administrator"));
-const fail = (message) => ({ content: message, flags: MessageFlags.Ephemeral });
 
+function panel(title, description, sections = [], buttons = [], selectMenus = []) {
+  return {
+    ...gamePayload(createGamePanel({
+      title: getFlaticonEmoji("megaphone", "📣") + " " + title,
+      eyebrow: "AVERO / AUTOMATION",
+      description, sections, buttons, selectMenus,
+      color: THEME.colors.primary,
+      footer: "MANAGE SERVER REQUIRED • SERVER-SCOPED AUTOMATION",
+      separators: true
+    })),
+    allowedMentions: { parse: [] }
+  };
+}
+function selectMenu(customId, placeholder, options) {
+  return new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder)
+      .setMinValues(1).setMaxValues(1).addOptions(options)
+  );
+}
+function ruleSummary(rule) {
+  const decoded = decodeAutoResponseContent(rule.responseContent);
+  return [
+    "**" + rule.name + "** · " + (rule.enabled ? "🟢 Enabled" : "⏸️ Paused"),
+    "Trigger: " + (MATCH_LABELS[rule.matchType] ?? rule.matchType) + (rule.trigger ? " · " + rule.trigger : ""),
+    "Response: " + (RESPONSE_LABELS[rule.responseType] ?? rule.responseType) + (decoded.media ? " · 📎 Media attached" : ""),
+    "Priority " + rule.priority + " · Rule ID " + rule.id
+  ].join("\n");
+}
 export function validatePanelRule(data) {
   const name = String(data.name ?? "").trim();
   const responseContent = String(data.responseContent ?? "").trim();
   const trigger = String(data.trigger ?? "").trim();
   if (!name || name.length > 50) throw new RangeError("Rule names must contain 1–50 characters.");
   if (!responseContent || responseContent.length > 1800) throw new RangeError("Responses must contain 1–1,800 characters.");
-  if (!MATCHES.includes(data.matchType)) throw new TypeError("Choose a supported match type.");
-  if (!RESPONSES.includes(data.responseType)) throw new TypeError("Choose a supported response type.");
-  if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) throw new TypeError("This match type needs a Trigger value.");
+  if (!MATCHES.includes(data.matchType)) throw new TypeError("Choose a supported trigger type from the menu.");
+  if (!RESPONSES.includes(data.responseType)) throw new TypeError("Choose a supported response format from the menu.");
+  if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) {
+    throw new TypeError("This trigger needs a Trigger value. Choose an attachment or mention trigger to leave it blank.");
+  }
   if (trigger.length > 200) throw new RangeError("Trigger text can contain up to 200 characters.");
-  if (data.responseType === "random" && String(responseContent).split(/\s*\|\|\s*/).filter(Boolean).length < 2) throw new TypeError("Random responses need at least two choices separated by ||.");
+  if (data.responseType === "random") {
+    const choices = responseContent.split(/\s*\|\|\s*/).filter(Boolean);
+    if (choices.length < 2) throw new TypeError("Random responses need at least two choices separated with ||.");
+    if (choices.length > 10) throw new RangeError("Random responses support up to 10 choices.");
+  }
   return { ...data, name, responseContent, trigger };
 }
 
-function panel(title, description, sections, buttons) {
-  return gamePayload(createGamePanel({
-    title: getFlaticonEmoji("megaphone", "📣") + " " + title,
-    eyebrow: "AVERO / AUTOMATION",
-    description, sections, buttons,
-    color: THEME.colors.primary,
-    footer: "MANAGE SERVER REQUIRED • SERVER-SCOPED AUTOMATION",
-    separators: true
-  }));
-}
 export async function buildAutoresponderPanel(prisma, guildId, guildName) {
   const [rules, milestones, stats] = await Promise.all([
     listAutoResponseRules(prisma, guildId, { force: true }),
     listAutoResponseMilestones(prisma, guildId),
     getAutoResponseStats(prisma, guildId)
   ]);
-  const ruleLines = rules.length ? rules.slice(0, 10).map((r, n) =>
-    (n + 1) + ". **" + r.name + "** · " + (r.enabled ? "🟢 Enabled" : "⏸️ Paused") +
-    "\n" + r.matchType.replaceAll("_", " ") + " → " + r.responseType +
-    " · Priority " + r.priority + " · ID: " + r.id
-  ) : ["No response rules yet. Select **Add rule** to create your first one."];
-  const milestoneLines = Array.from({ length: MESSAGE_MILESTONE_MAX / MESSAGE_MILESTONE_STEP }, (_, i) => {
-    const threshold = (i + 1) * MESSAGE_MILESTONE_STEP;
-    const found = milestones.find((m) => m.threshold === threshold);
-    return (found?.enabled ? "🟢" : found ? "⏸️" : "⚪") + " " + threshold.toLocaleString("en-US") + " messages" +
-      (found ? " · " + (found.enabled ? "Enabled" : "Paused") : " · Not configured");
-  });
-  return panel("Autoresponder", "**" + guildName + "**\nManage automatic replies, response rules, activity, and member message milestones from this panel.", [
-    "**RESPONSE RULES · " + rules.length + "/50**\n" + ruleLines.join("\n\n"),
-    "**MESSAGE MILESTONES · 5,000–100,000**\n" + milestoneLines.join("\n"),
-    "**ACTIVITY**\n" + stats.total.toLocaleString("en-US") + " successful responses total · " + stats.recent.toLocaleString("en-US") + " in the last 24 hours",
-    "**SUPPORTED FEATURES**\nExact / contains / starts with / ends with · attachments and mentions · text, embed, reply, random, and DM responses · placeholders · channel and role filters · priority · cooldowns · auto-delete · milestone previews."
+  const enabled = rules.filter((rule) => rule.enabled).length;
+  const ruleLines = rules.length ? rules.slice(0, 8).map((rule, index) =>
+    (index + 1) + ". **" + rule.name + "** · " + (rule.enabled ? "🟢 On" : "⏸️ Paused") +
+    " · " + (MATCH_LABELS[rule.matchType] ?? rule.matchType) + " → " + (RESPONSE_LABELS[rule.responseType] ?? rule.responseType)
+  ) : ["No rules yet. Select **Create a rule** to build your first automatic response."];
+  const milestoneCount = milestones.filter((entry) => entry.enabled).length;
+  return panel("Autoresponder", "**" + guildName + "**\nA guided workspace for automatic replies. Start with a trigger and response, then add filters and timing only if you need them.", [
+    "**RULES**\n" + rules.length + " of 50 created · " + enabled + " enabled\n" + ruleLines.join("\n"),
+    "**MESSAGE MILESTONES**\n" + milestoneCount + " active · " + milestones.length + " configured · thresholds from 5,000 to 100,000 messages",
+    "**ACTIVITY**\n" + stats.total.toLocaleString("en-US") + " successful replies · " + stats.recent.toLocaleString("en-US") + " in the last 24 hours",
+    "**WHAT YOU CAN BUILD**\nKeyword and phrase triggers, mentions, attachment triggers, Markdown messages, embeds, replies, random variants, DMs, image/GIF/video attachments, channel and role filters, cooldowns, priority, and auto-delete."
   ], [
-    { customId: PREFIX + "add", label: "Add rule", style: ButtonStyle.Success },
+    { customId: PREFIX + "add", label: "Create a rule", style: ButtonStyle.Success },
     { customId: PREFIX + "manage", label: "Manage rules", style: ButtonStyle.Primary },
     { customId: PREFIX + "milestones", label: "Milestones", style: ButtonStyle.Secondary },
-    { customId: PREFIX + "logs", label: "Activity logs", style: ButtonStyle.Secondary },
-    { customId: PREFIX + "refresh", label: "Refresh panel", style: ButtonStyle.Secondary }
+    { customId: PREFIX + "logs", label: "Activity", style: ButtonStyle.Secondary },
+    { customId: PREFIX + "refresh", label: "Refresh", style: ButtonStyle.Secondary }
   ]);
 }
-function ruleModal(rule = null) {
-  const modal = new ModalBuilder().setCustomId(PREFIX + "rule-save|" + (rule?.id ?? "new"))
-    .setTitle(rule ? "Edit response rule" : "Add response rule");
-  modal.addComponents(
-    input("name", "Rule name", rule?.name ?? "", TextInputStyle.Short, true, 50),
-    input("trigger", "Trigger text (blank for attachment/mention)", rule?.trigger ?? "", TextInputStyle.Short, false, 200),
-    input("response", "Response (random choices separated by ||)", rule?.responseContent ?? "", TextInputStyle.Paragraph, true, 1800),
-    input("match_type", "Match type (see /autoresponder guide)", rule?.matchType ?? "contains", TextInputStyle.Short, true, 30),
-    input("response_type", "Response type (see /autoresponder guide)", rule?.responseType ?? "text", TextInputStyle.Short, true, 20)
+
+function ruleMatchPanel(ruleId = "new", currentMatch = "contains") {
+  const options = MATCHES.map((value) => ({
+    label: MATCH_LABELS[value],
+    value,
+    description: value === "attachment" ? "Runs when a member uploads a file."
+      : value === "user_mention" ? "Runs when a member mentions someone."
+        : value === "bot_mention" ? "Runs when a member mentions Avero."
+          : "Checks the message text.",
+    default: value === currentMatch
+  }));
+  return panel(ruleId === "new" ? "Create a rule · 1 of 2" : "Edit rule · 1 of 2",
+    "## Choose what starts the response\nPick one trigger. For text triggers, you will enter the phrase on the next screen. Attachment and mention triggers do not need a phrase.",
+    ["**Trigger types**\n• Exact phrase — the whole message must match.\n• Contains text — the phrase can appear anywhere.\n• Starts / ends with — checks the beginning or end.\n• Attachment / member mention / Avero mention — event-based triggers."],
+    [{ customId: PREFIX + "cancel", label: "Back to autoresponder", style: ButtonStyle.Secondary }],
+    [selectMenu(PREFIX + "rule-match|" + ruleId, "Step 1 · Choose a trigger", options)]
   );
-  return modal;
 }
+function ruleResponsePanel(ruleId, matchType, currentResponse = "text") {
+  const options = RESPONSES.map((value) => ({
+    label: RESPONSE_LABELS[value], value, default: value === currentResponse,
+    description: value === "random" ? "Choose one of up to 10 response variations."
+      : value === "dm" ? "Send the response privately to the member."
+        : value === "embed" ? "Use a clean Discord embed layout."
+          : value === "reply" ? "Reply directly to the triggering message."
+            : "Send a normal channel message."
+  }));
+  return panel("Create a rule · 2 of 2", "**Trigger selected:** " + MATCH_LABELS[matchType] +
+    "\n\n## Choose how Avero should respond\nYou can attach one image, GIF, or video (up to 8 MB) in the next step. The response supports Discord Markdown and placeholders.",
+    ["**Response formats**\nSend a message · Rich embed · Reply · Random response · Direct message\n\n**Markdown examples**\nBold · italic · inline code · links"],
+    [{ customId: PREFIX + "cancel", label: "Cancel", style: ButtonStyle.Secondary }],
+    [selectMenu(PREFIX + "rule-response|" + ruleId + "|" + matchType, "Step 2 · Choose a response format", options)]
+  );
+}
+
+function ruleModal(ruleId, matchType, responseType, rule = null) {
+  const decoded = rule ? decodeAutoResponseContent(rule.responseContent) : { content: "", media: null };
+  const label = (name, description, component) => ({ type: 18, label: name, description, component });
+  const text = (customId, style, maxLength, required, value) => ({
+    type: 4, custom_id: customId, style, min_length: 0, max_length: maxLength, required,
+    ...(value ? { value: String(value).slice(0, maxLength) } : {})
+  });
+  const contentLabel = responseType === "random" ? "Response variations" : "Response message";
+  const contentDescription = responseType === "random"
+    ? "Enter 2–10 options separated by ||. Example: Hello! || Welcome back!"
+    : "Markdown + placeholders: {user}, {username}, {server}, {channel}, {member_count}, {bot}.";
+  return {
+    custom_id: PREFIX + "rule-save|" + ruleId + "|" + matchType + "|" + responseType,
+    title: rule ? "Edit autoresponder rule" : "Create autoresponder rule",
+    components: [
+      label("Rule name", "A short name only visible in this control panel.", text("name", 1, 50, true, rule?.name ?? "")),
+      label("Trigger phrase", ["exact", "contains", "starts_with", "ends_with"].includes(matchType)
+        ? "Required for this trigger. Keep it short and specific."
+        : "Not required for the selected attachment or mention trigger.",
+        text("trigger", 1, 200, false, rule?.trigger ?? "")),
+      label(contentLabel, contentDescription, text("response", 2, 1800, true, decoded.content)),
+      label("Optional media attachment", "Optional image, GIF, or video up to 8 MB. PNG/JPG/GIF/WEBP/MP4/WEBM/MOV.",
+        { type: 19, custom_id: "media", min_values: 0, max_values: 1, required: false, file_types: ["image", "video", ".gif"] })
+    ]
+  };
+}
+
 function advancedRuleModal(rule) {
   const modal = new ModalBuilder().setCustomId(PREFIX + "advanced-save|" + rule.id).setTitle("Advanced rule settings");
   modal.addComponents(
-    input("cooldown", "Server cooldown in seconds", rule.cooldownSeconds, TextInputStyle.Short, true, 6),
-    input("user_cooldown", "Per-user cooldown in seconds", rule.perUserCooldownSeconds, TextInputStyle.Short, true, 6),
+    input("cooldown", "Global cooldown seconds (0 = off)", rule.cooldownSeconds, TextInputStyle.Short, true, 6),
+    input("user_cooldown", "Per-member cooldown seconds (0 = off)", rule.perUserCooldownSeconds, TextInputStyle.Short, true, 6),
     input("priority", "Priority (-100 to 100)", rule.priority, TextInputStyle.Short, true, 4),
-    input("delete_after", "Delete response after seconds (0 = off)", rule.deleteAfterSeconds, TextInputStyle.Short, true, 6),
-    input("behavior", "case_sensitive=true; stop_on_match=true", "case_sensitive=" + rule.caseSensitive + "; stop_on_match=" + rule.stopOnMatch, TextInputStyle.Short, true, 100)
-  );
-  return modal;
-}
-function filterRuleModal(rule) {
-  const modal = new ModalBuilder().setCustomId(PREFIX + "filters-save|" + rule.id).setTitle("Channel and role filters");
-  modal.addComponents(
-    input("allowed_channels", "Allowed channel IDs (comma-separated)", (rule.allowedChannelIds ?? []).join(", "), TextInputStyle.Short, false, 1000),
-    input("ignored_channels", "Ignored channel IDs (comma-separated)", (rule.ignoredChannelIds ?? []).join(", "), TextInputStyle.Short, false, 1000),
-    input("allowed_roles", "Allowed role IDs (comma-separated)", (rule.allowedRoleIds ?? []).join(", "), TextInputStyle.Short, false, 1000),
-    input("ignored_roles", "Ignored role IDs (comma-separated)", (rule.ignoredRoleIds ?? []).join(", "), TextInputStyle.Short, false, 1000)
+    input("delete_after", "Auto-delete reply seconds (0 = off)", rule.deleteAfterSeconds, TextInputStyle.Short, true, 6)
   );
   return modal;
 }
@@ -115,189 +183,413 @@ function milestoneModal(entry = null) {
   const modal = new ModalBuilder().setCustomId(PREFIX + "milestone-save")
     .setTitle(entry ? "Edit message milestone" : "Set message milestone");
   modal.addComponents(
-    input("threshold", "Threshold (5000, 10000, ... 100000)", entry?.threshold ?? "", TextInputStyle.Short, true, 6),
-    input("response", "Announcement text (supports milestone placeholders)", entry?.responseContent ?? "", TextInputStyle.Paragraph, true, 1800)
+    input("threshold", "Threshold (5,000 to 100,000)", entry?.threshold ?? "", TextInputStyle.Short, true, 6),
+    input("response", "Announcement text (Markdown supported)", entry?.responseContent ?? "", TextInputStyle.Paragraph, true, 1800)
   );
   return modal;
 }
+
+function manageRulesPanel(rules) {
+  if (!rules.length) return panel("Manage rules", "There are no response rules yet. Create one to get started.", [], [
+    { customId: PREFIX + "add", label: "Create a rule", style: ButtonStyle.Success },
+    { customId: PREFIX + "home", label: "Back", style: ButtonStyle.Secondary }
+  ]);
+  const options = rules.slice(0, 25).map((rule) => ({
+    label: rule.name.slice(0, 100),
+    description: (rule.enabled ? "Enabled" : "Paused") + " · " + (MATCH_LABELS[rule.matchType] ?? rule.matchType),
+    value: rule.id
+  }));
+  const note = rules.length > 25 ? "\nShowing the first 25 rules. The server limit is 50." : "";
+  return panel("Manage rules", "Select a rule to edit its response, pause it, preview it, or open advanced settings." + note, [
+    "**Configured rules · " + rules.length + "/50**\n" + rules.slice(0, 8).map((rule) => "• " + rule.name + " · " + (rule.enabled ? "On" : "Paused")).join("\n")
+  ], [{ customId: PREFIX + "home", label: "Back to overview", style: ButtonStyle.Secondary }],
+  [selectMenu(PREFIX + "rule-action", "Choose a rule to manage", options)]);
+}
+function ruleActionsPanel(rule) {
+  const decoded = decodeAutoResponseContent(rule.responseContent);
+  const options = [
+    { label: "Edit trigger and response", value: "edit" },
+    { label: rule.enabled ? "Pause this rule" : "Enable this rule", value: "toggle" },
+    { label: "Preview response", value: "test" },
+    { label: "Channel and role filters", value: "filters" },
+    { label: "Advanced timing and priority", value: "advanced" },
+    ...(decoded.media ? [{ label: "Remove attached media", value: "remove-media" }] : []),
+    { label: "Delete rule", value: "remove" }
+  ];
+  return panel("Rule settings", ruleSummary(rule) + "\n\nChoose one action below. Advanced settings are optional; the default rule works without changing them.", [],
+    [{ customId: PREFIX + "manage", label: "Back to rules", style: ButtonStyle.Secondary }],
+    [selectMenu(PREFIX + "rule-do|" + rule.id, "Choose an action", options)]);
+}
+function advancedSettingsPanel(rule) {
+  const caseOptions = [
+    { label: "Ignore capitalization", value: "false", default: !rule.caseSensitive },
+    { label: "Match capitalization exactly", value: "true", default: rule.caseSensitive }
+  ];
+  const flowOptions = [
+    { label: "Stop after this rule matches", value: "true", default: rule.stopOnMatch },
+    { label: "Continue checking later rules", value: "false", default: !rule.stopOnMatch }
+  ];
+  return panel("Advanced settings", "**" + rule.name + "**\nOptional behavior controls. Your basic trigger and response keep working with the defaults.",
+    [
+      "**Timing and order**\nGlobal cooldown: " + rule.cooldownSeconds + "s · Per-member cooldown: " + rule.perUserCooldownSeconds +
+      "s · Priority: " + rule.priority + " · Auto-delete: " + rule.deleteAfterSeconds + "s",
+      "**Match behavior**\nCase-sensitive: " + (rule.caseSensitive ? "On" : "Off") +
+      " · Stop after match: " + (rule.stopOnMatch ? "On" : "Off")
+    ],
+    [
+      { customId: PREFIX + "advanced-edit|" + rule.id, label: "Edit timing and priority", style: ButtonStyle.Primary },
+      { customId: PREFIX + "rule-action-back|" + rule.id, label: "Back to rule", style: ButtonStyle.Secondary }
+    ],
+    [
+      selectMenu(PREFIX + "advanced-toggle|" + rule.id + "|caseSensitive", "Capitalization", caseOptions),
+      selectMenu(PREFIX + "advanced-toggle|" + rule.id + "|stopOnMatch", "Rule order", flowOptions)
+    ]);
+}
+function ruleFiltersPanel(rule) {
+  const names = [
+    "**Allowed channels** — if set, the rule only runs in these channels.",
+    "**Ignored channels** — the rule never runs in these channels.",
+    "**Allowed roles** — if set, a member needs at least one selected role.",
+    "**Ignored roles** — members with any selected role are skipped."
+  ];
+  const menuRows = [
+    new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId(PREFIX + "filter|" + rule.id + "|allowedChannelIds").setPlaceholder("Choose allowed channels (empty = all)").setMinValues(0).setMaxValues(25)),
+    new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId(PREFIX + "filter|" + rule.id + "|ignoredChannelIds").setPlaceholder("Choose ignored channels").setMinValues(0).setMaxValues(25)),
+    new ActionRowBuilder().addComponents(new RoleSelectMenuBuilder().setCustomId(PREFIX + "filter|" + rule.id + "|allowedRoleIds").setPlaceholder("Choose allowed roles (empty = all)").setMinValues(0).setMaxValues(25)),
+    new ActionRowBuilder().addComponents(new RoleSelectMenuBuilder().setCustomId(PREFIX + "filter|" + rule.id + "|ignoredRoleIds").setPlaceholder("Choose ignored roles").setMinValues(0).setMaxValues(25))
+  ];
+  const summary = [
+    "Allowed channels: " + (rule.allowedChannelIds.length ? rule.allowedChannelIds.map((id) => "<#" + id + ">").join(", ") : "All"),
+    "Ignored channels: " + (rule.ignoredChannelIds.length ? rule.ignoredChannelIds.map((id) => "<#" + id + ">").join(", ") : "None"),
+    "Allowed roles: " + (rule.allowedRoleIds.length ? rule.allowedRoleIds.map((id) => "<@&" + id + ">").join(", ") : "All"),
+    "Ignored roles: " + (rule.ignoredRoleIds.length ? rule.ignoredRoleIds.map((id) => "<@&" + id + ">").join(", ") : "None")
+  ];
+  return panel("Channel and role filters", "**" + rule.name + "**\nSelect channels and roles below. Each selection saves immediately; choosing nothing clears that filter.\n\n" + names.join("\n\n"),
+    [summary.join("\n")], [{ customId: PREFIX + "rule-action-back|" + rule.id, label: "Back to rule", style: ButtonStyle.Secondary }], menuRows);
+}
+function milestonesPanel(entries) {
+  const options = entries.slice(0, 25).map((entry) => ({
+    label: entry.threshold.toLocaleString("en-US") + " messages",
+    description: entry.enabled ? "Enabled" : "Paused",
+    value: String(entry.threshold)
+  }));
+  const configured = entries.length ? entries.map((entry) => (entry.enabled ? "🟢" : "⏸️") + " " + entry.threshold.toLocaleString("en-US") + " messages").join("\n") : "No milestones configured yet.";
+  return panel("Message milestones", "Celebrate member activity at message-count milestones. Choose an existing milestone to edit, pause, preview, or delete it.", [
+    "**Configured milestones**\n" + configured,
+    "**Available range**\n5,000–100,000 messages · increments of 5,000"
+  ], [{ customId: PREFIX + "milestone-add", label: "Add milestone", style: ButtonStyle.Success },
+    { customId: PREFIX + "home", label: "Back", style: ButtonStyle.Secondary }],
+    options.length ? [selectMenu(PREFIX + "milestone-action", "Choose a milestone", options)] : []);
+}
+function logsPanel(logs) {
+  const body = logs.length ? logs.map((entry) =>
+    "• <t:" + Math.floor(entry.createdAt.getTime() / 1000) + ":R> · " + entry.status +
+    " · rule " + entry.ruleId + " · <@" + entry.userId + "> · <#" + entry.channelId + ">"
+  ).join("\n") : "No autoresponder executions logged yet.";
+  return panel("Recent activity", body, [], [{ customId: PREFIX + "home", label: "Back to overview", style: ButtonStyle.Secondary }]);
+}
+function previewPanel(rule) {
+  const decoded = decodeAutoResponseContent(rule.responseContent);
+  const preview = rule.responseType === "random" ? (rule.randomResponses?.[0] ?? decoded.content) : decoded.content;
+  return panel("Response preview · " + rule.name, "This is a text preview. Placeholders are replaced when a real message triggers the rule.\n\n" +
+    preview + (decoded.media ? "\n\n📎 Attached " + decoded.media.mimeType.split("/")[1].toUpperCase() + " media will be included." : "") +
+    "\n\n-# Preview only · No message was sent.",
+    [], [{ customId: PREFIX + "rule-action-back|" + rule.id, label: "Back to rule", style: ButtonStyle.Secondary }]);
+}
+
+function findModalComponent(components, customId) {
+  for (const entry of components ?? []) {
+    const component = entry.component ?? entry;
+    if (component?.customId === customId || component?.custom_id === customId) return component;
+    const nested = findModalComponent(component?.components ?? entry.components, customId);
+    if (nested) return nested;
+  }
+  return null;
+}
+function modalValue(interaction, customId) {
+  const component = findModalComponent(interaction.components, customId);
+  if (!component || typeof component.value !== "string") throw new TypeError("The form is missing the " + customId + " field. Please try again.");
+  return component.value;
+}
+function uploadedAttachment(interaction) {
+  const uploads = interaction.fields?.getUploadedFiles?.("media");
+  return uploads?.first?.() ?? null;
+}
+
 export async function handleAutoresponderPanelButton(i, prisma) {
   if (!i.customId?.startsWith(PREFIX)) return false;
-  if (!i.guildId || !canManage(i)) { await i.reply(fail("You need **Manage Server** to manage autoresponder settings.")); return true; }
-  const action = i.customId.slice(PREFIX.length);
-  if (action === "add") { await i.showModal(ruleModal()); return true; }
+  if (!i.guildId || !canManage(i)) {
+    await i.reply({ content: "You need **Manage Server** to manage autoresponder settings.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  const action = i.customId.slice(PREFIX.length).split("|")[0];
+  if (action === "add") {
+    await i.editReply(ruleMatchPanel());
+    return true;
+  }
+  if (action === "cancel" || action === "home") {
+    await i.editReply(await buildAutoresponderPanel(prisma, i.guildId, i.guild.name));
+    return true;
+  }
+  if (action === "advanced-edit") {
+    const ruleId = i.customId.slice(PREFIX.length).split("|")[1];
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
+    if (!rule) throw new Error("That rule no longer exists.");
+    await i.showModal(advancedRuleModal(rule));
+    return true;
+  }
+  if (action === "rule-action-back") {
+    const ruleId = i.customId.slice(PREFIX.length).split("|")[1];
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
+    if (!rule) throw new Error("That rule no longer exists.");
+    await i.editReply(ruleActionsPanel(rule));
+    return true;
+  }
   if (action === "refresh") {
     await i.deferUpdate();
     await i.editReply(await buildAutoresponderPanel(prisma, i.guildId, i.guild.name));
     return true;
   }
   if (action === "manage") {
-    const rules = await listAutoResponseRules(prisma, i.guildId, { force: true });
-    if (!rules.length) { await i.reply(fail("There are no rules to manage yet. Use **Add rule** first.")); return true; }
-    const menu = new StringSelectMenuBuilder().setCustomId(PREFIX + "rule-action").setPlaceholder("Choose a rule and action").setMinValues(1).setMaxValues(1)
-      .addOptions(rules.slice(0, 25).map((r) => ({ label: r.name.slice(0, 100), description: (r.enabled ? "Enabled" : "Paused") + " · " + r.matchType, value: r.id })));
-    await i.reply({ content: "Select a rule to edit, toggle, preview, or delete.", components: [new ActionRowBuilder().addComponents(menu)], flags: MessageFlags.Ephemeral });
+    await i.editReply(manageRulesPanel(await listAutoResponseRules(prisma, i.guildId, { force: true })));
     return true;
   }
   if (action === "milestones") {
-    const entries = await listAutoResponseMilestones(prisma, i.guildId);
-    const menu = new StringSelectMenuBuilder().setCustomId(PREFIX + "milestone-action").setPlaceholder("Choose a configured milestone").setMinValues(1).setMaxValues(1)
-      .addOptions(entries.length ? entries.slice(0, 25).map((m) => ({ label: m.threshold.toLocaleString("en-US") + " messages", description: m.enabled ? "Enabled" : "Paused", value: String(m.threshold) })) : [{ label: "No milestones configured", value: "none", description: "Use Set milestone to create one", default: true }]);
-    await i.reply({ content: "Manage message celebrations, or create a new threshold.", components: [
-      new ActionRowBuilder().addComponents(menu),
-      new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(PREFIX + "milestone-add").setLabel("Set milestone").setStyle(ButtonStyle.Success))
-    ], flags: MessageFlags.Ephemeral });
+    await i.editReply(milestonesPanel(await listAutoResponseMilestones(prisma, i.guildId)));
     return true;
   }
-  if (action === "milestone-add") { await i.showModal(milestoneModal()); return true; }
+  if (action === "milestone-add") {
+    await i.showModal(milestoneModal());
+    return true;
+  }
   if (action === "logs") {
-    const logs = await getAutoResponseLogs(prisma, i.guildId, 10);
-    const body = logs.length ? logs.map((x) => "<t:" + Math.floor(x.createdAt.getTime() / 1000) + ":R> · " + x.status + " · rule " + x.ruleId + " · <@" + x.userId + "> · <#" + x.channelId + ">").join("\n") : "No autoresponder executions logged yet.";
-    await i.reply(fail("## Recent autoresponder activity\n" + body));
+    await i.editReply(logsPanel(await getAutoResponseLogs(prisma, i.guildId, 10)));
     return true;
   }
   return true;
 }
+
 export async function handleAutoresponderPanelSelect(i, prisma) {
   if (!i.customId?.startsWith(PREFIX)) return false;
-  if (!i.guildId || !canManage(i)) { await i.reply(fail("You need **Manage Server** to manage autoresponder settings.")); return true; }
-  const [kind] = i.customId.slice(PREFIX.length).split("|");
+  if (!i.guildId || !canManage(i)) {
+    await i.reply({ content: "You need **Manage Server** to manage autoresponder settings.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  const parts = i.customId.slice(PREFIX.length).split("|");
+  const kind = parts[0];
   const selected = i.values?.[0];
+  if (kind === "rule-match") {
+    const ruleId = parts[1] ?? "new";
+    if (!MATCHES.includes(selected)) throw new TypeError("Choose a valid trigger type.");
+    const current = ruleId === "new" ? null : (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((rule) => rule.id === ruleId);
+    if (ruleId !== "new" && !current) throw new Error("That rule no longer exists.");
+    await i.editReply(ruleResponsePanel(ruleId, selected, current?.responseType ?? "text"));
+    return true;
+  }
+  if (kind === "rule-response") {
+    const ruleId = parts[1] ?? "new";
+    const matchType = parts[2];
+    if (!MATCHES.includes(matchType) || !RESPONSES.includes(selected)) throw new TypeError("Choose a valid trigger and response format.");
+    const current = ruleId === "new" ? null : (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((rule) => rule.id === ruleId);
+    if (ruleId !== "new" && !current) throw new Error("That rule no longer exists.");
+    await i.showModal(ruleModal(ruleId, matchType, selected, current));
+    return true;
+  }
   if (kind === "rule-action") {
-    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((r) => r.id === selected);
-    if (!rule) { await i.reply(fail("That rule no longer exists.")); return true; }
-    const actions = new StringSelectMenuBuilder().setCustomId(PREFIX + "rule-do|" + rule.id).setPlaceholder("Choose an action").setMinValues(1).setMaxValues(1).addOptions([
-      { label: "Edit rule", value: "edit" }, { label: rule.enabled ? "Pause rule" : "Enable rule", value: "toggle" },
-      { label: "Preview response", value: "test" }, { label: "Advanced settings", value: "advanced" }, { label: "Channel & role filters", value: "filters" }, { label: "Delete rule", value: "remove" }
-    ]);
-    await i.reply({ content: "**" + rule.name + "** · " + rule.id, components: [new ActionRowBuilder().addComponents(actions)], flags: MessageFlags.Ephemeral });
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === selected);
+    if (!rule) throw new Error("That rule no longer exists.");
+    await i.editReply(ruleActionsPanel(rule));
     return true;
   }
   if (kind === "rule-do") {
-    const [, ruleId] = i.customId.slice(PREFIX.length).split("|");
-    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((r) => r.id === ruleId);
-    if (!rule) { await i.reply(fail("That rule no longer exists.")); return true; }
-    if (selected === "edit") { await i.showModal(ruleModal(rule)); return true; }
-    if (selected === "advanced") { await i.showModal(advancedRuleModal(rule)); return true; }
-    if (selected === "filters") { await i.showModal(filterRuleModal(rule)); return true; }
+    const ruleId = parts[1];
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
+    if (!rule) throw new Error("That rule no longer exists.");
+    if (selected === "edit") {
+      await i.editReply(ruleMatchPanel(rule.id, rule.matchType));
+      return true;
+    }
+    if (selected === "advanced") {
+      await i.editReply(advancedSettingsPanel(rule));
+      return true;
+    }
+    if (selected === "filters") {
+      await i.editReply(ruleFiltersPanel(rule));
+      return true;
+    }
     if (selected === "toggle") {
       await updateAutoResponseRule(prisma, i.guildId, ruleId, { enabled: !rule.enabled });
-      await i.reply(fail("Rule **" + rule.name + "** " + (rule.enabled ? "paused." : "enabled.")));
+      await i.editReply(ruleActionsPanel({ ...rule, enabled: !rule.enabled }));
     } else if (selected === "remove") {
+      const media = decodeAutoResponseContent(rule.responseContent).media;
       await deleteAutoResponseRule(prisma, i.guildId, ruleId);
-      await i.reply(fail("Rule **" + rule.name + "** deleted."));
+      await deleteAutoResponseMedia(media);
+      await i.editReply(await buildAutoresponderPanel(prisma, i.guildId, i.guild.name));
+    } else if (selected === "remove-media") {
+      const decoded = decodeAutoResponseContent(rule.responseContent);
+      await updateAutoResponseRule(prisma, i.guildId, ruleId, { responseContent: decoded.content });
+      await deleteAutoResponseMedia(decoded.media);
+      await i.editReply(ruleActionsPanel({ ...rule, responseContent: decoded.content }));
     } else {
-      await i.reply(fail("## Preview · " + rule.name + "\n" + (rule.responseType === "random" ? rule.randomResponses[0] : rule.responseContent) + "\n\nPreview only — no message was sent."));
+      await i.editReply(previewPanel(rule));
     }
     return true;
   }
+  if (kind === "rule-action-back") {
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === parts[1]);
+    if (!rule) throw new Error("That rule no longer exists.");
+    await i.editReply(ruleActionsPanel(rule));
+    return true;
+  }
+  if (kind === "advanced-toggle") {
+    const ruleId = parts[1];
+    const field = parts[2];
+    if (!["caseSensitive", "stopOnMatch"].includes(field) || !["true", "false"].includes(selected)) {
+      throw new TypeError("Choose a valid advanced setting.");
+    }
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
+    if (!rule) throw new Error("That rule no longer exists.");
+    const value = selected === "true";
+    await updateAutoResponseRule(prisma, i.guildId, ruleId, { [field]: value });
+    await i.editReply(advancedSettingsPanel({ ...rule, [field]: value }));
+    return true;
+  }
+  if (kind === "filter") {
+    const ruleId = parts[1];
+    const field = parts[2];
+    const allowed = ["allowedChannelIds", "ignoredChannelIds", "allowedRoleIds", "ignoredRoleIds"];
+    if (!allowed.includes(field)) throw new TypeError("That filter is not supported.");
+    const values = [...new Set((i.values ?? []).map(String))];
+    if (values.length > 25 || values.some((value) => !/^\d{17,20}$/.test(value))) throw new TypeError("Select up to 25 valid channels or roles.");
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
+    if (!rule) throw new Error("That rule no longer exists.");
+    await updateAutoResponseRule(prisma, i.guildId, ruleId, { [field]: values });
+    await i.editReply(ruleFiltersPanel({ ...rule, [field]: values }));
+    return true;
+  }
   if (kind === "milestone-action") {
-    if (selected === "none") { await i.reply(fail("No configured milestones yet.")); return true; }
     const threshold = Number(selected);
-    const entry = (await listAutoResponseMilestones(prisma, i.guildId)).find((m) => m.threshold === threshold);
-    if (!entry) { await i.reply(fail("That milestone no longer exists.")); return true; }
-    const menu = new StringSelectMenuBuilder().setCustomId(PREFIX + "milestone-do|" + threshold).setPlaceholder("Choose an action").setMinValues(1).setMaxValues(1).addOptions([
-      { label: "Edit announcement", value: "edit" }, { label: entry.enabled ? "Pause milestone" : "Enable milestone", value: "toggle" },
-      { label: "Delete milestone", value: "remove" }, { label: "Preview announcement", value: "test" }
+    const entry = (await listAutoResponseMilestones(prisma, i.guildId)).find((item) => item.threshold === threshold);
+    if (!entry) throw new Error("That milestone no longer exists.");
+    const menu = selectMenu(PREFIX + "milestone-do|" + threshold, "Choose an action", [
+      { label: "Edit announcement", value: "edit" },
+      { label: entry.enabled ? "Pause milestone" : "Enable milestone", value: "toggle" },
+      { label: "Delete milestone", value: "remove" },
+      { label: "Preview announcement", value: "test" }
     ]);
-    await i.reply({ content: "**" + threshold.toLocaleString("en-US") + " message milestone**", components: [new ActionRowBuilder().addComponents(menu)], flags: MessageFlags.Ephemeral });
+    await i.editReply(panel("Milestone settings", "**" + threshold.toLocaleString("en-US") + " messages**\n" +
+      (entry.enabled ? "🟢 Enabled" : "⏸️ Paused") + "\n\nChoose what you want to do.", [
+      entry.responseContent
+    ], [{ customId: PREFIX + "milestones", label: "Back to milestones", style: ButtonStyle.Secondary }], [menu]));
     return true;
   }
   if (kind === "milestone-do") {
-    const threshold = Number(i.customId.slice(PREFIX.length).split("|")[1]);
-    const entry = (await listAutoResponseMilestones(prisma, i.guildId)).find((m) => m.threshold === threshold);
-    if (!entry) { await i.reply(fail("That milestone no longer exists.")); return true; }
-    if (selected === "edit") { await i.showModal(milestoneModal(entry)); return true; }
+    const threshold = Number(parts[1]);
+    const entry = (await listAutoResponseMilestones(prisma, i.guildId)).find((item) => item.threshold === threshold);
+    if (!entry) throw new Error("That milestone no longer exists.");
+    if (selected === "edit") {
+      await i.showModal(milestoneModal(entry));
+      return true;
+    }
     if (selected === "toggle") {
       await toggleAutoResponseMilestone(prisma, i.guildId, threshold, !entry.enabled);
-      await i.reply(fail("Milestone " + threshold.toLocaleString("en-US") + " " + (entry.enabled ? "paused." : "enabled.")));
+      await i.editReply(milestonesPanel(await listAutoResponseMilestones(prisma, i.guildId)));
     } else if (selected === "remove") {
       await removeAutoResponseMilestone(prisma, i.guildId, threshold);
-      await i.reply(fail("Milestone " + threshold.toLocaleString("en-US") + " deleted."));
+      await i.editReply(milestonesPanel(await listAutoResponseMilestones(prisma, i.guildId)));
     } else {
-      await i.reply(fail("## Preview · " + threshold.toLocaleString("en-US") + " messages\n" + entry.responseContent + "\n\nPreview only — no message was sent."));
+      await i.editReply(panel("Milestone preview", entry.responseContent + "\n\n-# Preview only · No message was sent.", [],
+        [{ customId: PREFIX + "milestones", label: "Back to milestones", style: ButtonStyle.Secondary }]));
     }
     return true;
   }
   return true;
 }
+
 export async function handleAutoresponderPanelModal(i, prisma) {
   if (!i.customId?.startsWith(PREFIX)) return false;
-  if (!i.guildId || !canManage(i)) { await i.reply(fail("You need **Manage Server** to save autoresponder settings.")); return true; }
-  const [action, id] = i.customId.slice(PREFIX.length).split("|");
+  if (!i.guildId || !canManage(i)) {
+    await i.reply({ content: "You need **Manage Server** to save autoresponder settings.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  const parts = i.customId.slice(PREFIX.length).split("|");
+  const action = parts[0];
   if (action === "rule-save") {
+    const ruleId = parts[1];
+    const matchType = parts[2];
+    const responseType = parts[3];
+    if (!MATCHES.includes(matchType) || !RESPONSES.includes(responseType)) throw new TypeError("The selected trigger or response format is no longer valid.");
     const data = {
-      name: i.fields.getTextInputValue("name").trim(),
-      trigger: i.fields.getTextInputValue("trigger").trim(),
-      responseContent: i.fields.getTextInputValue("response").trim(),
-      matchType: i.fields.getTextInputValue("match_type").trim(),
-      responseType: i.fields.getTextInputValue("response_type").trim(),
+      name: modalValue(i, "name").trim(),
+      trigger: modalValue(i, "trigger").trim(),
+      responseContent: modalValue(i, "response").trim(),
+      matchType, responseType,
       cooldownSeconds: 2, perUserCooldownSeconds: 5, priority: 0, deleteAfterSeconds: 0,
       caseSensitive: false, stopOnMatch: true, allowedChannelIds: [], ignoredChannelIds: [], allowedRoleIds: [], ignoredRoleIds: []
     };
-    if (!MATCHES.includes(data.matchType) || !RESPONSES.includes(data.responseType)) throw new TypeError("Use one of the listed match and response types.");
-    if (data.responseType === "random") data.randomResponses = data.responseContent.split(/\s*\|\|\s*/).filter(Boolean).slice(0, 10);
     const valid = validatePanelRule(data);
-    if (id === "new") {
-      if ((await listAutoResponseRules(prisma, i.guildId, { force: true })).length >= 50) throw new RangeError("This server has reached the 50-rule limit.");
-      await createAutoResponseRule(prisma, i.guildId, valid);
-      await i.reply(fail("Created **" + valid.name + "**. Open **Manage rules** to edit filters, cooldowns, priority, and other advanced settings."));
-    } else {
-      const current = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((r) => r.id === id);
-      if (!current) throw new Error("That rule no longer exists.");
-      await updateAutoResponseRule(prisma, i.guildId, id, {
-        ...valid,
-        cooldownSeconds: current.cooldownSeconds,
-        perUserCooldownSeconds: current.perUserCooldownSeconds,
-        priority: current.priority,
-        deleteAfterSeconds: current.deleteAfterSeconds,
-        caseSensitive: current.caseSensitive,
-        stopOnMatch: current.stopOnMatch,
-        allowedChannelIds: current.allowedChannelIds,
-        ignoredChannelIds: current.ignoredChannelIds,
-        allowedRoleIds: current.allowedRoleIds,
-        ignoredRoleIds: current.ignoredRoleIds,
-        randomResponses: data.randomResponses ?? []
+    const current = ruleId === "new" ? null : (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((rule) => rule.id === ruleId);
+    if (ruleId !== "new" && !current) throw new Error("That rule no longer exists.");
+    if (!current && (await listAutoResponseRules(prisma, i.guildId, { force: true })).length >= 50) {
+      throw new RangeError("This server has reached the 50-rule limit.");
+    }
+    let newMedia = null;
+    try {
+      const upload = uploadedAttachment(i);
+      if (upload) newMedia = await saveAutoResponseUpload(upload);
+      const oldMedia = current ? decodeAutoResponseContent(current.responseContent).media : null;
+      const media = newMedia ?? oldMedia;
+      const responseContent = encodeAutoResponseContent(valid.responseContent, media);
+      const randomResponses = responseType === "random"
+        ? valid.responseContent.split(/\s*\|\|\s*/).filter(Boolean).slice(0, 10)
+        : [];
+      if (current) {
+        await updateAutoResponseRule(prisma, i.guildId, ruleId, {
+          ...valid, responseContent, randomResponses,
+          cooldownSeconds: current.cooldownSeconds,
+          perUserCooldownSeconds: current.perUserCooldownSeconds,
+          priority: current.priority,
+          deleteAfterSeconds: current.deleteAfterSeconds,
+          caseSensitive: current.caseSensitive,
+          stopOnMatch: current.stopOnMatch,
+          allowedChannelIds: current.allowedChannelIds,
+          ignoredChannelIds: current.ignoredChannelIds,
+          allowedRoleIds: current.allowedRoleIds,
+          ignoredRoleIds: current.ignoredRoleIds
+        });
+        if (newMedia && oldMedia) await deleteAutoResponseMedia(oldMedia).catch(() => {});
+      } else {
+        await createAutoResponseRule(prisma, i.guildId, { ...valid, responseContent, randomResponses });
+      }
+      await i.reply({
+        content: (current ? "Updated " : "Created ") + "**" + valid.name + "**. " +
+          (media ? "Your media file is saved with the rule." : "The rule is ready to use."),
+        flags: MessageFlags.Ephemeral
       });
-      await i.reply(fail("Updated **" + valid.name + "**."));
+    } catch (error) {
+      if (newMedia) await deleteAutoResponseMedia(newMedia).catch(() => {});
+      throw error;
     }
     return true;
   }
-  if (action === "advanced-save" || action === "filters-save") {
-    const current = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((r) => r.id === id);
+  if (action === "advanced-save") {
+    const id = parts[1];
+    const current = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((rule) => rule.id === id);
     if (!current) throw new Error("That rule no longer exists.");
-    const updates = {};
-    if (action === "advanced-save") {
-      const number = (field, min, max) => {
-        const raw = i.fields.getTextInputValue(field).trim();
-        const value = Number(raw);
-        if (!/^\d+$/.test(raw) && !(field === "priority" && /^-?\d+$/.test(raw))) throw new RangeError(field + " must be a whole number.");
-        if (!Number.isSafeInteger(value) || value < min || value > max) throw new RangeError(field + " is outside its allowed range.");
-        return value;
-      };
-      updates.cooldownSeconds = number("cooldown", 0, 86400);
-      updates.perUserCooldownSeconds = number("user_cooldown", 0, 86400);
-      updates.priority = number("priority", -100, 100);
-      updates.deleteAfterSeconds = number("delete_after", 0, 86400);
-      const behavior = i.fields.getTextInputValue("behavior").toLowerCase();
-      const caseMatch = behavior.match(/case_sensitive\s*=\s*(true|false)/);
-      const stopMatch = behavior.match(/stop_on_match\s*=\s*(true|false)/);
-      if (!caseMatch || !stopMatch) throw new TypeError("Behavior must include case_sensitive=true/false and stop_on_match=true/false.");
-      updates.caseSensitive = caseMatch[1] === "true";
-      updates.stopOnMatch = stopMatch[1] === "true";
-    } else {
-      const ids = (field) => {
-        const raw = i.fields.getTextInputValue(field).trim();
-        const values = [...new Set(raw.split(/[\s,]+/).filter(Boolean))];
-        if (values.length > 50 || values.some((value) => !/^\d{17,20}$/.test(value))) throw new TypeError(field + " must contain up to 50 valid Discord IDs.");
-        return values;
-      };
-      updates.allowedChannelIds = ids("allowed_channels");
-      updates.ignoredChannelIds = ids("ignored_channels");
-      updates.allowedRoleIds = ids("allowed_roles");
-      updates.ignoredRoleIds = ids("ignored_roles");
-    }
-    await updateAutoResponseRule(prisma, i.guildId, id, updates);
-    await i.reply(fail("Saved advanced settings for **" + current.name + "**."));
+    const number = (field, min, max) => {
+      const raw = i.fields.getTextInputValue(field).trim();
+      const value = Number(raw);
+      if (!/^\d+$/.test(raw) && !(field === "priority" && /^-?\d+$/.test(raw))) throw new RangeError(field + " must be a whole number.");
+      if (!Number.isSafeInteger(value) || value < min || value > max) throw new RangeError(field + " is outside its allowed range.");
+      return value;
+    };
+    await updateAutoResponseRule(prisma, i.guildId, id, {
+      cooldownSeconds: number("cooldown", 0, 86400),
+      perUserCooldownSeconds: number("user_cooldown", 0, 86400),
+      priority: number("priority", -100, 100),
+      deleteAfterSeconds: number("delete_after", 0, 86400)
+    });
+    await i.reply({ content: "Saved advanced settings for **" + current.name + "**.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (action === "milestone-save") {
@@ -306,7 +598,7 @@ export async function handleAutoresponderPanelModal(i, prisma) {
     if (!isValidMessageMilestone(threshold)) throw new RangeError("Choose a milestone from 5,000 to 100,000 in steps of 5,000.");
     if (!response || response.length > 1800) throw new RangeError("Enter an announcement between 1 and 1,800 characters.");
     await upsertAutoResponseMilestone(prisma, i.guildId, threshold, response);
-    await i.reply(fail("Saved the **" + threshold.toLocaleString("en-US") + "-message** celebration. It is enabled."));
+    await i.reply({ content: "Saved the **" + threshold.toLocaleString("en-US") + "-message** celebration. It is enabled.", flags: MessageFlags.Ephemeral });
     return true;
   }
   return false;
