@@ -11,8 +11,10 @@ import { getMemberProfile, updateProfileCustomization } from "../../db/member-re
 import { getMemberTitles } from "../../db/title-repository.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { TITLE_CATALOG } from "../title-catalog.js";
-import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
-import { getCollectibleAssetId } from "../../../averoui/assets.js";
+import { getFlaticonEmoji, getServerEmoji } from "../../../averoui/server-emojis.js";
+import { PROFILE_ACCENT_PRESETS } from "../../../averoui/profile-accent-emojis.js";
+import { ACHIEVEMENT_BADGES, syncAchievementBadges } from "../achievement-badges.js";
+import { buildCollectionSetProgress } from "../collection-sets.js";
 
 export const PROFILE_ACCENTS = Object.freeze([
   0x8b7cff, 0x42d6c5, 0x65a9ff, 0xff9b70, 0xf078a8, 0xe5c45d, 0x9ba5b4, 0xffffff,
@@ -36,8 +38,17 @@ const ACCENT_LABELS = new Map([
   [0xc77dff, "Lilac"], [0xff8fab, "Blush"], [0x80ed99, "Jade"], [0xffb703, "Amber"],
   [0x3a86ff, "Azure"], [0xe0aaff, "Wisteria"], [0x90e0ef, "Ice"], [0xd4a373, "Bronze"]
 ]);
+const PROFILE_ACCENT_FALLBACKS = ["🌌", "❖", "☁️", "✧", "🌹", "★", "⬡", "✧", "◆", "❄️", "≈", "✿", "☼", "❧", "◆", "✦", "✿", "❋", "❧", "✧", "≈", "☾", "❄️", "✧"];
+function profileAccentEmoji(color) {
+  const index = PROFILE_ACCENTS.indexOf(color);
+  const markup = getServerEmoji("accent-" + PROFILE_ACCENT_PRESETS[index], PROFILE_ACCENT_FALLBACKS[index] ?? "🎨");
+  const match = markup.match(/^<a?:([a-zA-Z0-9_]+):(\d+)>$/);
+  return match ? { id: match[2], name: match[1], animated: markup.startsWith("<a:") } : { name: markup };
+}
 
-
+function profileBadgeEmoji(item) {
+  return { name: item.emoji ?? "✦" };
+}
 const PROFILE_DECORATION_NAMES = new Map(PROFILE_DECORATIONS.map((id) => [id, SHOP_ITEMS.find((item) => item.id === id)?.name ?? id]));
 export const PROFILE_FRAME_NAMES = new Map(
   PROFILE_FRAME_IDS.map((id) => [id, SHOP_ITEMS.find((item) => item.id === id)?.name ?? id])
@@ -57,30 +68,41 @@ function profileSelect(userId, action, placeholder, options, { minValues = 1, ma
 
 function ownedBadgeOptions(ownedBadges, selectedIds) {
   if (!ownedBadges.length) {
-    return [{ label: "No badges owned yet", value: "none", description: "Unlock badges in /shop to showcase them.", default: true }];
+    return [{ label: "No badges owned yet", value: "none", description: "Unlock achievement milestones to add badges to your collection.", default: true }];
   }
   return ownedBadges.map((item) => ({
     label: item.name.slice(0, 100),
     value: item.id,
     description: item.description.slice(0, 100),
+    emoji: profileBadgeEmoji(item),
     default: selectedIds.includes(item.id)
   }));
 }
 
 export async function renderProfilePayload(prisma, guildId, target, viewerId = target.id, editable = target.id === viewerId, stylePage = 0) {
-  const [account, purchases, profile, stats, memberTitles] = await Promise.all([
+  const [account, purchases, profile, stats] = await Promise.all([
     getCurrencyAccount(prisma, guildId, target.id),
     getCurrencyPurchases(prisma, guildId, target.id),
     getMemberProfile(prisma, guildId, target.id),
-    getCurrencyStats(prisma, guildId, target.id),
-    getMemberTitles(prisma, guildId, target.id)
+    getCurrencyStats(prisma, guildId, target.id)
   ]);
   const owned = new Set(purchases.map((purchase) => purchase.itemId));
-  const ownedItems = purchases.map((purchase) => SHOP_ITEMS.find((item) => item.id === purchase.itemId)).filter(Boolean);
-  const equippedTitle = TITLE_CATALOG.find((entry) => entry.id === profile?.equippedTitleId && memberTitles.some((ownedTitle) => ownedTitle.titleId === entry.id));
+  const ownedItems = purchases.map((purchase) => SHOP_ITEMS.find((item) => item.id === purchase.itemId)).filter((item) => item && !item.hidden);
+  const collectionSets = buildCollectionSetProgress([...owned]);
+  const badgeMetrics = {
+    ...stats,
+    dailyStreak: account?.dailyStreak ?? 0,
+    ownedCount: ownedItems.length,
+    completedSets: collectionSets.filter((set) => set.complete).length
+  };
+  await syncAchievementBadges(prisma, target.id, badgeMetrics);
+  const memberTitles = await getMemberTitles(prisma, guildId, target.id);
+  const equippedTitle = TITLE_CATALOG.find((entry) => entry.id === profile?.equippedTitleId && memberTitles.some((ownedTitle) => ownedTitle.titleId === entry.id && ownedTitle.source !== "achievement_badge"));
   const equippedFrame = SHOP_ITEMS.find((item) => item.id === profile?.equippedFrameItemId && owned.has(item.id));
   const equippedDecoration = SHOP_ITEMS.find((item) => item.id === profile?.equippedAvatarDecorationId && owned.has(item.id));
-  const ownedBadges = ownedItems.filter((item) => item.category === "badges");
+  const unlockedBadgeIds = new Set(memberTitles.filter((entry) => entry.source === "achievement_badge").map((entry) => entry.titleId));
+  const ownedBadges = ACHIEVEMENT_BADGES.filter((badge) => unlockedBadgeIds.has(badge.id))
+    .map((badge) => ({ ...badge, iconIndex: ACHIEVEMENT_BADGES.findIndex((entry) => entry.id === badge.id) }));
   const selectedBadgeIds = Array.isArray(profile?.profileShowcaseBadgeIds) && profile.profileShowcaseBadgeIds.length
     ? profile.profileShowcaseBadgeIds
     : (profile?.equippedBadgeItemId ? [profile.equippedBadgeItemId] : []);
@@ -97,10 +119,7 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     bannerImage: profile?.profileBannerImage ?? null,
     frame: equippedFrame?.id ?? null,
     avatarDecoration: equippedDecoration?.id ?? null,
-    badges: await Promise.all(badges.slice(0, 5).map(async (item) => ({
-      name: item.name,
-      png: await renderRegisteredAsset(getCollectibleAssetId(item.id), 64)
-    }))),
+    badges,
     coins: account?.balance ?? 0,
     collectionCount: ownedItems.length,
     gamesPlayed: stats.gamesPlayed,
@@ -112,29 +131,31 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
   const card = hasAnimatedCosmetic ? await renderAnimatedProfileCard(cardOptions) : await renderProfileCard(cardOptions);
   const cardFilename = hasAnimatedCosmetic ? "profile-card.gif" : "profile-card.png";
   const container = new ContainerBuilder().setAccentColor(accent);
+  const badgeMedalIcons = { COMMON: "🏅", UNCOMMON: "🏅", RARE: "🏅", EPIC: "🏆", LEGENDARY: "🏆", MYTHIC: "🏆" };
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-    "-# AVERO / MEMBER PROFILE\n## " + getFlaticonEmoji("identity-card", "▣") + " <@" + target.id + ">" + (equippedTitle ? "\n**✦ " + equippedTitle.name + " ✦**" : "\n-# Member profile") + "\n-# " + badges.length + "/5 badge icons shown on the profile card."
+    "-# AVERO / MEMBER PROFILE\n## " + getFlaticonEmoji("identity-card", "▣") + " <@" + target.id + ">" +
+    (equippedTitle ? "\n**✦ " + equippedTitle.name + " ✦**" : "\n-# No title equipped") +
+    (badges.length ? "\n" + badges.map((item) => item.emoji).join("  ") + "  -# " + badges.length + "/5 showcased" : "\n-# Unlock achievement badges to build your showcase.") +
+    "\n-# Your Avero identity at a glance."
   ));
   container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
     new MediaGalleryItemBuilder().setURL("attachment://" + cardFilename).setDescription("Avero member profile card")
   ));
   if (editable) container.addTextDisplayComponents(new TextDisplayBuilder().setContent([
-    "## PROFILE STUDIO",
-    "-# Your profile, your style. Changes apply instantly.",
-    "**IDENTITY** · " + (equippedTitle?.name ?? "No title equipped"),
-    "**FRAME** · " + (equippedFrame?.name ?? "Default"),
-    "**AVATAR DECORATION** · " + (equippedDecoration?.name ?? "None"),
-    "**ACCENT PRESET** · " + (ACCENT_LABELS.get(accent) ?? "Custom") + " · #" + accent.toString(16).padStart(6, "0").toUpperCase(),
-    "**BANNER** · " + (profile?.profileBannerImage ? "Custom upload" : banner[0].toUpperCase() + banner.slice(1)),
-    "**BADGE SHOWCASE** · " + (badges.length ? badges.map((item) => item.name).join(" · ") : "Choose up to five below"),
+    "**Title** · " + (equippedTitle?.name ?? "None"),
+    "**Frame** · " + (equippedFrame?.name ?? "Default"),
+    "**Avatar decoration** · " + (equippedDecoration?.name ?? "None"),
+    "**Accent** · " + (ACCENT_LABELS.get(accent) ?? "Custom"),
+    "**Banner** · " + (profile?.profileBannerImage ? "Custom upload" : banner[0].toUpperCase() + banner.slice(1)),
+    "**Badge showcase** · " + (badges.length ? badges.map((item) => item.name).join(" · ") : "None"),
     "-# " + stats.gamesPlayed + " games played · " + (account?.dailyStreak ?? 0) + " day daily streak"
   ].join("\n")));
 
   if (editable) {
     const accentOptions = PROFILE_ACCENTS.map((color) => ({
-      label: ACCENT_LABELS.get(color) + " · #" + color.toString(16).padStart(6, "0").toUpperCase(),
+      label: ACCENT_LABELS.get(color),
       value: String(color),
-      description: "Apply this gradient accent to your frame, decoration and profile details. #" + color.toString(16).padStart(6, "0").toUpperCase(),
+      emoji: profileAccentEmoji(color),
       default: color === accent
     }));
     const bannerOptions = PROFILE_BANNERS.map((name) => ({
@@ -171,18 +192,16 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     ];
     const badgeOptions = ownedBadgeOptions(ownedBadges, selectedBadgeIds);
     container.addActionRowComponents(
-      profileSelect(viewerId, "profile_accent_select", "Choose your accent color", accentOptions),
-      profileSelect(viewerId, "profile_banner_select", profile?.profileBannerImage ? "Custom banner active · choose a preset" : "Choose a banner style", bannerOptions),
-      profileSelect(viewerId, "profile_style_select", "Styles " + (currentStylePage + 1) + "/" + stylePageCount + " · Frame: " + (equippedFrame?.name ?? "Default") + " · Deco: " + (equippedDecoration?.name ?? "None"), styleOptions),
-      profileSelect(viewerId, "profile_title_select", "Choose an unlocked title", titleOptions),
-      profileSelect(viewerId, "profile_badges_select", "Choose up to 5 showcased badges", badgeOptions,
+      profileSelect(viewerId, "profile_accent_select", "01 · Accent palette — " + (ACCENT_LABELS.get(accent) ?? "Custom"), accentOptions),
+      profileSelect(viewerId, "profile_banner_select", "02 · Card background — " + (profile?.profileBannerImage ? "Custom upload" : banner), bannerOptions),
+      profileSelect(viewerId, "profile_style_select", "03 · Frames & avatar decor — page " + (currentStylePage + 1) + "/" + stylePageCount, styleOptions),
+      profileSelect(viewerId, "profile_title_select", "04 · Profile title", titleOptions),
+      profileSelect(viewerId, "profile_badges_select", "05 · Badge showcase — choose up to 5", badgeOptions,
         ownedBadges.length ? { minValues: 0, maxValues: Math.min(5, ownedBadges.length) } : { minValues: 1, maxValues: 1, disabled: true })
     );
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent([
-      "## QUICK CUSTOMIZATION",
-      "-# Personalize your card with an accent, banner, frame, avatar decoration, title, and up to five badges. Each selection refreshes the preview.",
-      "-# To upload a banner or update your bio, use `/profile-edit` and fill in the **banner** or **bio** option."
-    ].join("\n")));
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+      "**PROFILE STUDIO** · Changes apply instantly\nChoose an accent, background, owned frame/decor, title, and up to five unlocked achievement badges.\n-# To upload a banner or update your bio, use `/profile-edit` and fill in the **banner** or **bio** option."
+    ));
   }
   return {
     flags: MessageFlags.IsComponentsV2,

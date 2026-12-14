@@ -1,37 +1,37 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from "discord.js";
 import { createGamePanel, gamePayload } from "../game-ui.js";
 import { getServerEmoji, getFlaticonEmoji } from "../../../averoui/server-emojis.js";
-import { getCurrencyPurchases, getCurrencyStats } from "../../db/currency-repository.js";
+import { getCurrencyAccount, getCurrencyPurchases, getCurrencyStats } from "../../db/currency-repository.js";
+import { ACHIEVEMENT_BADGES, syncAchievementBadges } from "../achievement-badges.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { buildCollectionSetProgress } from "../collection-sets.js";
 
-function buildAchievements(stats, ownedCount, collectionSets) {
-  return [
-    { name: "First Shift", description: "Complete your first work shift.", progress: stats.workShifts, target: 1 },
-    { name: "Field Finder", description: "Complete your first scavenging run.", progress: stats.scavenges, target: 1 },
-    { name: "Game Regular", description: "Play 10 recorded game rounds.", progress: stats.gamesPlayed, target: 10 },
-    { name: "Duelist", description: "Win 5 free game rounds.", progress: stats.gameWins, target: 5 },
-    { name: "First Collectible", description: "Add your first collectible to the collection.", progress: ownedCount, target: 1 },
-    { name: "Curator", description: "Collect 3 different items.", progress: ownedCount, target: 3 },
-    { name: "Full Set", description: "Collect every item in the current shop.", progress: ownedCount, target: SHOP_ITEMS.length },
-    { name: "Coin Maker", description: "Earn 1,000 virtual coins over time.", progress: stats.lifetimeEarned, target: 1000 },
-    { name: "Big Spender", description: "Spend 1,000 virtual coins on collectibles.", progress: stats.lifetimeSpent, target: 1000 },
-    { name: "Archive Keeper", description: "Complete The Archive Protocol set.", progress: Number(collectionSets.find((set) => set.id === "archive-protocol")?.complete ?? false), target: 1 },
-    { name: "Circuit Breaker", description: "Complete the Neon Circuit set.", progress: Number(collectionSets.find((set) => set.id === "neon-circuit")?.complete ?? false), target: 1 },
-    { name: "Moonlit Curator", description: "Complete the Moonlit Relics set.", progress: Number(collectionSets.find((set) => set.id === "moonlit-relics")?.complete ?? false), target: 1 }
-  ];
+function buildAchievements(metrics) {
+  return ACHIEVEMENT_BADGES.map((badge) => ({
+    ...badge,
+    progress: Math.min(Number(metrics[badge.metric] ?? 0), badge.target),
+    complete: Number(metrics[badge.metric] ?? 0) >= badge.target
+  }));
 }
 
 export async function renderAchievementsPage(prisma, guildId, target, controlUserId, page = 0) {
-  const [stats, purchases] = await Promise.all([
+  const [stats, purchases, account] = await Promise.all([
     getCurrencyStats(prisma, guildId, target.id),
-    getCurrencyPurchases(prisma, guildId, target.id)
+    getCurrencyPurchases(prisma, guildId, target.id),
+    getCurrencyAccount(prisma, guildId, target.id)
   ]);
-  const currentCatalogIds = new Set(SHOP_ITEMS.map((item) => item.id));
+  const currentCatalogIds = new Set(SHOP_ITEMS.filter((item) => !item.hidden).map((item) => item.id));
   const ownedItemIds = [...new Set(purchases.map((purchase) => purchase.itemId))];
   const ownedCount = ownedItemIds.filter((itemId) => currentCatalogIds.has(itemId)).length;
   const collectionSets = buildCollectionSetProgress(ownedItemIds);
-  const achievements = buildAchievements(stats, ownedCount, collectionSets);
+  const metrics = {
+    ...stats,
+    dailyStreak: account?.dailyStreak ?? 0,
+    ownedCount,
+    completedSets: collectionSets.filter((set) => set.complete).length
+  };
+  const achievements = buildAchievements(metrics);
+  await syncAchievementBadges(prisma, target.id, metrics);
   const unlocked = achievements.filter((achievement) => achievement.progress >= achievement.target).length;
   const pageSize = 7;
   const pageCount = Math.max(1, Math.ceil(achievements.length / pageSize));
@@ -41,7 +41,7 @@ export async function renderAchievementsPage(prisma, guildId, target, controlUse
     const complete = achievement.progress >= achievement.target;
     const progress = Math.min(achievement.progress, achievement.target);
     return (complete ? getFlaticonEmoji("award", getServerEmoji("bughunter", "🏅")) + " " : getServerEmoji("bullet", "◇") + " ") + "**" + achievement.name + "**\n" + achievement.description + "\n" +
-      (complete ? getFlaticonEmoji("verified-badge", getServerEmoji("check", "✓")) + " **Unlocked**" : "**Progress:** " + progress.toLocaleString("en-US") + " / " + achievement.target.toLocaleString("en-US"));
+      (complete ? getFlaticonEmoji("verified-badge", getServerEmoji("check", "✓")) + " **Unlocked · " + achievement.name + " badge added to your collection**" : "**Progress:** " + progress.toLocaleString("en-US") + " / " + achievement.target.toLocaleString("en-US"));
   });
   const buttons = pageCount > 1 ? [
     { customId: "avero|" + controlUserId + "|achievements_page|" + target.id + ":" + Math.max(0, currentPage - 1), label: "← Previous", disabled: currentPage === 0 },

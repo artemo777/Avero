@@ -1,4 +1,5 @@
 import { createCanvas, loadImage } from "@napi-rs/canvas";
+import { renderAchievementBadgeIcon } from "./achievement-badge-emojis.js";
 import * as gifencModule from "gifenc";
 
 const gifenc = gifencModule.default ?? gifencModule;
@@ -299,7 +300,8 @@ export async function renderProfileCard({
     let badgeX = textX + Math.min(ctx.measureText(safeName).width, nameWidth) + 18;
     for (const badge of visibleBadges) {
       try {
-        const icon = await loadImage(Buffer.from(badge.png ?? badge.asset));
+        const png = await renderAchievementBadgeIcon(Number(badge.iconIndex ?? 0), 96);
+        const icon = await loadImage(png);
         const iconSize = 38;
         if (badgeX + iconSize <= WIDTH - 70) {
           ctx.save();

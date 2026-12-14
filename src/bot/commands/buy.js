@@ -17,7 +17,7 @@ export const buyCommand = Object.freeze({
   }),
   async autocomplete(interaction) {
     const query = interaction.options.getFocused().trim().toLocaleLowerCase();
-    const matches = SHOP_ITEMS.filter((item) => {
+    const matches = SHOP_ITEMS.filter((item) => !item.hidden).filter((item) => {
       const searchable = [item.name, item.id, item.category, item.currency].join(" ").toLocaleLowerCase();
       return !query || searchable.includes(query);
     }).slice(0, 25);
@@ -33,8 +33,8 @@ export const buyCommand = Object.freeze({
       return;
     }
     const item = SHOP_ITEMS.find((candidate) => candidate.id === interaction.options.getString("item", true));
-    if (!item) {
-      await interaction.reply({ content: "That item is not in the shop.", flags: MessageFlags.Ephemeral });
+    if (!item || item.hidden) {
+      await interaction.reply({ content: item?.hidden ? "That legacy badge is retired and is no longer available for purchase." : "That item is not in the shop.", flags: MessageFlags.Ephemeral });
       return;
     }
     await interaction.deferReply();

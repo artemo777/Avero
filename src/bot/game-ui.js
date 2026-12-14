@@ -9,16 +9,16 @@ import { THEME } from "../../averoui/theme.js";
 import { getAssetSymbol, getCollectibleAssetId, getRarityAssetId } from "../../averoui/assets.js";
 import { getServerEmoji, getFlaticonEmoji } from "../../averoui/server-emojis.js";
 import { renderRegisteredAsset } from "../../averoui/render-asset.js";
-import { awardGameReward, claimDailyReward, claimScavengeReward, getCurrencyAccount, getCurrencyPurchases, purchaseCurrencyItem, recordGuessResult, recordGameResult } from "../db/currency-repository.js";
+import { awardGameReward, claimDailyReward, claimScavengeReward, getCurrencyAccount, getCurrencyPurchases, getCurrencyStats, purchaseCurrencyItem, recordGuessResult, recordGameResult } from "../db/currency-repository.js";
 import { equipProfileBadge, equipProfileFrame, getMemberProfile, unequipProfileBadge, unequipProfileFrame, updateProfileCustomization } from "../db/member-repository.js";
 import { renderProfilePayload, showProfileBioModal, PROFILE_ACCENTS, PROFILE_DECORATIONS, PROFILE_FRAME_IDS } from "./commands/profile.js";
-import { renderLeaderboardPage } from "./leaderboards.js";
 import { PROFILE_BANNERS, renderProfileCard, renderAnimatedProfileCard } from "../../averoui/profile-card.js";
 import { runJobShift } from "../db/work-repository.js";
 import { SHOP_ITEMS, SHOP_CATEGORIES, getWeeklyFeaturedItems } from "./shop-catalog.js";
 import { WORK_JOBS } from "./work-catalog.js";
 import { buildCollectionSetProgress } from "./collection-sets.js";
-import { unlockMemberTitle } from "../db/title-repository.js";
+import { getMemberTitles, unlockMemberTitle } from "../db/title-repository.js";
+import { ACHIEVEMENT_BADGES, syncAchievementBadges } from "./achievement-badges.js";
 import { TITLE_CATALOG } from "./title-catalog.js";
 import { createVaultChallenge } from "./vault-puzzle.js";
 import { renderAchievementsPage } from "./commands/achievements.js";
@@ -34,19 +34,19 @@ export const SCAVENGE_ROUTES = Object.freeze([
     id: "archive",
     name: "Old Server Archive",
     description: "Explore dusty message logs and forgotten community keepsakes.",
-    items: Object.freeze([{ id: "neon_badge", weight: 70 }, { id: "vault_badge", weight: 25 }, { id: "avero_relic", weight: 5 }])
+    items: Object.freeze([{ id: "archive_key", weight: 45 }, { id: "field_notebook", weight: 35 }, { id: "library_card", weight: 20 }])
   }),
   Object.freeze({
     id: "plaza",
     name: "Neon Plaza",
     description: "Check the bright stalls and tucked-away corners of the city hub.",
-    items: Object.freeze([{ id: "neon_badge", weight: 45 }, { id: "starlight_badge", weight: 35 }, { id: "prism_crown", weight: 20 }])
+    items: Object.freeze([{ id: "prism_crown", weight: 40 }, { id: "aurora_frame", weight: 35 }, { id: "starlight_frame", weight: 25 }])
   }),
   Object.freeze({
     id: "garden",
     name: "Moonlit Garden",
     description: "Follow the lantern path and look for rare celestial keepsakes.",
-    items: Object.freeze([{ id: "moonlit_token", weight: 60 }, { id: "prism_crown", weight: 30 }, { id: "avero_relic", weight: 10 }])
+    items: Object.freeze([{ id: "moonlit_token", weight: 50 }, { id: "nebula_cape", weight: 30 }, { id: "hourglass", weight: 20 }])
   })
 ]);
 export function getScavengeDropChance(ownedTools = []) {
@@ -58,7 +58,7 @@ export function buildScavengeSearchPool(route, ownedTools = []) {
   const tools = ownedTools instanceof Set ? ownedTools : new Set(ownedTools);
   const pool = route.items.map((entry) => ({ ...entry }));
   if (tools.has("library_card")) pool.push(
-    { id: "star_pin", weight: 6 }, { id: "tiny_trophy", weight: 3 }, { id: "comet_trail", weight: 2 }
+    { id: "crystal_horns", weight: 6 }, { id: "celestial_rings", weight: 3 }, { id: "comet_trail", weight: 2 }
   );
   if (tools.has("starlight_compass")) {
     for (const entry of pool) {
@@ -277,9 +277,10 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
   ]);
   const activeCategory = SHOP_CATEGORIES.some((entry) => entry.id === category) ? category : "all";
   const featuredItems = getWeeklyFeaturedItems();
-  const filteredItems = activeCategory === "all" ? SHOP_ITEMS :
-    activeCategory === "featured" ? featuredItems :
-    SHOP_ITEMS.filter((item) =>
+  const visibleShopItems = SHOP_ITEMS.filter((item) => !item.hidden);
+  const filteredItems = activeCategory === "all" ? visibleShopItems :
+    activeCategory === "featured" ? featuredItems.filter((item) => !item.hidden) :
+    visibleShopItems.filter((item) =>
       activeCategory === "coins" ? item.currency === "coins" :
       activeCategory === "gems" ? item.currency === "gems" : item.category === activeCategory
     );
@@ -352,7 +353,7 @@ export async function renderWorkJobsPage(userId, page = 0) {
 export async function renderInventory(prisma, guildId, userId, page = 0) {
   const purchases = await getCurrencyPurchases(prisma, guildId, userId);
   const itemMap = new Map(SHOP_ITEMS.map((item) => [item.id, item]));
-  const items = purchases.map((purchase) => itemMap.get(purchase.itemId)).filter(Boolean);
+  const items = purchases.map((purchase) => itemMap.get(purchase.itemId)).filter((item) => item && !item.hidden);
   const pageSize = 5;
   const pageCount = Math.max(1, Math.ceil(items.length / pageSize));
   const currentPage = Math.min(Math.max(Number.isInteger(page) ? page : 0, 0), pageCount - 1);
@@ -367,7 +368,8 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
   const collection = pageItems.length
     ? pageItems.map((item) => collectibleIcon(item) + " **" + item.name + "** · " + item.rarity)
     : ["No collectibles yet. Browse the shop to get your first one."];
-  const progress = Math.round((items.length / SHOP_ITEMS.length) * 100);
+  const visibleCatalogCount = SHOP_ITEMS.filter((item) => !item.hidden).length;
+  const progress = Math.round((items.length / Math.max(1, visibleCatalogCount)) * 100);
   const completedSets = buildCollectionSetProgress(items.map((item) => item.id)).filter((set) => set.complete).length;
   const pageButtons = [
     { ...button(userId, "collection_first", "≪", "0"), disabled: currentPage === 0 },
@@ -380,7 +382,7 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
     title: flaticonEmoji("folder", "🎒") + " Your inventory",
     eyebrow: "COLLECTION",
     description: "**Total Market Value:** " + totalMarketValue.coins.toLocaleString("en-US") + " coins · " + totalMarketValue.gems.toLocaleString("en-US") + " gems\n**Page Market Value:** " + pageMarketValue.coins.toLocaleString("en-US") + " coins · " + pageMarketValue.gems.toLocaleString("en-US") + " gems",
-    sections: [...collection, "**Collection progress:** " + items.length + "/" + SHOP_ITEMS.length + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3"],
+    sections: [...collection, "**Collection progress:** " + items.length + "/" + visibleCatalogCount + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3"],
     sectionButtons: [
       ...pageItems.map((item) => button(userId, "item", "Details", item.id + ":" + currentPage + ":inventory", ButtonStyle.Secondary, collectibleButtonEmoji(item.id)))
     ],
@@ -391,9 +393,25 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
   }));
 }
 export async function renderCollectionSets(prisma, guildId, userId, controlUserId = userId, page = 0) {
-  const purchases = await getCurrencyPurchases(prisma, guildId, userId);
-  const sets = buildCollectionSetProgress(purchases.map((purchase) => purchase.itemId));
+  const [purchases, stats, account] = await Promise.all([
+    getCurrencyPurchases(prisma, guildId, userId),
+    prisma.currencyTransaction?.groupBy ? getCurrencyStats(prisma, guildId, userId) : {},
+    prisma.currencyAccount?.findUnique ? getCurrencyAccount(prisma, guildId, userId) : null
+  ]);
+  const ownedItemIds = purchases.map((purchase) => purchase.itemId);
+  const sets = buildCollectionSetProgress(ownedItemIds);
   const completedSets = sets.filter((set) => set.complete);
+  const visibleOwnedCount = new Set(ownedItemIds.filter((id) => SHOP_ITEMS.some((item) => item.id === id && !item.hidden))).size;
+  const badgeMetrics = {
+    ...stats,
+    dailyStreak: account?.dailyStreak ?? 0,
+    ownedCount: visibleOwnedCount,
+    completedSets: completedSets.length
+  };
+  await syncAchievementBadges(prisma, userId, badgeMetrics);
+  const memberTitles = prisma.memberTitle?.findMany ? await getMemberTitles(prisma, guildId, userId) : [];
+  const unlockedBadgeIds = new Set(memberTitles.filter((entry) => entry.source === "achievement_badge").map((entry) => entry.titleId));
+  const unlockedBadges = ACHIEVEMENT_BADGES.filter((badge) => unlockedBadgeIds.has(badge.id));
   const completed = completedSets.length;
   await Promise.all(completedSets.map((set) => {
     const title = TITLE_CATALOG.find((entry) => entry.name === set.title);
@@ -407,15 +425,18 @@ export async function renderCollectionSets(prisma, guildId, userId, controlUserI
   const pageCount = Math.max(1, Math.ceil(sets.length / pageSize));
   const currentPage = Math.min(Math.max(Number.isInteger(page) ? page : 0, 0), pageCount - 1);
   const pageSets = sets.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-  const sections = pageSets.map((set) =>
+  const badgeSection = "**Achievement badges · " + unlockedBadges.length + "/" + ACHIEVEMENT_BADGES.length + "**\n" +
+    (unlockedBadges.length ? unlockedBadges.map((badge) => badge.emoji + " " + badge.name).join("  ") : "Complete milestones in /achievements to unlock your first badge.") +
+    "\n-# Select up to five badges in /profile to display beside your name.";
+  const sections = [badgeSection, ...pageSets.map((set) =>
     (set.complete ? "✓ " : "◇ ") + set.icon + " **" + set.name + "** · " + set.ownedCount + "/" + set.totalCount + "\n" +
     set.items.map((item) => (item.owned ? "✓ " : "◇ ") + item.name).join(" · ") + "\n" +
     "**Title:** " + set.title + (set.complete ? " · Unlocked" : " · " + set.progress + "%")
-  );
+  )];
   return gamePayload(createGamePanel({
     title: flaticonEmoji("grid", "🗺️") + " The Collection Atlas",
     eyebrow: "AVERO • COLLECTION ATLAS",
-    description: "**" + completed + " / " + sets.length + " themed sets completed**\nCollect through the shop or the matching expedition. Set titles are cosmetic milestones and never add coins.",
+    description: "**" + completed + " / " + sets.length + " themed sets completed**\nAchievement badges and collectible sets live together here. Complete milestones in /achievements and showcase up to five on /profile.",
     sections,
     color: completed === sets.length ? THEME.colors.success : THEME.colors.primary,
     buttons: [
@@ -432,9 +453,9 @@ export async function renderCollectionSets(prisma, guildId, userId, controlUserI
 }
 export async function renderItemDetails(prisma, guildId, userId, itemId, page = 0, source = "inventory", selectedColor = null) {
   const item = SHOP_ITEMS.find((candidate) => candidate.id === itemId);
-  if (!item) return gamePayload(createGamePanel({
-    title: flaticonEmoji("warning", "⚠️") + " Collectible unavailable",
-    description: "That item is no longer in the Avero catalog.",
+  if (!item || item.hidden) return gamePayload(createGamePanel({
+    title: flaticonEmoji("archive", "📦") + " Legacy collectible archived",
+    description: item?.hidden ? "This retired badge is no longer available in the shop. Historical purchase records are preserved." : "That item is no longer in the Avero catalog.",
     eyebrow: "COLLECTION",
     buttons: [button(userId, source === "shop" ? "shop" : "inventory", source === "shop" ? "Back to shop" : "Back to collection", source === "shop" ? "" : String(page), ButtonStyle.Primary)]
   }));
@@ -508,6 +529,26 @@ export async function renderItemDetails(prisma, guildId, userId, itemId, page = 
       ...(source === "shop" ? [] : [button(userId, "shop", "Browse shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))])
     ]
   });
+  if (item.category === "cosmetics") {
+    const accentPresets = [
+      { label: "Aurora · violet / cyan", value: String(0x8b7cff) },
+      { label: "Glacier · ice / blue", value: String(0x65a9ff) },
+      { label: "Ember · coral / gold", value: String(0xff9b70) },
+      { label: "Orchid · pink / purple", value: String(0xf078a8) },
+      { label: "Verdant · mint / jade", value: String(0x42d6c5) },
+      { label: "Solar · amber / yellow", value: String(0xe5c45d) }
+    ];
+    panel.addActionRowComponents(new ActionRowBuilder().addComponents(
+      new StringSelectMenuBuilder()
+        .setCustomId("avero|" + userId + "|cosmetic_accent_select|" + item.id + ":" + source)
+        .setPlaceholder("Choose an accent gradient for your profile decor")
+        .addOptions(accentPresets.map((preset) => ({
+          label: preset.label,
+          value: preset.value,
+          default: Number(preset.value) === (profile?.profileAccentColor ?? PROFILE_ACCENTS[0])
+        })))
+    ));
+  }
   return gamePayload(panel, previewFile ? [previewFile] : []);
 }
 export function renderScavenge(result, userId, route, item) {
@@ -878,18 +919,6 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, itemId, Number.isInteger(page) && page >= 0 ? page : 0, source);
       break;
     }
-    case "leaderboard_category": {
-      if (!interaction.isStringSelectMenu() || !interaction.values?.[0]) return unavailable();
-      payload = await renderLeaderboardPage(prisma, interaction.values[0], interaction.user.id);
-      break;
-    }
-    case "leaderboard_page": {
-      const [category, pageText] = String(parsed.arg ?? "").split(":");
-      const page = Number(pageText);
-      if (!Number.isInteger(page) || page < 0 || page > 100) return unavailable();
-      payload = await renderLeaderboardPage(prisma, category, interaction.user.id, page);
-      break;
-    }
     case "balance": payload = await renderBalance(prisma, interaction.guildId, interaction.user.id); break;
     case "work": payload = await runWork(prisma, interaction.guildId, interaction.user.id); break;
     case "work_page": {
@@ -956,6 +985,15 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       payload = await renderProfilePayload(prisma, interaction.guildId, interaction.user);
       break;
     }
+    case "cosmetic_accent_select": {
+      if (!interaction.isStringSelectMenu()) return unavailable();
+      const color = Number(interaction.values[0]);
+      if (!PROFILE_ACCENTS.includes(color)) return unavailable();
+      await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileAccentColor: color });
+      const [itemId, source] = interaction.customId.split("|")[3].split(":");
+      payload = await renderItemDetails(prisma, interaction.guildId, interaction.user.id, itemId, 0, source === "shop" ? "shop" : "inventory");
+      break;
+    }
     case "profile_banner_select": {
       if (!interaction.isStringSelectMenu() || !PROFILE_BANNERS.includes(interaction.values[0])) return unavailable();
       await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, {
@@ -1011,7 +1049,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       const badgeIds = interaction.values.filter((id) => id !== "none");
       const result = await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileShowcaseBadgeIds: badgeIds });
       if (!result.updated) {
-        await interaction.reply({ content: "You can only showcase badges you own.", flags: MessageFlags.Ephemeral });
+        await interaction.reply({ content: "Only badges you've unlocked through achievements can be showcased.", flags: MessageFlags.Ephemeral });
         return true;
       }
       payload = await renderProfilePayload(prisma, interaction.guildId, interaction.user);
