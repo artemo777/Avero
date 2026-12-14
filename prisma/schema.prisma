@@ -381,3 +381,24 @@ model ActivityVoiceSession {
 
   @@unique([guildId, userId])
 }
+
+
+model ActivityRewardClaim {
+  id String @id
+  guildId String
+  periodType String
+  periodKey String
+  metric String
+  position Int
+  userId String
+  roleId String?
+  coins Int @default(0)
+  gems Int @default(0)
+  currencyGranted Boolean @default(false)
+  roleGranted Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, periodType, periodKey, metric, position])
+  @@index([guildId, periodType, periodKey])
+}
