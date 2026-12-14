@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { matchesAutoResponseRule, normalizeTriggerText, renderAutoResponseTemplate } from "../src/bot/autoresponder/engine.js";
 import { validatePanelRule } from "../src/bot/autoresponder/panel.js";
+import { decodeAutoResponseContent, encodeAutoResponseContent, MAX_AUTORESPONSE_MEDIA_BYTES, validateAutoResponseUploadMetadata } from "../src/bot/autoresponder/media.js";
 const rule = (overrides = {}) => ({ matchType: "contains", trigger: "hello", caseSensitive: false, ...overrides });
 const message = (content, extra = {}) => ({ content, attachments: { size: 0 }, mentions: { users: { size: 0, has: () => false } }, ...extra });
 test("normalizes Unicode and case-insensitive text", () => {
@@ -124,4 +125,30 @@ test("random autoresponder requires at least two non-empty choices", () => {
   const base = { name: "Random", responseContent: "one", matchType: "attachment", responseType: "random", trigger: "" };
   assert.throws(() => validatePanelRule(base), /at least two choices/i);
   assert.equal(validatePanelRule({ ...base, responseContent: "one || two" }).responseContent, "one || two");
+});
+
+
+test("autoresponder media metadata round-trips without changing the response text", () => {
+  const media = { filename: "12345678-1234-1234-1234-123456789012.gif", mimeType: "image/gif" };
+  const encoded = encodeAutoResponseContent("Welcome **{username}**!", media);
+  assert.deepEqual(decodeAutoResponseContent(encoded), {
+    content: "Welcome **{username}**!",
+    media
+  });
+});
+
+test("autoresponder upload validation enforces the 8 MB limit and supported media types", () => {
+  assert.equal(MAX_AUTORESPONSE_MEDIA_BYTES, 8 * 1024 * 1024);
+  assert.throws(() => validateAutoResponseUploadMetadata({
+    size: MAX_AUTORESPONSE_MEDIA_BYTES + 1,
+    contentType: "image/gif"
+  }), /8 MB or smaller/i);
+  assert.throws(() => validateAutoResponseUploadMetadata({
+    size: 1024,
+    contentType: "application/pdf"
+  }), /Supported attachments/i);
+  assert.deepEqual(validateAutoResponseUploadMetadata({
+    size: 1024,
+    contentType: "video/mp4"
+  }), { mimeType: "video/mp4", extension: ".mp4" });
 });
