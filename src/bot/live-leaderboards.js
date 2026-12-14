@@ -220,8 +220,9 @@ async function deliverPeriodRewards(client, prisma, setting, periodType, metric)
         claim = await prisma.activityRewardClaim.create({ data: {
           id: claimId, guildId: setting.guildId, periodType, periodKey: completedKey,
           metric, position: rule.position, userId: winner.userId, roleId: rule.roleId || null,
-          coins: rule.coins || 0, gems: rule.gems || 0,
-          currencyGranted: !(rule.coins || rule.gems), roleGranted: !rule.roleId
+          coins: rule.coins || 0, gems: rule.gems || 0, itemId: rule.itemId || null,
+          currencyGranted: !(rule.coins || rule.gems), roleGranted: !rule.roleId,
+          itemGranted: !rule.itemId
         } });
       } catch (error) {
         if (error?.code !== "P2002") throw error;
@@ -247,6 +248,21 @@ async function deliverPeriodRewards(client, prisma, setting, periodType, metric)
         });
       });
       claim.currencyGranted = true;
+    }
+    if (claim.itemId && !claim.itemGranted) {
+      await prisma.$transaction(async (tx) => {
+        const reserved = await tx.activityRewardClaim.updateMany({
+          where: { id: claim.id, itemGranted: false },
+          data: { itemGranted: true }
+        });
+        if (reserved.count !== 1) return;
+        await tx.currencyPurchase.upsert({
+          where: { guildId_userId_itemId: { guildId: setting.guildId, userId: claim.userId, itemId: claim.itemId } },
+          create: { guildId: setting.guildId, userId: claim.userId, itemId: claim.itemId },
+          update: {}
+        });
+      });
+      claim.itemGranted = true;
     }
     if (!claim.roleGranted) {
       const member = guild ? await guild.members.fetch(claim.userId).catch(() => null) : null;

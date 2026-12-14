@@ -391,8 +391,10 @@ model ActivityRewardClaim {
   roleId String?
   coins Int @default(0)
   gems Int @default(0)
+  itemId String?
   currencyGranted Boolean @default(false)
   roleGranted Boolean @default(false)
+  itemGranted Boolean @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
