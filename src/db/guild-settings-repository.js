@@ -40,7 +40,7 @@ function validateSettings(input) {
         const targetField = typeof rule.roleId === "string" ? "roleId" : "userId";
         const targetId = rule[targetField];
         const key = targetField + ":" + targetId;
-        if (typeof targetId !== "string" || !/^\\d{17,20}$/.test(targetId) || seen.has(key)) {
+        if (typeof targetId !== "string" || !/^\d{17,20}$/.test(targetId) || seen.has(key)) {
           throw new TypeError("Each reward rule needs a unique valid Discord role or user ID.");
         }
         seen.add(key);
@@ -57,7 +57,7 @@ function validateSettings(input) {
           throw new TypeError("A reward rule must award coins, gems, or set a reputation vote limit.");
         }
         return { [targetField]: targetId, coins, gems, ...(voteLimit === undefined ? {} : { voteLimit }) };
-      });;
+      });
     } else if (field === "profileTheme") {
       if (!THEMES.has(value)) throw new TypeError("Choose a supported Avero profile theme.");
       data[field] = value;
