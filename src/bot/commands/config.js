@@ -236,7 +236,7 @@ async function buildLiveLeaderboardPanel(prisma, guildId) {
   return gamePayload(createGamePanel({
     title: "Live activity leaderboards",
     eyebrow: "AVERO / CONFIG / LIVE BOARDS",
-    description: "Four independent live boards. Daily periods roll every 24 hours; weekly periods roll every 7 days. Each configured board is edited in place every 5 minutes.",
+    description: "Two combined live boards: daily voice + chat and weekly voice + chat. Daily periods roll every 24 hours; weekly periods roll every 7 days. Each configured board is edited in place every 5 minutes.",
     sections: [...sections, "**PLACEMENT REWARDS**\n" + rules.length + " custom reward rules saved. Reward configuration supports places 1–10."],
     buttons: [
       { customId: "avero-config|live-channel|daily", label: "Daily board channel" },
@@ -360,7 +360,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "live-channel") {
     const key = value;
     if (!["daily", "weekly"].includes(key)) { await interaction.reply({ content: "Invalid leaderboard selection.", flags: MessageFlags.Ephemeral }); return true; }
-    await interaction.reply({ content: "Select the text channel where Avero should maintain the " + key + " leaderboard.", components: [liveBoardChannelSelectRow("avero-config-select|live-channel|" + key, "Choose leaderboard channel")], flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: "Select the text channel where Avero should maintain the " + key + " combined voice + chat leaderboard.", components: [liveBoardChannelSelectRow("avero-config-select|live-channel|" + key, "Choose leaderboard channel")], flags: MessageFlags.Ephemeral });
     return true;
   }
   if (action === "live-rewards") {
@@ -655,7 +655,7 @@ export async function handleConfigSelect(interaction, prisma) {
   if (action === "live-channel") {
     const key = extra;
     const channelId = interaction.values?.[0];
-    if (!["dailyVoice", "dailyChat", "weeklyVoice", "weeklyChat"].includes(key) || !ROLE_ID_PATTERN.test(channelId || "")) {
+    if (!["daily", "weekly"].includes(key) || !ROLE_ID_PATTERN.test(channelId || "")) {
       await (interaction.deferred ? interaction.editReply({ content: "Invalid channel selection.", components: [] }) : interaction.update({ content: "Invalid channel selection.", components: [] }));
       return true;
     }
