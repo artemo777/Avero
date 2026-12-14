@@ -172,7 +172,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
         interaction.customId.startsWith("avero-config-select|")) {
       try {
         const [, action, extra] = interaction.customId.split("|");
-        const opensModal = (action === "bonus-role" && extra === "edit") ||
+        const opensModal = ((action === "bonus-role" || action === "bonus-user") && extra === "edit") ||
           action === "reaction-user-paste" || action === "reaction-paste";
         const componentInteraction = opensModal
           ? interaction
