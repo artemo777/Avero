@@ -2,7 +2,7 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags,
   SectionBuilder, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder, ThumbnailBuilder
 } from "discord.js";
-import { createPanel, THEME } from "../../averoui/index.js";
+import { THEME } from "../../averoui/index.js";
 import { getServerEmoji } from "../../averoui/server-emojis.js";
 import { SHOP_ITEMS } from "./shop-catalog.js";
 import { buildCollectionSetProgress } from "./collection-sets.js";
