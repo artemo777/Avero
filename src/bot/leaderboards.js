@@ -1,5 +1,6 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, StringSelectMenuBuilder, parseEmoji
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags,
+  SectionBuilder, SeparatorBuilder, SeparatorSpacingSize, TextDisplayBuilder, ThumbnailBuilder
 } from "discord.js";
 import { createPanel, THEME } from "../../averoui/index.js";
 import { getServerEmoji } from "../../averoui/server-emojis.js";
@@ -134,55 +135,81 @@ function formatScore(score, category) {
   return score.toLocaleString("en-US") + " / 12";
 }
 
-export async function renderLeaderboardPage(prisma, category, viewerId, page = 0) {
+export function nextLeaderboardCategory(category) {
+  const keys = Object.keys(LEADERBOARD_CATEGORIES);
+  const index = keys.indexOf(category);
+  return keys[(index + 1 + keys.length) % keys.length];
+}
+
+export async function renderLeaderboardPage(prisma, category, viewerId, page = 0, brandIconUrl = null) {
   if (!Object.hasOwn(LEADERBOARD_CATEGORIES, category)) category = "money";
   const entries = await getLeaderboardEntries(prisma, category);
   const pageCount = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
   const currentPage = Math.min(Math.max(Number.isInteger(page) ? page : 0, 0), pageCount - 1);
   const start = currentPage * PAGE_SIZE;
   const pageEntries = entries.slice(start, start + PAGE_SIZE);
-  const viewerRank = entries.findIndex((entry) => entry.userId === viewerId);
   const config = LEADERBOARD_CATEGORIES[category];
   const lines = pageEntries.length
     ? pageEntries.map((entry, index) => {
         const rank = start + index + 1;
-        const medalPurpose = rank === 1 ? "crown" : rank === 2 ? "badge" : rank === 3 ? "reward-sparkle" : null;
-        const medalFallback = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : "**#" + rank + "**";
-        const medal = medalPurpose ? getServerEmoji(medalPurpose, medalFallback) : medalFallback;
-        const you = entry.userId === viewerId ? " · **you**" : "";
-        return medal + "  <@" + entry.userId + "> " + you + "\n" + "-# " +
-          getServerEmoji(config.emoji, config.fallback) + " " + formatScore(entry.score, category);
+        const scoreIcon = getServerEmoji(config.emoji, config.fallback);
+        const you = entry.userId === viewerId ? "  **YOU**" : "";
+        return "**" + rank + ".**  <@" + entry.userId + ">  —  " +
+          "**" + scoreIcon + " " + formatScore(entry.score, category) + "**" + you;
       })
     : ["No rankings yet. Be the first to make the board."];
-  const container = createPanel({
-    eyebrow: "AVERO / GLOBAL LEADERBOARDS",
-    title: getServerEmoji(config.emoji, config.fallback) + " " + config.label,
-    description: "Rankings are global across Avero, not limited to this server.\n" +
-      (viewerRank >= 0
-        ? "Your position: **#" + (viewerRank + 1) + "** · " + formatScore(entries[viewerRank].score, category)
-        : "Your position: **Unranked**"),
-    sections: [lines.join("\n\n")],
-    footer: "PAGE " + (currentPage + 1) + " / " + pageCount + " • " + entries.length + " ranked members • AVERO",
-    accentColor: THEME.colors.primary
-  });
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId("avero|" + viewerId + "|leaderboard_category")
-      .setPlaceholder("Switch leaderboard")
-      .addOptions(Object.entries(LEADERBOARD_CATEGORIES).map(([value, item]) => ({
-        label: item.label,
-        value,
-        emoji: parseEmoji(getServerEmoji(item.emoji, item.fallback)) ?? undefined,
-        default: value === category
-      })))
-  ));
-  if (pageCount > 1) {
-    container.addActionRowComponents(new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId("avero|" + viewerId + "|leaderboard_page|" + category + ":" + Math.max(0, currentPage - 1))
-        .setLabel("Previous").setStyle(ButtonStyle.Secondary).setDisabled(currentPage === 0),
-      new ButtonBuilder().setCustomId("avero|" + viewerId + "|leaderboard_page|" + category + ":" + Math.min(pageCount - 1, currentPage + 1))
-        .setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(currentPage === pageCount - 1)
-    ));
+
+  const container = new ContainerBuilder().setAccentColor(THEME.colors.primary);
+  const header = new SectionBuilder().addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      "## " + getServerEmoji(config.emoji, config.fallback) + " " + config.label +
+      "\n-# GLOBAL AVERO LEADERBOARD · LIVE RANKINGS"
+    )
+  );
+  if (typeof brandIconUrl === "string" && /^https:\/\/.+/i.test(brandIconUrl)) {
+    header.setThumbnailAccessory(new ThumbnailBuilder().setURL(brandIconUrl));
   }
-  return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
+  container.addSectionComponents(header);
+  container.addSeparatorComponents(
+    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small)
+  );
+  container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(lines.join("\n"))
+  );
+  container.addSeparatorComponents(
+    new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small)
+  );
+  container.addTextDisplayComponents(
+    new TextDisplayBuilder().setContent(
+      "-# PAGE " + (currentPage + 1) + " / " + pageCount +
+      "  ·  " + entries.length + " MEMBERS  ·  " + config.metric.toUpperCase()
+    )
+  );
+
+  const id = "avero|" + viewerId + "|leaderboard_";
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId(id + "prev|" + category + ":" + Math.max(0, currentPage - 1))
+      .setEmoji("◀️")
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(currentPage === 0),
+    new ButtonBuilder()
+      .setCustomId(id + "category")
+      .setEmoji("▦")
+      .setStyle(ButtonStyle.Secondary),
+    new ButtonBuilder()
+      .setCustomId(id + "next|" + category + ":" + Math.min(pageCount - 1, currentPage + 1))
+      .setEmoji("▶️")
+      .setStyle(ButtonStyle.Secondary)
+      .setDisabled(currentPage === pageCount - 1),
+    new ButtonBuilder()
+      .setCustomId(id + "info")
+      .setEmoji("ℹ️")
+      .setStyle(ButtonStyle.Secondary)
+  ));
+  return {
+    flags: MessageFlags.IsComponentsV2,
+    components: [container],
+    allowedMentions: { parse: [] }
+  };
 }
