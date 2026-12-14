@@ -336,14 +336,10 @@ model GameSession {
 
 model ActivityBoardSetting {
   guildId String @id
-  dailyVoiceChannelId String?
-  dailyVoiceMessageId String?
-  dailyChatChannelId String?
-  dailyChatMessageId String?
-  weeklyVoiceChannelId String?
-  weeklyVoiceMessageId String?
-  weeklyChatChannelId String?
-  weeklyChatMessageId String?
+  dailyChannelId String?
+  dailyMessageId String?
+  weeklyChannelId String?
+  weeklyMessageId String?
   rewardRules Json @default("[]")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
