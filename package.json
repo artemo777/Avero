@@ -18,7 +18,8 @@
     "check": "node scripts/check-syntax.js",
     "verify": "npm run check && npm test",
     "db:validate:sqlite": "node --import=dotenv/config scripts/run-sqlite-prisma.js validate",
-    "db:generate:sqlite": "node --import=dotenv/config scripts/run-sqlite-prisma.js generate",\n    "db:sync:sqlite": "node --import=dotenv/config scripts/run-sqlite-prisma.js push",
+    "db:generate:sqlite": "node --import=dotenv/config scripts/run-sqlite-prisma.js generate",
+    "db:sync:sqlite": "node --import=dotenv/config scripts/run-sqlite-prisma.js push",
     "db:migrate:sqlite": "npm run db:generate && npm run db:generate:sqlite && node --import=dotenv/config scripts/migrate-postgres-to-sqlite.js --confirm",
     "assets:import-flaticon": "node scripts/import-flaticon-icons.js",
     "postinstall": "prisma generate"
