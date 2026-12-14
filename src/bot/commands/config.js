@@ -232,7 +232,7 @@ export function buildConfigPanel(settings, guildName) {
     sections: [
       "**SYSTEM STATUS**\nGames: " + (settings.gamesEnabled ? "On" : "Paused") + " · Currency: " + (settings.currencyEnabled ? "On" : "Paused"),
       "**DAILY ECONOMY**\nDaily base: " + settings.dailyReward.toLocaleString("en-US") + " coins · Work range: " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US") + " coins",
-      "**ROLE REWARD BONUSES**\n" + roleBonusCount + " custom role bonus" + (roleBonusCount === 1 ? "" : "es") + " configured. Choose any role and set daily coins and/or gems.",
+      "**ROLE REWARD BONUSES & VOTE LIMITS**\\n" + roleBonusCount + " custom reward/vote rule" + (roleBonusCount === 1 ? "" : "s") + " configured. Set daily rewards and higher reputation limits for roles or individual users.",
       "**SERVER IDENTITY & APPEARANCE**\nName: " + profileName + " · Theme: **" + themeLabel + "**\n" + profileBio
     ],
     sectionButtons: [
