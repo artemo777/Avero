@@ -18,14 +18,14 @@ import {
 
 const PREFIX = "avero-autoresponder|";
 const MATCHES = ["exact", "contains", "starts_with", "ends_with", "attachment", "user_mention", "bot_mention"];
-const RESPONSES = ["text", "embed", "reply", "random", "dm"];
+const RESPONSES = ["text", "embed", "reply", "mention", "random", "dm"];
 const MATCH_LABELS = Object.freeze({
   exact: "Exact phrase", contains: "Contains text", starts_with: "Starts with",
   ends_with: "Ends with", attachment: "Any attachment", user_mention: "Member mention", bot_mention: "Avero mention"
 });
 const RESPONSE_LABELS = Object.freeze({
-  text: "Send a message", embed: "Rich embed", reply: "Reply to the message",
-  random: "Random response", dm: "Send a direct message"
+  text: "Text message", embed: "Rich embed", reply: "Reply to the message",
+  mention: "Mention the member", random: "Random response", dm: "Send a direct message"
 });
 const input = (id, label, value, style = TextInputStyle.Short, required = false, max = 1000) => {
   const field = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(required).setMaxLength(max);
@@ -67,7 +67,8 @@ export function validatePanelRule(data) {
   const responseContent = String(data.responseContent ?? "").trim();
   const trigger = String(data.trigger ?? "").trim();
   if (!name || name.length > 50) throw new RangeError("Rule names must contain 1–50 characters.");
-  if (!responseContent || responseContent.length > 1800) throw new RangeError("Responses must contain 1–1,800 characters.");
+  if (responseContent.length > 1800) throw new RangeError("Response text can contain up to 1,800 characters.");
+  if (!responseContent && !data.mediaAttached) throw new TypeError("Add response text or attach an image, GIF, or video.");
   if (!MATCHES.includes(data.matchType)) throw new TypeError("Choose a supported trigger type from the menu.");
   if (!RESPONSES.includes(data.responseType)) throw new TypeError("Choose a supported response format from the menu.");
   if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) {
@@ -152,7 +153,7 @@ function ruleModal(ruleId, matchType, responseType, rule = null) {
   const contentLabel = responseType === "random" ? "Response variations" : "Response message";
   const contentDescription = responseType === "random"
     ? "Enter 2–10 options separated by ||. Example: Hello! || Welcome back!"
-    : "Markdown + placeholders: {user}, {username}, {server}, {channel}, {member_count}, {bot}.";
+    : "Optional. Markdown + placeholders: {user}, {username}, {server}, {channel}, {member_count}, {bot}.";
   return {
     custom_id: PREFIX + "rule-save|" + ruleId + "|" + matchType + "|" + responseType,
     title: rule ? "Edit autoresponder rule" : "Create autoresponder rule",
@@ -162,7 +163,7 @@ function ruleModal(ruleId, matchType, responseType, rule = null) {
         ? "Required for this trigger. Keep it short and specific."
         : "Not required for the selected attachment or mention trigger.",
         text("trigger", 1, 200, false, rule?.trigger ?? "")),
-      label(contentLabel, contentDescription, text("response", 2, 1800, true, decoded.content)),
+      label(contentLabel, contentDescription, text("response", 2, 1800, false, decoded.content)),
       label("Optional media attachment", "Optional image, GIF, or video up to 8 MB. PNG/JPG/GIF/WEBP/MP4/WEBM/MOV.",
         { type: 19, custom_id: "media", min_values: 0, max_values: 1, required: false, file_types: ["image", "video", ".gif"] })
     ]
@@ -522,12 +523,11 @@ export async function handleAutoresponderPanelModal(i, prisma) {
     const data = {
       name: modalValue(i, "name").trim(),
       trigger: modalValue(i, "trigger").trim(),
-      responseContent: modalValue(i, "response").trim(),
+      responseContent: (findModalComponent(i.components, "response")?.value ?? "").trim(),
       matchType, responseType,
       cooldownSeconds: 2, perUserCooldownSeconds: 5, priority: 0, deleteAfterSeconds: 0,
       caseSensitive: false, stopOnMatch: true, allowedChannelIds: [], ignoredChannelIds: [], allowedRoleIds: [], ignoredRoleIds: []
     };
-    const valid = validatePanelRule(data);
     const current = ruleId === "new" ? null : (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((rule) => rule.id === ruleId);
     if (ruleId !== "new" && !current) throw new Error("That rule no longer exists.");
     if (!current && (await listAutoResponseRules(prisma, i.guildId, { force: true })).length >= 50) {
@@ -539,6 +539,7 @@ export async function handleAutoresponderPanelModal(i, prisma) {
       if (upload) newMedia = await saveAutoResponseUpload(upload);
       const oldMedia = current ? decodeAutoResponseContent(current.responseContent).media : null;
       const media = newMedia ?? oldMedia;
+      const valid = validatePanelRule({ ...data, mediaAttached: Boolean(media) });
       const responseContent = encodeAutoResponseContent(valid.responseContent, media);
       const randomResponses = responseType === "random"
         ? valid.responseContent.split(/\s*\|\|\s*/).filter(Boolean).slice(0, 10)
