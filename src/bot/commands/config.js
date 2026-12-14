@@ -12,6 +12,7 @@ import {
   upsertAutoReactionRolePerk, removeAutoReactionRolePerk, upsertAutoReactionUserPerk, removeAutoReactionUserPerk
 } from "../../db/auto-reaction-repository.js";
 import { normalizeReactionEmoji, resolveSharedCustomEmoji } from "../auto-reactions.js";
+import { SHOP_ITEMS } from "../shop-catalog.js";
 
 const SUPPORT_URL = "https://discord.com/channels/1434292419788017766/1434554043581337601";
 const ROLE_ID_PATTERN = /^\d{17,20}$/;
@@ -225,27 +226,121 @@ async function buildRoleBonusesPanel(prisma, guildId, guildName) {
   }));
 }
 
+
+function liveRewardRule(rules, periodType, metric, position) {
+  return rules.find((rule) => rule.periodType === periodType && rule.metric === metric && rule.position === position) ?? {};
+}
+function liveRewardLabel(rule) {
+  const parts = [];
+  if (rule.roleId) parts.push("<@&" + rule.roleId + ">");
+  if (rule.coins) parts.push(rule.coins.toLocaleString("en-US") + " coins");
+  if (rule.gems) parts.push(rule.gems.toLocaleString("en-US") + " gems");
+  if (rule.itemId) parts.push(SHOP_ITEMS.find((item) => item.id === rule.itemId)?.name ?? rule.itemId);
+  return parts.length ? parts.join(" · ") : "No reward configured";
+}
+async function getLiveBoardSetting(prisma, guildId) {
+  return prisma.activityBoardSetting.upsert({ where: { guildId }, create: { guildId }, update: {} });
+}
+function liveRewardBoardPicker() {
+  const menu = new StringSelectMenuBuilder().setCustomId("avero-config-select|live-reward-board")
+    .setPlaceholder("Choose a leaderboard").addOptions(
+      { label: "Daily · Voice activity", value: "daily:voice", description: "Daily voice-time placements" },
+      { label: "Daily · Chat activity", value: "daily:chat", description: "Daily message placements" },
+      { label: "Weekly · Voice activity", value: "weekly:voice", description: "Weekly voice-time placements" },
+      { label: "Weekly · Chat activity", value: "weekly:chat", description: "Weekly message placements" }
+    );
+  return gamePayload(createGamePanel({
+    title: "Placement reward editor", eyebrow: "AVERO / CONFIG / LIVE BOARDS / REWARDS",
+    description: "Choose the leaderboard you want to configure. Each leaderboard has independent rewards for places 1–10.",
+    sections: ["**DAILY** · Voice + chat reset every 24 hours.", "**WEEKLY** · Voice + chat reset every 7 days.", "**REWARD TYPES** · Server role, coins, gems and one shop item. Reward types can be combined."],
+    selectMenus: [new ActionRowBuilder().addComponents(menu)],
+    buttons: [{ customId: "avero-config|live-reward-back", label: "Back to live boards" }],
+    footer: "CHANGES APPLY TO FUTURE COMPLETED PERIODS • SERVER-SCOPED", separators: true
+  }));
+}
+async function liveRewardPositionPanel(prisma, guildId, periodType, metric, position = 1) {
+  const setting = await getLiveBoardSetting(prisma, guildId);
+  const rules = Array.isArray(setting.rewardRules) ? setting.rewardRules : [];
+  const rule = liveRewardRule(rules, periodType, metric, position);
+  const periodLabel = periodType === "daily" ? "Daily" : "Weekly";
+  const metricLabel = metric === "voice" ? "Voice activity" : "Chat activity";
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId("avero-config-select|live-reward-position|" + periodType + "|" + metric)
+    .setPlaceholder("Choose a placement (1–10)")
+    .addOptions(Array.from({ length: 10 }, (_, index) => ({
+      label: "Place #" + (index + 1), value: String(index + 1),
+      description: liveRewardLabel(liveRewardRule(rules, periodType, metric, index + 1)).slice(0, 100),
+      default: index + 1 === position
+    })));
+  return gamePayload(createGamePanel({
+    title: periodLabel + " " + metricLabel + " rewards",
+    eyebrow: "AVERO / CONFIG / PLACEMENT REWARDS",
+    description: "Configure **" + periodLabel.toLowerCase() + " " + metricLabel.toLowerCase() + " · Place #" + position + "**. Each place is independent; combine a role, currency and an item.",
+    sections: ["**CURRENT REWARD**\n" + liveRewardLabel(rule), "**AVAILABLE REWARDS**\nRole · Coins · Gems · Shop item", "**HOW IT WORKS**\nAvero grants this reward to the member who finishes in this position when the period closes. Each placement is paid once."],
+    selectMenus: [new ActionRowBuilder().addComponents(menu)],
+    buttons: [
+      { customId: "avero-config|live-reward-role|" + periodType + "|" + metric + "|" + position, label: rule.roleId ? "Change role" : "Add role", style: ButtonStyle.Primary },
+      { customId: "avero-config|live-reward-currency|" + periodType + "|" + metric + "|" + position, label: "Set coins & gems" },
+      { customId: "avero-config|live-reward-item|" + periodType + "|" + metric + "|" + position, label: rule.itemId ? "Change item" : "Add shop item" },
+      { customId: "avero-config|live-reward-clear|" + periodType + "|" + metric + "|" + position, label: "Clear this place", style: ButtonStyle.Danger, disabled: !rule.roleId && !rule.coins && !rule.gems && !rule.itemId },
+      { customId: "avero-config|live-reward-boards", label: "Choose another leaderboard" }
+    ],
+    footer: "ONLY THIS PLACEMENT IS EDITED • NO JSON OR ROLE IDS REQUIRED", separators: true
+  }));
+}
+async function liveRewardRolePicker(prisma, guildId, periodType, metric, position) {
+  const setting = await getLiveBoardSetting(prisma, guildId);
+  const rule = liveRewardRule(Array.isArray(setting.rewardRules) ? setting.rewardRules : [], periodType, metric, position);
+  const picker = new RoleSelectMenuBuilder().setCustomId("avero-config-select|live-reward-role|" + periodType + "|" + metric + "|" + position)
+    .setPlaceholder("Choose the role to grant").setMinValues(1).setMaxValues(1);
+  return gamePayload(createGamePanel({
+    title: "Role reward · Place #" + position, eyebrow: "AVERO / CONFIG / PLACEMENT REWARDS",
+    description: "Choose a regular server role. Avero grants it to the winner of this placement when the period closes.",
+    sections: [rule.roleId ? "**CURRENT ROLE** · <@&" + rule.roleId + ">" : "No role is assigned to this placement."],
+    selectMenus: [new ActionRowBuilder().addComponents(picker)],
+    buttons: [{ customId: "avero-config|live-reward-position|" + periodType + "|" + metric + "|" + position, label: "Back to placement" }],
+    footer: "AVERO NEEDS MANAGE ROLES AND A HIGHER ROLE POSITION", separators: true
+  }));
+}
+async function liveRewardItemPicker(prisma, guildId, periodType, metric, position) {
+  const setting = await getLiveBoardSetting(prisma, guildId);
+  const rule = liveRewardRule(Array.isArray(setting.rewardRules) ? setting.rewardRules : [], periodType, metric, position);
+  const items = SHOP_ITEMS.filter((item) => !item.hidden && item.category !== "legacy_badges").slice(0, 25);
+  const menu = new StringSelectMenuBuilder().setCustomId("avero-config-select|live-reward-item|" + periodType + "|" + metric + "|" + position)
+    .setPlaceholder("Choose a shop item").addOptions(items.map((item) => ({
+      label: item.name.slice(0, 100), value: item.id,
+      description: (item.rarity + " · " + item.currency + " shop item").slice(0, 100),
+      default: item.id === rule.itemId
+    })));
+  return gamePayload(createGamePanel({
+    title: "Item reward · Place #" + position, eyebrow: "AVERO / CONFIG / PLACEMENT REWARDS",
+    description: "Choose an item from Avero's visible shop catalogue. Winners receive it directly in their collection without paying.",
+    sections: [rule.itemId ? "**CURRENT ITEM** · " + (SHOP_ITEMS.find((item) => item.id === rule.itemId)?.name ?? rule.itemId) : "No item is assigned to this placement."],
+    selectMenus: [new ActionRowBuilder().addComponents(menu)],
+    buttons: [{ customId: "avero-config|live-reward-position|" + periodType + "|" + metric + "|" + position, label: "Back to placement" }],
+    footer: "SHOP ITEM AWARDED ONCE PER COMPLETED PERIOD", separators: true
+  }));
+}
 async function buildLiveLeaderboardPanel(prisma, guildId) {
-  const setting = await prisma.activityBoardSetting.upsert({ where: { guildId }, create: { guildId }, update: {} });
+  const setting = await getLiveBoardSetting(prisma, guildId);
   const labels = [["daily", "Daily activity"], ["weekly", "Weekly activity"]];
   const sections = labels.map(([key, label]) => {
     const channelId = setting[key + "ChannelId"];
     return "**" + label + "** · " + (channelId ? "<#" + channelId + ">" : "Not configured");
   });
   const rules = Array.isArray(setting.rewardRules) ? setting.rewardRules : [];
+  const configured = rules.filter((rule) => rule.enabled !== false && (rule.roleId || rule.coins || rule.gems || rule.itemId)).length;
   return gamePayload(createGamePanel({
-    title: "Live activity leaderboards",
-    eyebrow: "AVERO / CONFIG / LIVE BOARDS",
+    title: "Live activity leaderboards", eyebrow: "AVERO / CONFIG / LIVE BOARDS",
     description: "Two combined live boards: daily voice + chat and weekly voice + chat. Daily periods roll every 24 hours; weekly periods roll every 7 days. Each configured board is edited in place every 5 minutes.",
-    sections: [...sections, "**PLACEMENT REWARDS**\n" + rules.length + " custom reward rules saved. Reward configuration supports places 1–10."],
+    sections: [...sections, "**PLACEMENT REWARDS**\n" + configured + " of 40 placements have rewards configured. Assign roles, coins, gems and shop items independently to each place."],
     buttons: [
       { customId: "avero-config|live-channel|daily", label: "Daily board channel" },
       { customId: "avero-config|live-channel|weekly", label: "Weekly board channel" },
-      { customId: "avero-config|live-rewards", label: "Configure top 10 rewards", style: ButtonStyle.Primary },
+      { customId: "avero-config|live-rewards", label: "Open reward editor", style: ButtonStyle.Primary },
       { customId: "avero-config|live-back", label: "Back to settings", style: ButtonStyle.Secondary }
     ],
-    footer: "SERVER-SCOPED • NON-PINGING NAMES • 5-MINUTE REFRESH",
-    separators: true
+    footer: "SERVER-SCOPED • NON-PINGING NAMES • 5-MINUTE REFRESH", separators: true
   }));
 }
 
@@ -363,12 +458,42 @@ export async function handleConfigButton(interaction, prisma) {
     await interaction.reply({ content: "Select the text channel where Avero should maintain the " + key + " combined voice + chat leaderboard.", components: [liveBoardChannelSelectRow("avero-config-select|live-channel|" + key, "Choose leaderboard channel")], flags: MessageFlags.Ephemeral });
     return true;
   }
-  if (action === "live-rewards") {
-    const setting = await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId }, update: {} });
-    const modal = new ModalBuilder().setCustomId("avero-config-modal|live-rewards").setTitle("Top 10 placement rewards");
-    const field = new TextInputBuilder().setCustomId("rules").setLabel("JSON reward rules (max 4000 chars)").setPlaceholder('[{"periodType":"daily","metric":"voice","position":1,"roleId":"ROLE_ID","coins":500,"gems":10}]').setStyle(TextInputStyle.Paragraph).setRequired(false).setMaxLength(4000).setValue(JSON.stringify(Array.isArray(setting.rewardRules) ? setting.rewardRules : []).slice(0, 4000));
-    modal.addComponents(new ActionRowBuilder().addComponents(field));
+  if (action === "live-rewards" || action === "live-reward-boards") {
+    await interaction.deferUpdate();
+    await interaction.editReply(liveRewardBoardPicker());
+    return true;
+  }
+  if (action === "live-reward-position" || action === "live-reward-role" || action === "live-reward-item") {
+    const [, , periodType, metric, position] = parts;
+    await interaction.deferUpdate();
+    const panel = action === "live-reward-role"
+      ? await liveRewardRolePicker(prisma, interaction.guildId, periodType, metric, Number(position))
+      : action === "live-reward-item"
+        ? await liveRewardItemPicker(prisma, interaction.guildId, periodType, metric, Number(position))
+        : await liveRewardPositionPanel(prisma, interaction.guildId, periodType, metric, Number(position));
+    await interaction.editReply(panel);
+    return true;
+  }
+  if (action === "live-reward-currency") {
+    const [, , periodType, metric, position] = parts;
+    const setting = await getLiveBoardSetting(prisma, interaction.guildId);
+    const rule = liveRewardRule(Array.isArray(setting.rewardRules) ? setting.rewardRules : [], periodType, metric, Number(position));
+    const modal = new ModalBuilder().setCustomId("avero-config-modal|live-reward-currency|" + periodType + "|" + metric + "|" + position).setTitle("Currency · Place #" + position);
+    modal.addComponents(
+      textInput("coins", "Coins to award (0–1000000)", rule.coins ?? 0, { required: true, maxLength: 10 }),
+      textInput("gems", "Gems to award (0–1000000)", rule.gems ?? 0, { required: true, maxLength: 10 })
+    );
     await interaction.showModal(modal);
+    return true;
+  }
+  if (action === "live-reward-clear") {
+    const [, , periodType, metric, position] = parts;
+    await interaction.deferUpdate();
+    const setting = await getLiveBoardSetting(prisma, interaction.guildId);
+    const rules = (Array.isArray(setting.rewardRules) ? setting.rewardRules : []).filter((rule) =>
+      !(rule.periodType === periodType && rule.metric === metric && rule.position === Number(position)));
+    await prisma.activityBoardSetting.update({ where: { guildId: interaction.guildId }, data: { rewardRules: rules } });
+    await interaction.editReply(await liveRewardPositionPanel(prisma, interaction.guildId, periodType, metric, Number(position)));
     return true;
   }
   if (action === "role-bonuses") {
