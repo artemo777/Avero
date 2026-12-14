@@ -14,6 +14,7 @@ import { handleMoneyRequestButton } from "./bot/ask-ui.js";
 import { handleAutoReactionMessage } from "./bot/auto-reactions.js";
 import { handleAutoResponseMessage } from "./bot/autoresponder/engine.js";
 import { handleMemberMessageMilestone } from "./bot/autoresponder/milestones.js";
+import { registerLiveLeaderboardEvents, startLiveLeaderboards } from "./bot/live-leaderboards.js";
 import { handleAutoresponderPanelButton, handleAutoresponderPanelSelect, handleAutoresponderPanelModal } from "./bot/autoresponder/panel.js";
 import { handleProfileBioModal, showProfileBioModal } from "./bot/commands/profile.js";
 import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
@@ -65,7 +66,7 @@ async function refreshAveroServerEmojis(client) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates]
 });
 
 client.once(Events.ClientReady, async (readyClient) => {
@@ -84,6 +85,8 @@ client.once(Events.ClientReady, async (readyClient) => {
   guildSettingsWarmup = warmGuildSettingsCache(getPrismaClient(), readyClient.guilds.cache.keys())
     .catch((error) => console.error("Guild settings warm-up failed:", error));
   serverEmojiRefresh = refreshAveroServerEmojis(readyClient);
+  registerLiveLeaderboardEvents(readyClient, getPrismaClient(), log);
+  startLiveLeaderboards(readyClient, getPrismaClient(), log);
   await Promise.all([serverEmojiRefresh, guildSettingsWarmup]);
 });
 
