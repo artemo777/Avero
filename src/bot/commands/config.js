@@ -227,10 +227,7 @@ async function buildRoleBonusesPanel(prisma, guildId, guildName) {
 
 async function buildLiveLeaderboardPanel(prisma, guildId) {
   const setting = await prisma.activityBoardSetting.upsert({ where: { guildId }, create: { guildId }, update: {} });
-  const labels = [
-    ["dailyVoice", "Daily voice"], ["dailyChat", "Daily chat"],
-    ["weeklyVoice", "Weekly voice"], ["weeklyChat", "Weekly chat"]
-  ];
+  const labels = [["daily", "Daily activity"], ["weekly", "Weekly activity"]];
   const sections = labels.map(([key, label]) => {
     const channelId = setting[key + "ChannelId"];
     return "**" + label + "** · " + (channelId ? "<#" + channelId + ">" : "Not configured");
@@ -242,10 +239,8 @@ async function buildLiveLeaderboardPanel(prisma, guildId) {
     description: "Four independent live boards. Daily periods roll every 24 hours; weekly periods roll every 7 days. Each configured board is edited in place every 5 minutes.",
     sections: [...sections, "**PLACEMENT REWARDS**\n" + rules.length + " custom reward rules saved. Reward configuration supports places 1–10."],
     buttons: [
-      { customId: "avero-config|live-channel|dailyVoice", label: "Daily voice channel" },
-      { customId: "avero-config|live-channel|dailyChat", label: "Daily chat channel" },
-      { customId: "avero-config|live-channel|weeklyVoice", label: "Weekly voice channel" },
-      { customId: "avero-config|live-channel|weeklyChat", label: "Weekly chat channel" },
+      { customId: "avero-config|live-channel|daily", label: "Daily board channel" },
+      { customId: "avero-config|live-channel|weekly", label: "Weekly board channel" },
       { customId: "avero-config|live-rewards", label: "Configure top 10 rewards", style: ButtonStyle.Primary },
       { customId: "avero-config|live-back", label: "Back to settings", style: ButtonStyle.Secondary }
     ],
@@ -364,7 +359,7 @@ export async function handleConfigButton(interaction, prisma) {
   }
   if (action === "live-channel") {
     const key = value;
-    if (!["dailyVoice", "dailyChat", "weeklyVoice", "weeklyChat"].includes(key)) { await interaction.reply({ content: "Invalid leaderboard selection.", flags: MessageFlags.Ephemeral }); return true; }
+    if (!["daily", "weekly"].includes(key)) { await interaction.reply({ content: "Invalid leaderboard selection.", flags: MessageFlags.Ephemeral }); return true; }
     await interaction.reply({ content: "Select the text channel where Avero should maintain the " + key + " leaderboard.", components: [liveBoardChannelSelectRow("avero-config-select|live-channel|" + key, "Choose leaderboard channel")], flags: MessageFlags.Ephemeral });
     return true;
   }
