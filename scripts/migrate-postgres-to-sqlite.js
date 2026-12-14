@@ -31,7 +31,8 @@ const MODELS = [
   "activityBoardSetting",
   "activityStat",
   "activityMessageReceipt",
-  "activityVoiceSession"
+  "activityVoiceSession",
+  "activityRewardClaim"
 ];
 
 const BATCH_SIZE = 20;
