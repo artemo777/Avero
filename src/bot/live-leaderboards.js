@@ -144,7 +144,69 @@ async function renderBoard(client, prisma, guildId, periodType, metric) {
   };
 }
 
-async function refreshOneBoard(client, prisma, setting, periodType, metric) {
+
+async function deliverPeriodRewards(client, prisma, setting, periodType, metric) {
+  const period = getLivePeriod(Date.now(), periodType);
+  const completedKey = String(period.start.getTime() - PERIODS[periodType]);
+  const rules = Array.isArray(setting.rewardRules) ? setting.rewardRules : [];
+  const matching = rules.filter((rule) => rule.enabled !== false && rule.periodType === periodType && rule.metric === metric);
+  if (!matching.length) return;
+  const rows = await prisma.activityStat.findMany({
+    where: { guildId: setting.guildId, periodType, periodKey: completedKey,
+      ...(metric === "voice" ? { voiceSeconds: { gt: 0 } } : { messages: { gt: 0 } }) },
+    orderBy: metric === "voice"
+      ? [{ voiceSeconds: "desc" }, { userId: "asc" }]
+      : [{ messages: "desc" }, { userId: "asc" }],
+    take: 10
+  });
+  const guild = client.guilds.cache.get(setting.guildId) || await client.guilds.fetch(setting.guildId).catch(() => null);
+  for (const rule of matching) {
+    const winner = rows[rule.position - 1];
+    if (!winner) continue;
+    const claimId = [setting.guildId, periodType, completedKey, metric, rule.position].join(":");
+    let claim = await prisma.activityRewardClaim.findUnique({
+      where: { guildId_periodType_periodKey_metric_position: {
+        guildId: setting.guildId, periodType, periodKey: completedKey, metric, position: rule.position
+      } }
+    });
+    if (!claim) {
+      try {
+        claim = await prisma.activityRewardClaim.create({ data: {
+          id: claimId, guildId: setting.guildId, periodType, periodKey: completedKey,
+          metric, position: rule.position, userId: winner.userId, roleId: rule.roleId || null,
+          coins: rule.coins || 0, gems: rule.gems || 0,
+          currencyGranted: !(rule.coins || rule.gems), roleGranted: !rule.roleId
+        } });
+      } catch (error) {
+        if (error?.code !== "P2002") throw error;
+        claim = await prisma.activityRewardClaim.findUnique({ where: { guildId_periodType_periodKey_metric_position: {
+          guildId: setting.guildId, periodType, periodKey: completedKey, metric, position: rule.position
+        } } });
+      }
+    }
+    if (!claim || claim.userId !== winner.userId) continue;
+    if (!claim.currencyGranted) {
+      await prisma.$transaction(async (tx) => {
+        await tx.currencyAccount.upsert({
+          where: { guildId_userId: { guildId: setting.guildId, userId: claim.userId } },
+          create: { guildId: setting.guildId, userId: claim.userId, balance: claim.coins, gemBalance: claim.gems },
+          update: { balance: { increment: claim.coins }, gemBalance: { increment: claim.gems } }
+        });
+        await tx.activityRewardClaim.update({ where: { id: claim.id }, data: { currencyGranted: true } });
+      });
+      claim.currencyGranted = true;
+    }
+    if (!claim.roleGranted) {
+      const member = guild ? await guild.members.fetch(claim.userId).catch(() => null) : null;
+      const role = guild && claim.roleId ? await guild.roles.fetch(claim.roleId).catch(() => null) : null;
+      if (member && role && !role.managed && role.id !== guild.id) {
+        await member.roles.add(role, "Avero live leaderboard placement reward");
+        await prisma.activityRewardClaim.update({ where: { id: claim.id }, data: { roleGranted: true } });
+      }
+    }
+  }
+}
+\nasync function refreshOneBoard(client, prisma, setting, periodType, metric) {
   const key = periodType + metric[0].toUpperCase() + metric.slice(1);
   const channelId = setting[key + "ChannelId"];
   if (!channelId) return;
