@@ -260,10 +260,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await interaction.deferUpdate();
         const prisma = getPrismaClient();
         if (action === "leaderboard_category") {
-          const currentCategory = interaction.message.components?.[0]?.components?.[0]?.content
-            ? Object.keys(LEADERBOARD_CATEGORIES).find((key) => interaction.message.components[0].components[0].content.includes(LEADERBOARD_CATEGORIES[key].label))
-            : "money";
-          const category = nextLeaderboardCategory(currentCategory ?? "money");
+          const currentCategory = interaction.customId.split("|")[3] ?? "money";
+          const category = nextLeaderboardCategory(currentCategory);
           await interaction.editReply(await renderLeaderboardPage(
             prisma, category, ownerId, 0, interaction.client.user.displayAvatarURL({ size: 128 })
           ));
