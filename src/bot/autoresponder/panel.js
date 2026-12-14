@@ -175,8 +175,7 @@ function advancedRuleModal(rule) {
     input("cooldown", "Global cooldown seconds (0 = off)", rule.cooldownSeconds, TextInputStyle.Short, true, 6),
     input("user_cooldown", "Per-member cooldown seconds (0 = off)", rule.perUserCooldownSeconds, TextInputStyle.Short, true, 6),
     input("priority", "Priority (-100 to 100)", rule.priority, TextInputStyle.Short, true, 4),
-    input("delete_after", "Auto-delete reply seconds (0 = off)", rule.deleteAfterSeconds, TextInputStyle.Short, true, 6),
-    input("behavior", "case_sensitive=true; stop_on_match=true", "case_sensitive=" + rule.caseSensitive + "; stop_on_match=" + rule.stopOnMatch, TextInputStyle.Short, true, 100)
+    input("delete_after", "Auto-delete reply seconds (0 = off)", rule.deleteAfterSeconds, TextInputStyle.Short, true, 6)
   );
   return modal;
 }
@@ -220,6 +219,31 @@ function ruleActionsPanel(rule) {
   return panel("Rule settings", ruleSummary(rule) + "\n\nChoose one action below. Advanced settings are optional; the default rule works without changing them.", [],
     [{ customId: PREFIX + "manage", label: "Back to rules", style: ButtonStyle.Secondary }],
     [selectMenu(PREFIX + "rule-do|" + rule.id, "Choose an action", options)]);
+}
+function advancedSettingsPanel(rule) {
+  const caseOptions = [
+    { label: "Ignore capitalization", value: "false", default: !rule.caseSensitive },
+    { label: "Match capitalization exactly", value: "true", default: rule.caseSensitive }
+  ];
+  const flowOptions = [
+    { label: "Stop after this rule matches", value: "true", default: rule.stopOnMatch },
+    { label: "Continue checking later rules", value: "false", default: !rule.stopOnMatch }
+  ];
+  return panel("Advanced settings", "**" + rule.name + "**\nOptional behavior controls. Your basic trigger and response keep working with the defaults.",
+    [
+      "**Timing and order**\nGlobal cooldown: " + rule.cooldownSeconds + "s · Per-member cooldown: " + rule.perUserCooldownSeconds +
+      "s · Priority: " + rule.priority + " · Auto-delete: " + rule.deleteAfterSeconds + "s",
+      "**Match behavior**\nCase-sensitive: " + (rule.caseSensitive ? "On" : "Off") +
+      " · Stop after match: " + (rule.stopOnMatch ? "On" : "Off")
+    ],
+    [
+      { customId: PREFIX + "advanced-edit|" + rule.id, label: "Edit timing and priority", style: ButtonStyle.Primary },
+      { customId: PREFIX + "rule-action-back|" + rule.id, label: "Back to rule", style: ButtonStyle.Secondary }
+    ],
+    [
+      selectMenu(PREFIX + "advanced-toggle|" + rule.id + "|caseSensitive", "Capitalization", caseOptions),
+      selectMenu(PREFIX + "advanced-toggle|" + rule.id + "|stopOnMatch", "Rule order", flowOptions)
+    ]);
 }
 function ruleFiltersPanel(rule) {
   const names = [
@@ -307,6 +331,13 @@ export async function handleAutoresponderPanelButton(i, prisma) {
     await i.editReply(await buildAutoresponderPanel(prisma, i.guildId, i.guild.name));
     return true;
   }
+  if (action === "advanced-edit") {
+    const ruleId = i.customId.slice(PREFIX.length).split("|")[1];
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
+    if (!rule) throw new Error("That rule no longer exists.");
+    await i.showModal(advancedRuleModal(rule));
+    return true;
+  }
   if (action === "rule-action-back") {
     const ruleId = i.customId.slice(PREFIX.length).split("|")[1];
     const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
@@ -379,7 +410,7 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
       return true;
     }
     if (selected === "advanced") {
-      await i.showModal(advancedRuleModal(rule));
+      await i.editReply(advancedSettingsPanel(rule));
       return true;
     }
     if (selected === "filters") {
@@ -408,6 +439,19 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
     const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === parts[1]);
     if (!rule) throw new Error("That rule no longer exists.");
     await i.editReply(ruleActionsPanel(rule));
+    return true;
+  }
+  if (kind === "advanced-toggle") {
+    const ruleId = parts[1];
+    const field = parts[2];
+    if (!["caseSensitive", "stopOnMatch"].includes(field) || !["true", "false"].includes(selected)) {
+      throw new TypeError("Choose a valid advanced setting.");
+    }
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
+    if (!rule) throw new Error("That rule no longer exists.");
+    const value = selected === "true";
+    await updateAutoResponseRule(prisma, i.guildId, ruleId, { [field]: value });
+    await i.editReply(advancedSettingsPanel({ ...rule, [field]: value }));
     return true;
   }
   if (kind === "filter") {
@@ -539,17 +583,11 @@ export async function handleAutoresponderPanelModal(i, prisma) {
       if (!Number.isSafeInteger(value) || value < min || value > max) throw new RangeError(field + " is outside its allowed range.");
       return value;
     };
-    const behavior = i.fields.getTextInputValue("behavior").toLowerCase();
-    const caseMatch = behavior.match(/case_sensitive\s*=\s*(true|false)/);
-    const stopMatch = behavior.match(/stop_on_match\s*=\s*(true|false)/);
-    if (!caseMatch || !stopMatch) throw new TypeError("Behavior must include case_sensitive=true/false and stop_on_match=true/false.");
     await updateAutoResponseRule(prisma, i.guildId, id, {
       cooldownSeconds: number("cooldown", 0, 86400),
       perUserCooldownSeconds: number("user_cooldown", 0, 86400),
       priority: number("priority", -100, 100),
-      deleteAfterSeconds: number("delete_after", 0, 86400),
-      caseSensitive: caseMatch[1] === "true",
-      stopOnMatch: stopMatch[1] === "true"
+      deleteAfterSeconds: number("delete_after", 0, 86400)
     });
     await i.reply({ content: "Saved advanced settings for **" + current.name + "**.", flags: MessageFlags.Ephemeral });
     return true;
