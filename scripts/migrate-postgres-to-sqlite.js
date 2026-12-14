@@ -27,7 +27,11 @@ const MODELS = [
   "reputationCooldown",
   "adminEconomyAudit",
   "aiMemory",
-  "gameSession"
+  "gameSession",
+  "activityBoardSetting",
+  "activityStat",
+  "activityMessageReceipt",
+  "activityVoiceSession"
 ];
 
 const BATCH_SIZE = 20;
