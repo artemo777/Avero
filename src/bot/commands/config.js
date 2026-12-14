@@ -243,19 +243,33 @@ async function getLiveBoardSetting(prisma, guildId) {
 }
 function liveRewardBoardPicker() {
   const menu = new StringSelectMenuBuilder().setCustomId("avero-config-select|live-reward-board")
-    .setPlaceholder("Choose a leaderboard").addOptions(
-      { label: "Daily · Voice activity", value: "daily:voice", description: "Daily voice-time placements" },
-      { label: "Daily · Chat activity", value: "daily:chat", description: "Daily message placements" },
-      { label: "Weekly · Voice activity", value: "weekly:voice", description: "Weekly voice-time placements" },
-      { label: "Weekly · Chat activity", value: "weekly:chat", description: "Weekly message placements" }
+    .setPlaceholder("Choose one of the two live boards").addOptions(
+      { label: "Daily Activity Leaderboard", value: "daily", description: "Combined daily voice + chat board" },
+      { label: "Weekly Activity Leaderboard", value: "weekly", description: "Combined weekly voice + chat board" }
     );
   return gamePayload(createGamePanel({
     title: "Placement reward editor", eyebrow: "AVERO / CONFIG / LIVE BOARDS / REWARDS",
-    description: "Choose the leaderboard you want to configure. Each leaderboard has independent rewards for places 1–10.",
-    sections: ["**DAILY** · Voice + chat reset every 24 hours.", "**WEEKLY** · Voice + chat reset every 7 days.", "**REWARD TYPES** · Server role, coins, gems and one shop item. Reward types can be combined."],
+    description: "Choose one of the two live boards. Each board contains both voice and chat rankings.",
+    sections: ["**DAILY ACTIVITY** · One board with Voice + Chat. Resets every 24 hours.", "**WEEKLY ACTIVITY** · One board with Voice + Chat. Resets every 7 days.", "**REWARD TYPES** · Configure role, coins, gems and a shop item independently for each metric and place (1–10)."],
     selectMenus: [new ActionRowBuilder().addComponents(menu)],
     buttons: [{ customId: "avero-config|live-reward-boards", label: "Back to live boards" }],
-    footer: "CHANGES APPLY TO FUTURE COMPLETED PERIODS • SERVER-SCOPED", separators: true
+    footer: "TWO LIVE BOARDS TOTAL • CHANGES APPLY TO FUTURE COMPLETED PERIODS", separators: true
+  }));
+}
+function liveRewardMetricPicker(periodType) {
+  const periodLabel = periodType === "daily" ? "Daily" : "Weekly";
+  const menu = new StringSelectMenuBuilder().setCustomId("avero-config-select|live-reward-metric|" + periodType)
+    .setPlaceholder("Choose a section inside this board").addOptions(
+      { label: "Voice activity", value: "voice", description: periodLabel + " voice-time Top 10 rewards" },
+      { label: "Chat activity", value: "chat", description: periodLabel + " chat Top 10 rewards" }
+    );
+  return gamePayload(createGamePanel({
+    title: periodLabel + " Activity Leaderboard", eyebrow: "AVERO / CONFIG / PLACEMENT REWARDS",
+    description: "This is one combined " + periodLabel.toLowerCase() + " board. Choose which section's placements you want to configure.",
+    sections: ["**VOICE ACTIVITY** · Top 10 voice-time rankings.", "**CHAT ACTIVITY** · Top 10 message rankings.", "Each section has its own rewards for places 1–10."],
+    selectMenus: [new ActionRowBuilder().addComponents(menu)],
+    buttons: [{ customId: "avero-config|live-reward-boards", label: "Choose other board" }],
+    footer: "TWO LIVE BOARDS TOTAL • VOICE + CHAT IN EACH", separators: true
   }));
 }
 async function liveRewardPositionPanel(prisma, guildId, periodType, metric, position = 1) {
@@ -764,9 +778,17 @@ export async function handleConfigSelect(interaction, prisma) {
   const parts = interaction.customId.split("|");
   const [, action, extra, metric, positionRaw] = parts;
   if (action === "live-reward-board") {
-    const [periodType, selectedMetric] = (interaction.values?.[0] || "").split(":");
+    const periodType = interaction.values?.[0];
+    if (!["daily", "weekly"].includes(periodType)) {
+      await interaction.reply({ content: "Choose one of the two live boards.", flags: MessageFlags.Ephemeral }); return true;
+    }
+    await interaction.update(liveRewardMetricPicker(periodType)); return true;
+  }
+  if (action === "live-reward-metric") {
+    const periodType = extra;
+    const selectedMetric = interaction.values?.[0];
     if (!["daily", "weekly"].includes(periodType) || !["voice", "chat"].includes(selectedMetric)) {
-      await interaction.reply({ content: "Choose a valid leaderboard.", flags: MessageFlags.Ephemeral }); return true;
+      await interaction.reply({ content: "Choose a valid board section.", flags: MessageFlags.Ephemeral }); return true;
     }
     await interaction.update(await liveRewardPositionPanel(prisma, interaction.guildId, periodType, selectedMetric, 1)); return true;
   }
