@@ -189,7 +189,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     if (interaction.isButton() && interaction.customId.startsWith("avero-autoresponder|")) {
       try {
         const action = interaction.customId.slice("avero-autoresponder|".length).split("|")[0];
-        const opensModal = action === "milestone-add";
+        const opensModal = action === "milestone-add" || action === "advanced-edit";
         const componentInteraction = opensModal || action === "refresh"
           ? interaction
           : await acknowledgeComponentUpdate(interaction);
@@ -208,7 +208,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
         const [, kind] = interaction.customId.slice("avero-autoresponder|".length).split("|");
         const selected = interaction.values?.[0];
         const opensModal = kind === "rule-response" ||
-          (kind === "rule-do" && selected === "advanced") ||
           (kind === "milestone-do" && selected === "edit");
         const componentInteraction = opensModal
           ? interaction
