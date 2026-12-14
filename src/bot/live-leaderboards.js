@@ -5,7 +5,6 @@ const WEEK_MS = 7 * DAY_MS;
 const REFRESH_MS = 5 * 60 * 1000;
 const PERIODS = Object.freeze({ daily: DAY_MS, weekly: WEEK_MS });
 const settlingSessions = new Set();
-const settlingSessions = new Set();
 
 export function getLivePeriod(now = Date.now(), periodType = "daily") {
   const duration = PERIODS[periodType];
