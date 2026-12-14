@@ -256,9 +256,10 @@ async function deliverPeriodRewards(client, prisma, setting, periodType, metric)
           data: { itemGranted: true }
         });
         if (reserved.count !== 1) return;
-        await tx.currencyPurchase.createMany({
-          data: [{ guildId: setting.guildId, userId: claim.userId, itemId: claim.itemId }],
-          skipDuplicates: true
+        await tx.currencyPurchase.upsert({
+          where: { guildId_userId_itemId: { guildId: setting.guildId, userId: claim.userId, itemId: claim.itemId } },
+          create: { guildId: setting.guildId, userId: claim.userId, itemId: claim.itemId },
+          update: {}
         });
       });
       claim.itemGranted = true;
