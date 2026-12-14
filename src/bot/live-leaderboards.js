@@ -49,36 +49,43 @@ async function settleVoiceSession(prisma, session, now = Date.now()) {
   if (!elapsed) return;
   // Split a long session at daily/weekly UTC period boundaries so time is never
   // assigned to the wrong period when the bot was paused or a timer was delayed.
-  let cursor = last;
-  while (cursor < now) {
-    const day = getLivePeriod(cursor, "daily");
-    const week = getLivePeriod(cursor, "weekly");
-    const boundary = Math.min(day.end.getTime(), week.end.getTime(), now);
-    const seconds = Math.max(0, Math.floor((boundary - cursor) / 1000));
-    if (seconds) {
-      await incrementStat(prisma, session.guildId, session.userId, "daily", day.key, "voiceSeconds", seconds);
-      await incrementStat(prisma, session.guildId, session.userId, "weekly", week.key, "voiceSeconds", seconds);
+  await prisma.$transaction(async (tx) => {
+    let cursor = last;
+    while (cursor < now) {
+      const day = getLivePeriod(cursor, "daily");
+      const week = getLivePeriod(cursor, "weekly");
+      const boundary = Math.min(day.end.getTime(), week.end.getTime(), now);
+      const seconds = Math.max(0, Math.floor((boundary - cursor) / 1000));
+      if (seconds) {
+        await incrementStat(tx, session.guildId, session.userId, "daily", day.key, "voiceSeconds", seconds);
+        await incrementStat(tx, session.guildId, session.userId, "weekly", week.key, "voiceSeconds", seconds);
+      }
+      cursor = boundary;
     }
-    cursor = boundary;
-  }
-  await prisma.activityVoiceSession.update({
-    where: { id: session.id },
-    data: { lastSettledAt: new Date(now) }
+    await tx.activityVoiceSession.update({
+      where: { id: session.id },
+      data: { lastSettledAt: new Date(now) }
+    });
   });
 }
 
 export async function recordLiveMessage(message, prisma) {
   if (!message.guildId || message.author?.bot || message.webhookId) return false;
   try {
-    await prisma.activityMessageReceipt.create({
-      data: { messageId: message.id, guildId: message.guildId, userId: message.author.id }
+    await prisma.$transaction(async (tx) => {
+      await tx.activityMessageReceipt.create({
+        data: { messageId: message.id, guildId: message.guildId, userId: message.author.id }
+      });
+      for (const periodType of Object.keys(PERIODS)) {
+        const period = getLivePeriod(Date.now(), periodType);
+        await incrementStat(tx, message.guildId, message.author.id, periodType, period.key, "messages", 1);
+      }
     });
+    return true;
   } catch (error) {
     if (error?.code === "P2002") return false;
     throw error;
   }
-  await addActivity(prisma, message.guildId, message.author.id, "messages", 1);
-  return true;
 }
 
 export async function handleLiveVoiceState(oldState, newState, prisma) {
