@@ -139,7 +139,8 @@ test("reputation panel buttons use the dedicated animated Avero emojis", async (
   const buttons = replies[0].components[0].components.map((button) => button.toJSON());
   assert.equal(buttons[0].emoji.id, "15730000000000001");
   assert.equal(buttons[1].emoji.id, "15730000000000002");
-  assert.equal(buttons[2].emoji.id, "15730000000000003");
-  assert.equal(buttons.every((button) => button.emoji.animated), true);
+  assert.equal(buttons[2].emoji.name, "🕘");
+  assert.equal(buttons[0].emoji.animated, true);
+  assert.equal(buttons[1].emoji.animated, true);
   setServerEmojis([]);
 });
