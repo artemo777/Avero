@@ -332,3 +332,70 @@ model GameSession {
   @@index([guildId, userId, status])
   @@index([expiresAt])
 }
+
+
+model ActivityBoardSetting {
+  guildId String @id
+  dailyChannelId String?
+  dailyMessageId String?
+  weeklyChannelId String?
+  weeklyMessageId String?
+  rewardRules Json @default("[]")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ActivityStat {
+  id String @id
+  guildId String
+  userId String
+  periodType String
+  periodKey String
+  messages Int @default(0)
+  voiceSeconds Int @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, userId, periodType, periodKey])
+  @@index([guildId, periodType, periodKey])
+}
+
+model ActivityMessageReceipt {
+  messageId String @id
+  guildId String
+  userId String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model ActivityVoiceSession {
+  id String @id
+  guildId String
+  userId String
+  channelId String
+  lastSettledAt DateTime @default(now())
+
+  @@unique([guildId, userId])
+}
+
+
+model ActivityRewardClaim {
+  id String @id
+  guildId String
+  periodType String
+  periodKey String
+  metric String
+  position Int
+  userId String
+  roleId String?
+  coins Int @default(0)
+  gems Int @default(0)
+  currencyGranted Boolean @default(false)
+  roleGranted Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, periodType, periodKey, metric, position])
+  @@index([guildId, periodType, periodKey])
+}

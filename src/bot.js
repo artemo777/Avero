@@ -14,6 +14,7 @@ import { handleMoneyRequestButton } from "./bot/ask-ui.js";
 import { handleAutoReactionMessage } from "./bot/auto-reactions.js";
 import { handleAutoResponseMessage } from "./bot/autoresponder/engine.js";
 import { handleMemberMessageMilestone } from "./bot/autoresponder/milestones.js";
+import { registerLiveLeaderboardEvents, startLiveLeaderboards } from "./bot/live-leaderboards.js";
 import { handleAutoresponderPanelButton, handleAutoresponderPanelSelect, handleAutoresponderPanelModal } from "./bot/autoresponder/panel.js";
 import { handleProfileBioModal, showProfileBioModal } from "./bot/commands/profile.js";
 import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
@@ -48,6 +49,7 @@ try {
   process.exit(1);
 }
 let serverEmojiRefresh = Promise.resolve();
+let stopLiveLeaderboards = null;
 let guildSettingsWarmup = Promise.resolve();
 const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
 const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks"]);
@@ -65,7 +67,7 @@ async function refreshAveroServerEmojis(client) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates]
 });
 
 client.once(Events.ClientReady, async (readyClient) => {
@@ -84,6 +86,10 @@ client.once(Events.ClientReady, async (readyClient) => {
   guildSettingsWarmup = warmGuildSettingsCache(getPrismaClient(), readyClient.guilds.cache.keys())
     .catch((error) => console.error("Guild settings warm-up failed:", error));
   serverEmojiRefresh = refreshAveroServerEmojis(readyClient);
+  // Recover persisted voice sessions before attaching live listeners. This
+  // prevents startup cleanup from racing a just-joined member's voice event.
+  stopLiveLeaderboards = await startLiveLeaderboards(readyClient, getPrismaClient(), log);
+  registerLiveLeaderboardEvents(readyClient, getPrismaClient(), log);
   await Promise.all([serverEmojiRefresh, guildSettingsWarmup]);
 });
 
@@ -440,6 +446,10 @@ client.on(Events.Error, (error) => {
 
 const shutdown = async (signal) => {
   log.system("Shutdown signal", signal);
+  if (stopLiveLeaderboards) {
+    await stopLiveLeaderboards().catch((error) => console.error("Live leaderboard shutdown flush failed:", error));
+    stopLiveLeaderboards = null;
+  }
   client.destroy();
   await disconnectPrismaClient().catch((error) => console.error("Database disconnect failed:", error));
   process.exit(0);
