@@ -52,6 +52,20 @@ try {
     })
   ]);
 
+  const boardSetting = await postgres.activityBoardSetting.create({ data: { guildId } });
+  const activityStat = await postgres.activityStat.create({
+    data: { id: "activity:" + suffix, guildId, userId, periodType: "daily", periodKey: "1796212800000", messages: 7, voiceSeconds: 123 }
+  });
+  const messageReceipt = await postgres.activityMessageReceipt.create({
+    data: { messageId: "message:" + suffix, guildId, userId, createdAt: now }
+  });
+  const voiceSession = await postgres.activityVoiceSession.create({
+    data: { id: "voice:" + suffix, guildId, userId, channelId: "voice-channel:" + suffix, lastSettledAt: now }
+  });
+  const rewardClaim = await postgres.activityRewardClaim.create({
+    data: { id: "claim:" + suffix, guildId, periodType: "daily", periodKey: "1796126400000", metric: "chat", position: 1, userId, coins: 25, gems: 2 }
+  });
+
   const copy = spawnSync(process.execPath, ["scripts/migrate-postgres-to-sqlite.js", "--confirm"], {
     env: { ...process.env, SQLITE_DATABASE_URL: sqliteUrl },
     stdio: "inherit"
@@ -62,13 +76,18 @@ try {
   sqlite = new SqliteClient({ datasources: { db: { url: sqliteUrl } } });
   await sqlite.$connect();
 
-  const [copiedProfile, copiedAccount, copiedTransaction, copiedReaction, copiedRule, copiedSession] = await Promise.all([
+  const [copiedProfile, copiedAccount, copiedTransaction, copiedReaction, copiedRule, copiedSession, copiedBoardSetting, copiedActivityStat, copiedMessageReceipt, copiedVoiceSession, copiedRewardClaim] = await Promise.all([
     sqlite.memberProfile.findUnique({ where: { guildId_userId: { guildId, userId } } }),
     sqlite.currencyAccount.findUnique({ where: { guildId_userId: { guildId, userId } } }),
     sqlite.currencyTransaction.findFirst({ where: { id: transaction.id } }),
     sqlite.autoReactionSetting.findUnique({ where: { guildId } }),
     sqlite.autoResponseRule.findUnique({ where: { id: rule.id } }),
-    sqlite.gameSession.findUnique({ where: { id: session.id } })
+    sqlite.gameSession.findUnique({ where: { id: session.id } }),
+    sqlite.activityBoardSetting.findUnique({ where: { guildId } }),
+    sqlite.activityStat.findUnique({ where: { id: activityStat.id } }),
+    sqlite.activityMessageReceipt.findUnique({ where: { messageId: messageReceipt.messageId } }),
+    sqlite.activityVoiceSession.findUnique({ where: { id: voiceSession.id } }),
+    sqlite.activityRewardClaim.findUnique({ where: { id: rewardClaim.id } })
   ]);
 
   assert.deepEqual(copiedProfile.profileShowcaseBadgeIds, ["badge-one", "badge-two"]);
@@ -84,6 +103,13 @@ try {
   assert.deepEqual(copiedRule.ignoredRoleIds, ["role-one"]);
   assert.deepEqual(copiedSession.payload, payload);
   assert.equal(copiedSession.expiresAt.getTime(), now.getTime() + 60_000);
+  assert.equal(copiedBoardSetting.guildId, guildId);
+  assert.equal(copiedActivityStat.messages, 7);
+  assert.equal(copiedActivityStat.voiceSeconds, 123);
+  assert.equal(copiedMessageReceipt.userId, userId);
+  assert.equal(copiedVoiceSession.channelId, voiceSession.channelId);
+  assert.equal(copiedRewardClaim.coins, 25);
+  assert.equal(copiedRewardClaim.gems, 2);
 
   console.info("[SQLite migration test] Binary data, JSON arrays, JSON payloads, timestamps, balances and ledger records round-tripped successfully.");
 } finally {
