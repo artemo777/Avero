@@ -4,7 +4,7 @@ const command = process.argv[2];
 const prismaCommands = {
   validate: ["validate", "--schema", "prisma/schema.sqlite.prisma"],
   generate: ["generate", "--schema", "prisma/schema.sqlite.prisma"],
-  push: ["db", "push", "--schema", "prisma/schema.sqlite.prisma", "--skip-generate"]
+  push: ["db", "push", "--schema", "prisma/schema.sqlite.prisma"]
 };
 if (!Object.hasOwn(prismaCommands, command)) {
   console.error("Usage: node scripts/run-sqlite-prisma.js <validate|generate|push>");
