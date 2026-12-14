@@ -11,7 +11,7 @@ import { getMemberProfile, updateProfileCustomization } from "../../db/member-re
 import { getMemberTitles } from "../../db/title-repository.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { TITLE_CATALOG } from "../title-catalog.js";
-import { getFlaticonEmoji, getServerEmoji } from "../../../averoui/server-emojis.js";
+import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 import { ACHIEVEMENT_BADGES, syncAchievementBadges } from "../achievement-badges.js";
 import { buildCollectionSetProgress } from "../collection-sets.js";
 
