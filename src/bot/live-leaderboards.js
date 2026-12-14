@@ -3,8 +3,8 @@ import { Events } from "discord.js";
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
 const REFRESH_MS = 5 * 60 * 1000;
-const SETTLE_MS = 60 * 1000;
 const PERIODS = Object.freeze({ daily: DAY_MS, weekly: WEEK_MS });
+const settlingSessions = new Set();
 const settlingSessions = new Set();
 
 export function getLivePeriod(now = Date.now(), periodType = "daily") {
@@ -16,8 +16,7 @@ export function getLivePeriod(now = Date.now(), periodType = "daily") {
 
 function isEligibleVoiceState(state) {
   const channel = state.channel;
-  return Boolean(channel && !state.member?.user?.bot && !channel.isVoiceBased?.() === false &&
-    !state.selfDeaf && !state.serverDeaf && !state.selfMute && !state.serverMute);
+  return Boolean(channel && !state.member?.user?.bot && channel.isVoiceBased?.());
 }
 
 async function ensureSetting(prisma, guildId) {
@@ -45,6 +44,9 @@ async function addActivity(prisma, guildId, userId, field, amount, now = Date.no
 }
 
 async function settleVoiceSession(prisma, session, now = Date.now()) {
+  if (settlingSessions.has(session.id)) return;
+  settlingSessions.add(session.id);
+  try {
   const last = new Date(session.lastSettledAt).getTime();
   const elapsed = Math.max(0, Math.floor((now - last) / 1000));
   if (!elapsed) return;
@@ -68,6 +70,9 @@ async function settleVoiceSession(prisma, session, now = Date.now()) {
       data: { lastSettledAt: new Date(now) }
     });
   });
+  } finally {
+    settlingSessions.delete(session.id);
+  }
 }
 
 export async function recordLiveMessage(message, prisma) {
@@ -128,6 +133,7 @@ function displayDuration(seconds) {
 async function renderBoard(client, prisma, guildId, periodType, metric) {
   const setting = await ensureSetting(prisma, guildId);
   const period = getLivePeriod(Date.now(), periodType);
+  await deliverPeriodRewards(client, prisma, setting, periodType, metric);
   const rows = await prisma.activityStat.findMany({
     where: { guildId, periodType, periodKey: period.key, OR: metric === "voice" ? [{ voiceSeconds: { gt: 0 } }] : [{ messages: { gt: 0 } }] },
     orderBy: metric === "voice"
@@ -286,7 +292,6 @@ export function startLiveLeaderboards(client, prisma, logger = console) {
   void recoverSessions().then(refresh);
   const timer = setInterval(() => void refresh(), REFRESH_MS);
   timer.unref?.();
-  void refresh();
   return () => { stopped = true; clearInterval(timer); };
 }
 
