@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, AttachmentBuilder, ContainerBuilder, MediaGalleryBuilder, parseEmoji,
+  ActionRowBuilder, AttachmentBuilder, ContainerBuilder, MediaGalleryBuilder,
   MediaGalleryItemBuilder, MessageFlags, ModalBuilder, SectionBuilder, StringSelectMenuBuilder,
   TextDisplayBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder
 } from "discord.js";
@@ -37,18 +37,6 @@ const ACCENT_LABELS = new Map([
   [0xc77dff, "Lilac"], [0xff8fab, "Blush"], [0x80ed99, "Jade"], [0xffb703, "Amber"],
   [0x3a86ff, "Azure"], [0xe0aaff, "Wisteria"], [0x90e0ef, "Ice"], [0xd4a373, "Bronze"]
 ]);
-const BADGE_FLATICON_KEYS = Object.freeze({
-  workShifts: "tools", scavenges: "globe-share", gamesPlayed: "target", gameWins: "trophy",
-  ownedCount: "gem-donation", completedSets: "verified-folder", lifetimeEarned: "coin-hand",
-  lifetimeSpent: "payment", dailyClaims: "calendar", dailyStreak: "flame",
-  vaultWins: "key", rpsWins: "target", guessWins: "target"
-});
-function profileBadgeEmoji(item) {
-  const iconKey = BADGE_FLATICON_KEYS[item.metric];
-  if (!iconKey) return undefined;
-  const markup = getFlaticonEmoji(iconKey, "");
-  return markup ? parseEmoji(markup) ?? undefined : undefined;
-}
 const PROFILE_DECORATION_NAMES = new Map(PROFILE_DECORATIONS.map((id) => [id, SHOP_ITEMS.find((item) => item.id === id)?.name ?? id]));
 export const PROFILE_FRAME_NAMES = new Map(
   PROFILE_FRAME_IDS.map((id) => [id, SHOP_ITEMS.find((item) => item.id === id)?.name ?? id])
@@ -74,7 +62,6 @@ function ownedBadgeOptions(ownedBadges, selectedIds) {
     label: item.name.slice(0, 100),
     value: item.id,
     description: item.description.slice(0, 100),
-    ...(profileBadgeEmoji(item) ? { emoji: profileBadgeEmoji(item) } : {}),
     default: selectedIds.includes(item.id)
   }));
 }
