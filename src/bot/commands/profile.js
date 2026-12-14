@@ -180,9 +180,9 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
     );
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent([
       "## QUICK CUSTOMIZATION",
-      "-# Choose an accent, banner, frame, decoration, title, or up to five badge icons. Your card preview updates when you make a selection.",
-      "-# Custom banner: **/profile-edit banner:** · Bio: **/profile-edit bio:**."
-    ].join("\\n")));
+      "-# Personalize your card with an accent, banner, frame, avatar decoration, title, and up to five badges. Each selection refreshes the preview.",
+      "-# To upload a banner or update your bio, use `/profile-edit` and fill in the **banner** or **bio** option."
+    ].join("\n")));
   }
   return {
     flags: MessageFlags.IsComponentsV2,
