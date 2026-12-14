@@ -137,7 +137,7 @@ test("every frame and avatar decoration has distinct registered shop artwork", a
 
 
 test("all 25 profile badges have unique local artwork that rasterizes to small PNG icons", async () => {
-  const badges = SHOP_ITEMS.filter((item) => item.category === "badges");
+  const badges = SHOP_ITEMS.filter((item) => item.category === "legacy_badges");
   assert.equal(badges.length, 25, "the badge collection must contain exactly 25 designs");
   const assetIds = badges.map((item) => getCollectibleAssetId(item.id));
   assert.equal(new Set(assetIds).size, 25, "every badge must have its own artwork");
