@@ -13,6 +13,7 @@ function fakePrisma() {
       },
       reputationVote: {
         create: async ({ data }) => ({ id: "vote-1", ...data }),
+        count: async () => 0,
         findMany: async () => []
       }
     }),
