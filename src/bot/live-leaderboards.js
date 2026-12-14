@@ -5,6 +5,17 @@ const WEEK_MS = 7 * DAY_MS;
 const REFRESH_MS = 5 * 60 * 1000;
 const PERIODS = Object.freeze({ daily: DAY_MS, weekly: WEEK_MS });
 const settlingSessions = new Set();
+const voiceQueues = new Map();
+
+function serializeVoiceTask(key, task) {
+  const previous = voiceQueues.get(key) ?? Promise.resolve();
+  const next = previous.catch(() => {}).then(task);
+  voiceQueues.set(key, next);
+  void next.finally(() => {
+    if (voiceQueues.get(key) === next) voiceQueues.delete(key);
+  }).catch(() => {});
+  return next;
+}
 
 export function getLivePeriod(now = Date.now(), periodType = "daily") {
   const duration = PERIODS[periodType];
@@ -97,30 +108,32 @@ export async function handleLiveVoiceState(oldState, newState, prisma) {
   const guildId = newState.guild?.id || oldState.guild?.id;
   const userId = newState.id || oldState.id;
   if (!guildId || !userId) return;
-  const existing = await prisma.activityVoiceSession.findUnique({
-    where: { guildId_userId: { guildId, userId } }
+
+  return serializeVoiceTask(guildId + ":" + userId, async () => {
+    const existing = await prisma.activityVoiceSession.findUnique({
+      where: { guildId_userId: { guildId, userId } }
+    });
+    const nextEligible = isEligibleVoiceState(newState);
+    const now = new Date();
+
+    if (existing) await settleVoiceSession(prisma, existing, now.getTime());
+
+    if (!nextEligible) {
+      if (existing) await prisma.activityVoiceSession.delete({ where: { id: existing.id } });
+      return;
+    }
+
+    if (existing) {
+      await prisma.activityVoiceSession.update({
+        where: { id: existing.id },
+        data: { channelId: newState.channelId, lastSettledAt: now }
+      });
+    } else {
+      await prisma.activityVoiceSession.create({
+        data: { id: guildId + ":" + userId, guildId, userId, channelId: newState.channelId, lastSettledAt: now }
+      });
+    }
   });
-  const oldChannel = oldState.channelId;
-  const nextEligible = isEligibleVoiceState(newState);
-  const now = new Date();
-
-  if (existing) await settleVoiceSession(prisma, existing, now.getTime());
-
-  if (!nextEligible) {
-    if (existing) await prisma.activityVoiceSession.delete({ where: { id: existing.id } });
-    return;
-  }
-
-  if (existing) {
-    await prisma.activityVoiceSession.update({
-      where: { id: existing.id },
-      data: { channelId: newState.channelId, lastSettledAt: now }
-    });
-  } else {
-    await prisma.activityVoiceSession.create({
-      data: { id: guildId + ":" + userId, guildId, userId, channelId: newState.channelId, lastSettledAt: now }
-    });
-  }
 }
 
 function displayDuration(seconds) {
@@ -281,7 +294,14 @@ export function startLiveLeaderboards(client, prisma, logger = console) {
     try {
       const sessions = await prisma.activityVoiceSession.findMany();
       const now = Date.now();
-      for (const session of sessions) await settleVoiceSession(prisma, session, now);
+      for (const session of sessions) {
+        await serializeVoiceTask(session.guildId + ":" + session.userId, async () => {
+          const current = await prisma.activityVoiceSession.findUnique({
+            where: { guildId_userId: { guildId: session.guildId, userId: session.userId } }
+          });
+          if (current) await settleVoiceSession(prisma, current, now);
+        });
+      }
       const settings = await prisma.activityBoardSetting.findMany();
       for (const setting of settings) {
         for (const periodType of ["daily", "weekly"]) {
