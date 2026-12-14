@@ -271,7 +271,8 @@ async function buildLiveLeaderboardPanel(prisma, guildId) {
       ],
       [{ customId: "avero-config|games", label: "Edit reward amounts" }],
       [
-        { customId: "avero-config|role-bonuses", label: "Configure role bonuses" },\n        { customId: "avero-config|live-boards", label: "Live leaderboards" },
+        { customId: "avero-config|role-bonuses", label: "Configure role bonuses" },
+        { customId: "avero-config|live-boards", label: "Live leaderboards" },
         { customId: "avero-config|reaction-perks", label: "Reaction perks" }
       ],
       themeButtons
