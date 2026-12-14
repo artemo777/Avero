@@ -36,7 +36,7 @@ const MODELS = [
 ];
 
 const BATCH_SIZE = 20;
-const ORDER_BY = { guildSettings: { guildId: "asc" }, autoReactionSetting: { guildId: "asc" }, activityBoardSetting: { guildId: "asc" } };
+const ORDER_BY = { guildSettings: { guildId: "asc" }, autoReactionSetting: { guildId: "asc" }, activityBoardSetting: { guildId: "asc" }, activityMessageReceipt: { messageId: "asc" } };
 const args = new Set(process.argv.slice(2));
 const hasConfirm = args.has("--confirm");
 
@@ -65,7 +65,8 @@ function recordDigest(rows) {
 const PRIMARY_KEYS = {
   guildSettings: "guildId",
   autoReactionSetting: "guildId",
-  activityBoardSetting: "guildId"
+  activityBoardSetting: "guildId",
+  activityMessageReceipt: "messageId"
 };
 
 function sqliteFilePath(databaseUrl) {
