@@ -10,11 +10,13 @@ test("daily live leaderboard periods roll every 24 hours from UTC epoch", () => 
   assert.equal(before.remainingMs, 24 * 60 * 60 * 1000 - 1234);
 });
 
-test("weekly live leaderboard periods roll every seven days", () => {
-  const week = 7 * 24 * 60 * 60 * 1000;
-  const value = getLivePeriod(week * 3 + 50, "weekly");
-  assert.equal(value.start.getTime(), week * 3);
-  assert.equal(value.end.getTime(), week * 4);
+test("weekly live leaderboard periods roll every seven days from Monday 00:00 UTC", () => {
+  const day = 24 * 60 * 60 * 1000;
+  const week = 7 * day;
+  const mondayAnchor = 4 * day;
+  const value = getLivePeriod(mondayAnchor + week * 3 + 50, "weekly");
+  assert.equal(value.start.getTime(), mondayAnchor + week * 3);
+  assert.equal(value.end.getTime(), mondayAnchor + week * 4);
   assert.equal(value.remainingMs, week - 50);
 });
 
