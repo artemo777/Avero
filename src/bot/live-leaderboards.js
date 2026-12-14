@@ -20,7 +20,11 @@ function serializeVoiceTask(key, task) {
 export function getLivePeriod(now = Date.now(), periodType = "daily") {
   const duration = PERIODS[periodType];
   if (!duration) throw new TypeError("Unknown live leaderboard period.");
-  const start = Math.floor(now / duration) * duration;
+  // Daily periods roll at 00:00 UTC; weekly periods roll at Monday 00:00 UTC.
+  const weeklyAnchor = 4 * DAY_MS; // 1970-01-05 was the first Monday after the Unix epoch.
+  const start = periodType === "weekly"
+    ? Math.floor((now - weeklyAnchor) / duration) * duration + weeklyAnchor
+    : Math.floor(now / duration) * duration;
   return { key: String(start), start: new Date(start), end: new Date(start + duration), remainingMs: start + duration - now };
 }
 
