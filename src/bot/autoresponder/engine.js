@@ -96,9 +96,10 @@ async function sendResponse(rule, message) {
   const mediaPath = getAutoResponseMediaPath(decoded.media);
   const file = mediaPath ? new AttachmentBuilder(mediaPath, { name: decoded.media.filename }) : null;
   const files = file ? [file] : [];
-  const embed = rule.responseType === "embed" ? new EmbedBuilder() : null;
+  const hasImage = Boolean(file && decoded.media.mimeType.startsWith("image/"));
+  const embed = rule.responseType === "embed" && (rendered || hasImage) ? new EmbedBuilder() : null;
   if (embed && rendered) embed.setDescription(rendered);
-  if (embed && file && decoded.media.mimeType.startsWith("image/")) {
+  if (embed && hasImage) {
     embed.setImage("attachment://" + decoded.media.filename);
   }
   const content = rule.responseType === "mention"
