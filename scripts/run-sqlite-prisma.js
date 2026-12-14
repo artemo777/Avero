@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 const command = process.argv[2];
 const prismaCommands = {
   validate: ["validate", "--schema", "prisma/schema.sqlite.prisma"],
-  generate: ["generate", "--schema", "prisma/schema.sqlite.prisma"]
+  generate: ["generate", "--schema", "prisma/schema.sqlite.prisma"],\n  push: ["db", "push", "--schema", "prisma/schema.sqlite.prisma", "--skip-generate"]
 };
 if (!Object.hasOwn(prismaCommands, command)) {
   console.error("Usage: node scripts/run-sqlite-prisma.js <validate|generate>");
