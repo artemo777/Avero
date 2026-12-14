@@ -68,7 +68,7 @@ export function validatePanelRule(data) {
   const trigger = String(data.trigger ?? "").trim();
   if (!name || name.length > 50) throw new RangeError("Rule names must contain 1–50 characters.");
   if (responseContent.length > 1800) throw new RangeError("Response text can contain up to 1,800 characters.");
-  if (!responseContent && !data.mediaAttached) throw new TypeError("Add response text or attach an image, GIF, or video.");
+  if (!responseContent && !data.mediaAttached && data.responseType !== "mention") throw new TypeError("Add response text or attach an image, GIF, or video.");
   if (!MATCHES.includes(data.matchType)) throw new TypeError("Choose a supported trigger type from the menu.");
   if (!RESPONSES.includes(data.responseType)) throw new TypeError("Choose a supported response format from the menu.");
   if (["exact", "contains", "starts_with", "ends_with"].includes(data.matchType) && !trigger) {
@@ -133,10 +133,11 @@ function ruleResponsePanel(ruleId, matchType, currentResponse = "text") {
       : value === "dm" ? "Send the response privately to the member."
         : value === "embed" ? "Use a clean Discord embed layout."
           : value === "reply" ? "Reply directly to the triggering message."
+          : value === "mention" ? "Mention the member who triggered this rule."
             : "Send a normal channel message."
   }));
   return panel("Create a rule · 2 of 2", "**Trigger selected:** " + MATCH_LABELS[matchType] +
-    "\n\n## Choose how Avero should respond\nYou can attach one image, GIF, or video (up to 8 MB) in the next step. The response supports Discord Markdown and placeholders.",
+    "\n\n## Choose how Avero should respond\nAdd optional text and/or one image, GIF, or video (up to 8 MB). A media-only response is allowed—text is not required when you attach a file. The response supports Discord Markdown and placeholders.",
     ["**Response formats**\nSend a message · Rich embed · Reply · Random response · Direct message\n\n**Markdown examples**\nBold · italic · inline code · links"],
     [{ customId: PREFIX + "cancel", label: "Cancel", style: ButtonStyle.Secondary }],
     [selectMenu(PREFIX + "rule-response|" + ruleId + "|" + matchType, "Step 2 · Choose a response format", options)]
