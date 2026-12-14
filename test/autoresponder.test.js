@@ -121,6 +121,18 @@ test("autoresponder validation explains when a trigger value is required", () =>
   assert.equal(validatePanelRule({ ...base, matchType: "bot_mention" }).matchType, "bot_mention");
 });
 
+test("autoresponder allows an attachment-only response without requiring text", () => {
+  const base = { name: "Image trigger", responseContent: "", matchType: "attachment", responseType: "text", trigger: "" };
+  assert.throws(() => validatePanelRule(base), /Add response text or attach/i);
+  assert.equal(validatePanelRule({ ...base, mediaAttached: true }).responseContent, "");
+  assert.equal(validatePanelRule({ ...base, responseContent: "Optional caption", mediaAttached: true }).responseContent, "Optional caption");
+});
+
+test("autoresponder supports mention as a response format", () => {
+  const rule = { name: "Mention", responseContent: "", matchType: "contains", responseType: "mention", trigger: "ping", mediaAttached: true };
+  assert.equal(validatePanelRule(rule).responseType, "mention");
+});
+
 test("random autoresponder requires at least two non-empty choices", () => {
   const base = { name: "Random", responseContent: "one", matchType: "attachment", responseType: "random", trigger: "" };
   assert.throws(() => validatePanelRule(base), /at least two choices/i);
