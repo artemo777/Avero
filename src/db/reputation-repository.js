@@ -81,7 +81,7 @@ export async function giveReputation(prisma, {
     }, { isolationLevel: "Serializable" });
   } catch (error) {
     if (error?.code === "P2034") {
-      return { ok: false, code: "DAILY_LIMIT", retryAt: end, limit: dailyLimit };
+      return { ok: false, code: "RETRY", retryAt: new Date(now.getTime() + 2000), limit: dailyLimit };
     }
     throw error;
   }
