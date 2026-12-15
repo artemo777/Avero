@@ -4,6 +4,9 @@ import {
   THEME,
   ICONS,
   discordTimestamp,
+  discordMarkdown,
+  slashCommandMention,
+  guildNavigationLink,
   escapeMarkdown,
   truncateText,
   userMention,
@@ -105,4 +108,39 @@ test("embed builder rejects Discord limit violations and invalid URLs", () => {
   assert.throws(() => createEmbed({ url: "http://example.com" }), /HTTPS/);
   assert.throws(() => createEmbed({ color: -1 }), /color/);
   assert.throws(() => createEmbed({ fields: [{ name: "x", value: "" }] }), /field 1 value/);
+});
+
+test("Discord Markdown helpers cover supported styles and structured text", () => {
+  assert.equal(discordMarkdown.bold("ready"), "**ready**");
+  assert.equal(discordMarkdown.italic("ready"), "*ready*");
+  assert.equal(discordMarkdown.boldItalic("ready"), "***ready***");
+  assert.equal(discordMarkdown.underline("ready"), "__ready__");
+  assert.equal(discordMarkdown.strikethrough("ready"), "~~ready~~");
+  assert.equal(discordMarkdown.spoiler("answer"), "||answer||");
+  assert.equal(discordMarkdown.inlineCode("a`b"), "``a`b``");
+  assert.equal(discordMarkdown.heading("Title", 3), "### Title");
+  assert.equal(discordMarkdown.subtext("meta"), "-# meta");
+  assert.equal(discordMarkdown.bulletList(["one", "two"]), "- one\\n- two");
+  assert.equal(discordMarkdown.numberedList(["one", "two"]), "1. one\\n2. two");
+  assert.equal(discordMarkdown.quote("quoted"), "> quoted");
+  assert.equal(discordMarkdown.multilineQuote("quoted\\nline"), ">>> quoted\\nline");
+  assert.equal(discordMarkdown.maskedLink("Avero docs", "https://example.com"), "[Avero docs](https://example.com/)");
+  assert.equal(discordMarkdown.noPreviewLink("https://example.com"), "<https://example.com/>");
+  assert.throws(() => discordMarkdown.heading("bad", 4), /levels/);
+  assert.throws(() => discordMarkdown.codeBlock("x", "bad language"), /language/);
+});
+
+test("Discord command and guild navigation helpers validate identifiers", () => {
+  const id = "123456789012345678";
+  assert.equal(slashCommandMention("profile edit", id), "</profile edit:" + id + ">");
+  assert.equal(guildNavigationLink("guide"), "<id:guide>");
+  assert.equal(guildNavigationLink("linked-roles", id), "<id:linked-roles:" + id + ">");
+  assert.throws(() => slashCommandMention("profile", "bad"), /snowflake/);
+  assert.throws(() => guildNavigationLink("unknown"), /Unsupported/);
+});
+
+test("Discord timestamps include all nine official styles", () => {
+  for (const style of ["t", "T", "d", "D", "f", "F", "s", "S", "R"]) {
+    assert.equal(discordTimestamp(0, style), "<t:0:" + style + ">");
+  }
 });
