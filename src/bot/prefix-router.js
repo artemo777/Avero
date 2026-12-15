@@ -126,7 +126,7 @@ function parseCommandArguments(command, input, message) {
     }
   }
 
-  const missing = activeDefinitions.find((option, index) => option.required && tokens[index] === undefined);
+  const missing = activeDefinitions.find((option, index) => option.required && tokens[index] === undefined && !(option.type === 11 && message.attachments?.size));
   if (missing) throw new Error("Missing required argument: " + missing.name + ". Use `/" + command.data.name + "` in Discord to see its options.");
   const options = buildOptions(activeDefinitions, tokens, message, subcommand, group);
   return { options, subcommand, group };
