@@ -70,8 +70,10 @@ function optionValue(option, raw, message) {
 
 function buildOptions(definitions, tokens, message, subcommand, group) {
   const values = new Map();
-  definitions.forEach((definition, index) => {
-    values.set(definition.name, optionValue(definition, tokens[index], message));
+  let tokenIndex = 0;
+  definitions.forEach((definition) => {
+    const raw = definition.type === 11 ? undefined : tokens[tokenIndex++];
+    values.set(definition.name, optionValue(definition, raw, message));
   });
   const get = (name) => values.get(name) ?? null;
   return {
@@ -126,7 +128,12 @@ function parseCommandArguments(command, input, message) {
     }
   }
 
-  const missing = activeDefinitions.find((option, index) => option.required && tokens[index] === undefined && !(option.type === 11 && message.attachments?.size));
+  let requiredTokenIndex = 0;
+  const missing = activeDefinitions.find((option) => {
+    if (option.type === 11) return option.required && !message.attachments?.size;
+    const raw = tokens[requiredTokenIndex++];
+    return option.required && raw === undefined;
+  });
   if (missing) throw new Error("Missing required argument: " + missing.name + ". Use `/" + command.data.name + "` in Discord to see its options.");
   const options = buildOptions(activeDefinitions, tokens, message, subcommand, group);
   return { options, subcommand, group };
