@@ -32,7 +32,11 @@ const MODELS = [
   "activityStat",
   "activityMessageReceipt",
   "activityVoiceSession",
-  "activityRewardClaim"
+  "activityRewardClaim",
+  "pet",
+  "petInventory",
+  "petTaskClaim",
+  "commandReminder"
 ];
 
 const BATCH_SIZE = 20;
