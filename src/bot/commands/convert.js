@@ -18,7 +18,7 @@ async function downloadAttachment(attachment) {
   const url = new URL(attachment.url);
   if (url.protocol !== "https:" || !DISCORD_HOSTS.has(url.hostname)) throw new TypeError("Only files uploaded directly to Discord are supported.");
   if (attachment.size > MAX_INPUT) throw new RangeError("The source file must be 32 MiB or smaller.");
-  const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  const response = await fetch(url, { signal: AbortSignal.timeout(20000), redirect: "error" });
   if (!response.ok) throw new Error("Avero couldn't download that Discord attachment.");
   const data = Buffer.from(await response.arrayBuffer());
   if (!data.length || data.length > MAX_INPUT) throw new RangeError("The source file must be 32 MiB or smaller.");
@@ -103,8 +103,11 @@ async function makeVideoGif(buffer, extension = ".mp4") {
 async function convertGif(attachment) {
   const buffer = await downloadAttachment(attachment);
   const type = String(attachment.contentType ?? "").toLowerCase();
-  const isImage = type.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(attachment.name ?? "");
-  const output = isImage ? await makeImageGif(buffer) : await makeVideoGif(buffer, path.extname(attachment.name ?? "") || ".mp4");
+  const name = attachment.name ?? "";
+  const isImage = type.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(name);
+  const isVideo = type.startsWith("video/") || /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(name);
+  if (!isImage && !isVideo) throw new TypeError("Attach a supported image or video file.");
+  const output = isImage ? await makeImageGif(buffer) : await makeVideoGif(buffer, path.extname(name) || ".mp4");
   if (output.length > MAX_OUTPUT) throw new RangeError("Avero couldn't produce a GIF under 8 MiB. Try a smaller or shorter source.");
   return new AttachmentBuilder(output, { name: "avero-converted.gif" });
 }
