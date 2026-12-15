@@ -93,7 +93,7 @@ async function makeVideoGif(buffer, extension = ".mp4") {
     }
     throw new RangeError("Avero tried balanced compression, but this video still exceeds 8 MiB (" + (lastSize / 1048576).toFixed(1) + " MiB). Try a shorter clip.");
   } catch (error) {
-    if (error?.code === "ENOENT") throw new Error("Video-to-GIF conversion needs FFmpeg installed on the Avero server. Image-to-GIF conversion is available without it.");
+    if (error?.code === "ENOENT") throw new TypeError("Video-to-GIF conversion needs FFmpeg installed on the Avero server. Image-to-GIF conversion is available without it.");
     throw error;
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
