@@ -29,7 +29,7 @@ export const PET_ART_SPECIES=Object.freeze({
  capybara:{name:"Capybara",fur:"#a87955",light:"#e8c69e",dark:"#674a38",kind:"round"},
  otter:{name:"Otter",fur:"#987052",light:"#efd8b5",dark:"#5d4435",kind:"round"},
  lion:{name:"Lion",fur:"#d7a34e",light:"#f7dfad",dark:"#8a572c",kind:"mane"},
- tiger:{name:"Tiger",fur:"#df8a43",light:"#fff0d5",dark:"#5a382f",kind:"point"}
+ tiger:{name:"Tiger",fur:"#df8a43",light:"#fff0d5",dark:"#5a382f",kind:"point"},\n winter_gremlin:{name:"Winter gremlin",fur:"#79a85b",light:"#d9edb7",dark:"#405d39",kind:"round"}
 });
 const CLOTHES={
  blue_collar:{color:"#58a9ef",trim:"#d8f1ff"},rose_bow:{color:"#ee8fac",trim:"#ffd6e2"},
