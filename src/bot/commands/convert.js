@@ -168,21 +168,13 @@ async function loadCaptionEmoji(token) {
   return captionEmojiCache.get(token.key);
 }
 
-async function addWhiteCaption(attachment, caption) {
-  if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("White-box captions currently support image attachments.");
-  const buffer = await downloadAttachment(attachment);
-  const image = await loadImage(buffer);
-  if (!image.width || !image.height || image.width * image.height > 60_000_000) throw new RangeError("That image is too large to process safely.");
-  const width = Math.min(1600, image.width);
-  const ratio = width / image.width;
-  const imageHeight = Math.round(image.height * ratio);
+async function renderCaptionBar(width, caption) {
   const fontSize = Math.max(18, Math.min(44, Math.round(width / 22)));
   const boxHeight = Math.max(90, fontSize * 2.8);
-  const canvas = createCanvas(width, imageHeight + boxHeight);
+  const canvas = createCanvas(width, boxHeight);
   const ctx = canvas.getContext("2d");
-  ctx.drawImage(image, 0, 0, width, imageHeight);
   ctx.fillStyle = "#ffffff";
-  ctx.fillRect(0, imageHeight, width, boxHeight);
+  ctx.fillRect(0, 0, width, boxHeight);
   ctx.fillStyle = "#171717";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
@@ -193,15 +185,15 @@ async function addWhiteCaption(attachment, caption) {
   let line = [];
   let lineWidth = 0;
   for (const token of tokens) {
-    const widthOfToken = token.type === "emoji" ? fontSize * 1.12 : ctx.measureText(token.value).width;
-    if (lineWidth + widthOfToken > width - 48 && line.length) {
+    const tokenWidth = token.type === "emoji" ? fontSize * 1.12 : ctx.measureText(token.value).width;
+    if (lineWidth + tokenWidth > width - 48 && line.length) {
       rendered.push({ tokens: line, width: lineWidth });
       line = [];
       lineWidth = 0;
       if (token.type === "text" && /^\s+$/u.test(token.value)) continue;
     }
-    line.push({ ...token, width: widthOfToken });
-    lineWidth += widthOfToken;
+    line.push({ ...token, width: tokenWidth });
+    lineWidth += tokenWidth;
   }
   if (line.length) rendered.push({ tokens: line, width: lineWidth });
   if (rendered.length > 3) throw new RangeError("Caption is too long. Keep it to three lines or fewer.");
@@ -217,7 +209,7 @@ async function addWhiteCaption(attachment, caption) {
   }
 
   const lineHeight = fontSize * 1.25;
-  const startY = imageHeight + (boxHeight - rendered.length * lineHeight) / 2 + lineHeight / 2;
+  const startY = (boxHeight - rendered.length * lineHeight) / 2 + lineHeight / 2;
   for (let row = 0; row < rendered.length; row += 1) {
     const entry = rendered[row];
     let x = (width - entry.width) / 2;
@@ -234,6 +226,77 @@ async function addWhiteCaption(attachment, caption) {
       x += token.width;
     }
   }
+  return { buffer: await canvas.encode("png"), height: boxHeight };
+}
+
+export function buildCaptionGifFilter(profile, sourceWidth, captionBarHeight) {
+  const captionHeight = Math.max(1, Math.round(captionBarHeight * profile.width / sourceWidth));
+  return "[0:v]fps=" + profile.fps + ",scale=" + profile.width + ":-1:flags=lanczos,pad=" +
+    profile.width + ":ih+" + captionHeight + ":0:" + captionHeight +
+    ":color=white[base];[1:v]scale=" + profile.width + ":" + captionHeight + "[cap];" +
+    "[base][cap]overlay=0:0:eof_action=repeat:shortest=0,split[s0][s1];" +
+    "[s0]palettegen=max_colors=" + profile.colors + ":stats_mode=diff[p];" +
+    "[s1][p]paletteuse=dither=bayer";
+}
+
+async function makeCaptionedGif(buffer, captionBar, width) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "avero-caption-"));
+  try {
+    const input = path.join(dir, "source.gif");
+    const overlay = path.join(dir, "caption.png");
+    const output = path.join(dir, "captioned.gif");
+    await writeFile(input, buffer);
+    await writeFile(overlay, captionBar.buffer);
+    let lastSize = 0;
+    for (const profile of [
+      { width, fps: 15, colors: 128 },
+      { width: Math.min(width, 960), fps: 12, colors: 112 },
+      { width: Math.min(width, 800), fps: 10, colors: 96 },
+      { width: Math.min(width, 640), fps: 8, colors: 80 },
+      { width: Math.min(width, 480), fps: 7, colors: 64 }
+    ]) {
+      await rm(output, { force: true });
+      const filter = buildCaptionGifFilter(profile, width, captionBar.height);
+      await runFfmpeg(["-y", "-ignore_loop", "0", "-i", input, "-i", overlay,
+        "-filter_complex", filter, "-loop", "0", output]);
+      lastSize = (await stat(output)).size;
+      if (lastSize <= MAX_OUTPUT) return await readFile(output);
+    }
+    throw new RangeError("The animated caption was added, but the GIF could not be compressed below 8 MiB (" +
+      (lastSize / 1048576).toFixed(1) + " MiB). Try a shorter or smaller GIF.");
+  } catch (error) {
+    if (error?.code === "ENOENT") throw new TypeError("Animated GIF captions need FFmpeg installed on the Avero server. The original GIF has not been changed.");
+    throw error;
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function addWhiteCaption(attachment, caption) {
+  const type = String(attachment?.contentType ?? "").toLowerCase();
+  const name = attachment?.name ?? "";
+  const isGif = type === "image/gif" || /\.gif$/i.test(name);
+  const isStaticImage = type.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(name);
+  if (!isStaticImage && !isGif) throw new TypeError("Attach an image or animated GIF to add a caption.");
+  const buffer = await downloadAttachment(attachment);
+  const image = await loadImage(buffer);
+  if (!image.width || !image.height || image.width * image.height > 60_000_000) throw new RangeError("That image is too large to process safely.");
+  const width = Math.min(1600, image.width);
+  const ratio = width / image.width;
+  const imageHeight = Math.round(image.height * ratio);
+  const captionBar = await renderCaptionBar(width, caption);
+
+  if (isGif) {
+    const output = await makeCaptionedGif(buffer, captionBar, width);
+    if (output.length > MAX_OUTPUT) throw new RangeError("The captioned GIF exceeds the 8 MiB output limit.");
+    return new AttachmentBuilder(output, { name: "avero-caption.gif" });
+  }
+
+  const canvas = createCanvas(width, imageHeight + captionBar.height);
+  const ctx = canvas.getContext("2d");
+  const barImage = await loadImage(captionBar.buffer);
+  ctx.drawImage(barImage, 0, 0, width, captionBar.height);
+  ctx.drawImage(image, 0, captionBar.height, width, imageHeight);
   return new AttachmentBuilder(await canvas.encode("png"), { name: "avero-caption.png" });
 }
 
@@ -272,7 +335,7 @@ export const convertCommand = Object.freeze({
     description: "Convert and edit images or clips with Avero.",
     options: [
       { type: 1, name: "gif", description: "Convert an image or the first 12 seconds of a video to a GIF under 8 MiB.", options: [{ type: 11, name: "attachment", description: "Image or video to convert.", required: true }] },
-      { type: 1, name: "caption", description: "Add a clean white caption box to an image.", options: [{ type: 11, name: "attachment", description: "Image to caption.", required: true }, { type: 3, name: "text", description: "Caption text.", required: true, max_length: 180 }] },
+      { type: 1, name: "caption", description: "Add a white caption box above an image or animated GIF.", options: [{ type: 11, name: "attachment", description: "Image or animated GIF to caption.", required: true }, { type: 3, name: "text", description: "Caption text.", required: true, max_length: 180 }] },
       { type: 1, name: "resize", description: "Resize an image to custom dimensions.", options: [{ type: 11, name: "attachment", description: "Image to resize.", required: true }, { type: 4, name: "width", description: "Output width (32–2048).", required: true, min_value: 32, max_value: 2048 }, { type: 4, name: "height", description: "Optional output height (32–2048).", required: false, min_value: 32, max_value: 2048 }] },
       { type: 1, name: "grayscale", description: "Make an image grayscale.", options: [{ type: 11, name: "attachment", description: "Image to edit.", required: true }] }
     ]

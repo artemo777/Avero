@@ -18,3 +18,12 @@ test("resolves Discord custom emoji IDs to their original CDN artwork", () => {
   assert.equal(emojis[0].url, "https://cdn.discordapp.com/emojis/12345678901234567.png?size=128&quality=lossless");
   assert.equal(emojis[1].url, "https://cdn.discordapp.com/emojis/22345678901234567.png?size=128&quality=lossless");
 });
+
+import { buildCaptionGifFilter } from "../src/bot/commands/convert.js";
+
+test("animated GIF caption filter pads at the top and keeps the static caption over every frame", () => {
+  const filter = buildCaptionGifFilter({ width: 800, fps: 12, colors: 96 }, 1600, 100);
+  assert.match(filter, /pad=800:ih\+50:0:50:color=white/);
+  assert.match(filter, /overlay=0:0:eof_action=repeat:shortest=0/);
+  assert.match(filter, /paletteuse/);
+});

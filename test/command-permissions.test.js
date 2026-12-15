@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isAveroCommandAllowed, AVERO_PERMISSION_COMMANDS } from "../src/bot/command-permissions.js";
+import { isAveroCommandAllowed, AVERO_PERMISSION_COMMANDS, handleCommandPermissionsButton } from "../src/bot/command-permissions.js";
 import { commands } from "../src/bot/commands/index.js";
 
 function member(roleIds = [], administrator = false) {
@@ -42,4 +42,21 @@ test("permission selector catalog covers every registered slash command", () => 
     [...AVERO_PERMISSION_COMMANDS].sort(),
     commands.map((command) => command.data.name).sort()
   );
+});
+
+test("role picker starts as a Components V2 panel before its selection is edited", async () => {
+  let payload;
+  const handled = await handleCommandPermissionsButton({
+    customId: "avero-config|permissions-open",
+    guildId: "12345678901234567",
+    memberPermissions: { has: (permission) => permission === "ManageGuild" },
+    reply: async (value) => { payload = value; }
+  }, {});
+  assert.equal(handled, true);
+  assert.ok((payload.flags & 32768) !== 0);
+  const panel = payload.components[0].toJSON();
+  assert.equal(panel.type, 17);
+  const rows = panel.components.filter((component) => component.type === 1);
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].components[0].custom_id, "avero-config-select|permissions-role");
 });
