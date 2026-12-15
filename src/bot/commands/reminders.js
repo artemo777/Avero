@@ -39,7 +39,7 @@ export const remindersCommand = Object.freeze({
       await interaction.reply({ content: "Set up command reminders inside a server first.", flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const action = interaction.options.getSubcommand();
     let notice = "";
     if (action === "set") {
