@@ -11,7 +11,7 @@ export { getServerEmoji, getFlaticonEmoji, listServerEmojis, setServerEmojis } f
 export { loadAssetBuffer, loadRegisteredAsset } from "./asset-loader.js";
 export { renderRegisteredAsset } from "./render-asset.js";
 export {
-  bold, italic, underline, strikethrough, boldItalic, spoiler,
+  bold, italic, underline, strikethrough, boldItalic, underlineBold, underlineItalic, underlineBoldItalic, spoiler,
   inlineCode, codeBlock, heading, subtext, quote, blockQuote,
   bulletList, numberedList, maskedLink, rawLink
 } from "./markdown.js";
