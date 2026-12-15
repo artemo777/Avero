@@ -17,6 +17,9 @@ export const italic = (value) => wrap(value, "*");
 export const underline = (value) => wrap(value, "__");
 export const strikethrough = (value) => wrap(value, "~~");
 export const boldItalic = (value) => wrap(value, "***");
+export const underlineBold = (value) => wrap(value, "__**", "**__");
+export const underlineItalic = (value) => wrap(value, "__*", "*__");
+export const underlineBoldItalic = (value) => wrap(value, "__***", "***__");
 export const spoiler = (value) => wrap(value, "||");
 
 export function inlineCode(value) {
@@ -28,7 +31,7 @@ export function codeBlock(value, language = "") {
   if (safeLanguage && !/^[a-z0-9_+-]{1,20}$/i.test(safeLanguage)) {
     throw new TypeError("Code block language must be a short language identifier.");
   }
-  return "```" + safeLanguage + "\n" + text(value, "Code") + "\n```";
+  return "```" + safeLanguage + "\n" + text(value, "Code").replaceAll("```", "ˋˋˋ") + "\n```";
 }
 
 export function heading(value, level = 2) {
