@@ -394,7 +394,7 @@ export function buildConfigPanel(settings, guildName) {
       themeButtons
     ],
     buttons: [
-      { customId: "avero-config|permissions-open", label: "Roles & permissions", style: ButtonStyle.Primary },
+      { customId: "avero-config|permissions-open", label: "Roles & permissions", style: ButtonStyle.Secondary },
       { customId: "avero-config|profile", label: "Edit server identity" },
       { customId: "avero-config|diagnostics", label: "Diagnostics" }
     ],
