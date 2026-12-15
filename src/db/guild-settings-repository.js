@@ -62,7 +62,7 @@ function validateSettings(input) {
       if (!Array.isArray(value) || value.length > 100) throw new TypeError("commandRolePermissions must be an array of up to 100 role rules.");
       const seen = new Set();
       data[field] = value.map((entry) => {
-        if (!entry || typeof entry.roleId !== "string" || !/^\\d{17,20}$/.test(entry.roleId) || seen.has(entry.roleId) || !Array.isArray(entry.commands)) throw new TypeError("Each command permission rule needs a unique valid role and command list.");
+        if (!entry || typeof entry.roleId !== "string" || !/^\d{17,20}$/.test(entry.roleId) || seen.has(entry.roleId) || !Array.isArray(entry.commands)) throw new TypeError("Each command permission rule needs a unique valid role and command list.");
         seen.add(entry.roleId);
         const commands = [...new Set(entry.commands)];
         if (commands.some((name) => typeof name !== "string" || !/^[a-z0-9-]{1,32}$/.test(name))) throw new TypeError("Command permission names are invalid.");
