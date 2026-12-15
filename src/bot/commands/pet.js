@@ -1,8 +1,8 @@
 import { MessageFlags } from "discord.js";
-import { adoptPet, equipPetItem, feedPet, getPet, PET_ITEMS, playWithPet, claimPetTask } from "../../db/pet-repository.js";
+import { adoptPet, equipPetItem, feedPet, getPet, PET_ITEMS, PET_SPECIES, playWithPet, claimPetTask } from "../../db/pet-repository.js";
 import { renderPetDashboard, renderPetInventory, renderPetShop } from "../pet-ui.js";
 
-const itemChoices = PET_ITEMS.map((item) => ({ name: item.name, value: item.id }));
+const itemChoices = PET_ITEMS.map((item) => ({ name: item.name, value: item.id }));\nconst speciesChoices = PET_SPECIES.map((species) => ({ name: species.name, value: species.id }));
 export const petCommand = Object.freeze({
   data: Object.freeze({
     name: "pet",
@@ -10,7 +10,7 @@ export const petCommand = Object.freeze({
     options: [
       { type: 1, name: "view", description: "Open your illustrated pet dashboard." },
       { type: 1, name: "adopt", description: "Adopt your first companion.", options: [
-        { type: 3, name: "species", description: "Choose a dog or cat.", required: true, choices: [{ name: "Dog", value: "dog" }, { name: "Cat", value: "cat" }] },
+        { type: 3, name: "species", description: "Choose your companion species.", required: true, choices: speciesChoices },
         { type: 3, name: "name", description: "Give your pet a name.", required: true }
       ]},
       { type: 1, name: "feed", description: "Feed your companion." },
