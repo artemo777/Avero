@@ -13,10 +13,11 @@ export const AVERO_PERMISSION_COMMANDS = Object.freeze([
 const PAGE_SIZE = 25;
 const ID = /^\d{17,20}$/;
 
-export function isAveroCommandAllowed(settings, member, commandName, ownerId) {
+export function isAveroCommandAllowed(settings, member, commandName, ownerId, permissions) {
   if (!settings || !Array.isArray(settings.commandRolePermissions) || settings.commandRolePermissions.length === 0) return true;
-  if (member?.permissions?.has?.("Administrator") || member?.user?.id === ownerId || member?.id === ownerId) return true;
-  const memberRoleIds = new Set(member?.roles?.cache?.keys?.() ?? []);
+  if (permissions?.has?.("Administrator") || member?.permissions?.has?.("Administrator") || member?.user?.id === ownerId || member?.id === ownerId) return true;
+  const roleIds = member?.roles?.cache?.keys ? [...member.roles.cache.keys()] : Array.isArray(member?.roles) ? member.roles : [];
+  const memberRoleIds = new Set(roleIds);
   const applicable = settings.commandRolePermissions.filter((entry) => memberRoleIds.has(entry.roleId));
   if (!applicable.length) return false;
   return applicable.some((entry) => Array.isArray(entry.commands) && entry.commands.includes(commandName));
