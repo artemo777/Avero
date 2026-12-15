@@ -19,7 +19,7 @@ const ID = /^\d{17,20}$/;
 
 export function isAveroCommandAllowed(settings, member, commandName, ownerId, permissions) {
   if (!settings || !Array.isArray(settings.commandRolePermissions) || settings.commandRolePermissions.length === 0) return true;
-  if (permissions?.has?.("Administrator") || member?.permissions?.has?.("Administrator") || member?.user?.id === ownerId || member?.id === ownerId) return true;
+  if (permissions?.has?.("Administrator") || member?.permissions?.has?.("Administrator") || (ownerId && (member?.user?.id === ownerId || member?.id === ownerId))) return true;
   const roleIds = member?.roles?.cache?.keys ? [...member.roles.cache.keys()] : Array.isArray(member?.roles) ? member.roles : [];
   const memberRoleIds = new Set(roleIds);
   const applicable = settings.commandRolePermissions.filter((entry) => memberRoleIds.has(entry.roleId));
