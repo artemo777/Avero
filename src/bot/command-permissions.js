@@ -10,7 +10,11 @@ export const AVERO_PERMISSION_COMMANDS = Object.freeze([
   "contracts","daily","games","guess","help","inventory","leaderboard","perks","ping","profile",
   "profile-edit","rep","rps","scavenge","setup","shop","titles","vault","work","convert"
 ]);
-const PAGE_SIZE = 25;\nasync function updatePanel(interaction, payload) {\n  if (interaction.deferred) return interaction.editReply(payload);\n  return interaction.update(payload);\n}
+const PAGE_SIZE = 25;
+async function updatePanel(interaction, payload) {
+  if (interaction.deferred return interaction.editReply(payload);
+  return interaction.update(payload);
+}
 const ID = /^\d{17,20}$/;
 
 export function isAveroCommandAllowed(settings, member, commandName, ownerId, permissions) {
