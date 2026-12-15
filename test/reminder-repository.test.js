@@ -19,7 +19,7 @@ test("reminder setup stores a per-member command and UTC offset", async () => {
   assert.equal(args.create.minuteOfDay, 570);
   assert.equal(args.create.utcOffsetMinutes, 120);
   assert.equal(args.create.enabled, true);
-  assert.throws(() => setCommandReminder(prisma, "guild", "user", "admin", 570, 0), /cannot be scheduled/);
+  await assert.rejects(() => setCommandReminder(prisma, "guild", "user", "admin", 570, 0), /cannot be scheduled/);
 });
 
 test("due reminders are sent once at the configured local minute", async () => {
