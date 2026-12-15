@@ -2,7 +2,7 @@ import {
   ContainerBuilder, Events, MessageFlags, SectionBuilder, SeparatorBuilder,
   SeparatorSpacingSize, TextDisplayBuilder, ThumbnailBuilder
 } from "discord.js";
-import { THEME } from "../../averoui/index.js";
+import { THEME, discordTimestamp, discordMarkdown } from "../../averoui/index.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
@@ -172,7 +172,7 @@ async function renderBoard(client, prisma, guildId, periodType, marker) {
 
   const container = new ContainerBuilder().setAccentColor(THEME.colors.primary);
   const header = new SectionBuilder().addTextDisplayComponents(
-    new TextDisplayBuilder().setContent("## " + title + "\n-# AVERO LIVE ACTIVITY · " + (periodType === "daily" ? "24-HOUR" : "7-DAY") + " RANKINGS")
+    new TextDisplayBuilder().setContent(discordMarkdown.heading(title, 2) + "\n" + discordMarkdown.subtext("AVERO LIVE ACTIVITY · " + (periodType === "daily" ? "24-HOUR" : "7-DAY") + " RANKINGS"))
   );
   const avatarUrl = client.user?.displayAvatarURL({ size: 128 });
   if (typeof avatarUrl === "string" && /^https:\/\/.+/i.test(avatarUrl)) header.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl));
@@ -180,7 +180,7 @@ async function renderBoard(client, prisma, guildId, periodType, marker) {
   container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent("### 🎙️ Voice activity\n" + formatRows(voiceRows, "voice") + "\n\n### 💬 Chat activity\n" + formatRows(chatRows, "chat")));
   container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# RESETS IN " + clock + "  ·  TOP 10 PER CATEGORY  ·  REFRESHES EVERY 5 MINUTES\n-# " + marker));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(discordMarkdown.subtext("Resets " + discordTimestamp(period.end, "R") + " · " + discordTimestamp(period.end, "F") + " · TOP 10 PER CATEGORY · REFRESHES EVERY 5 MINUTES") + "\n" + discordMarkdown.subtext(marker)));
   return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
 }
 
