@@ -5,6 +5,12 @@ function validGuildId(value) {
   return value;
 }
 function invalidate(guildId) { ruleCache.delete(guildId); }
+// Media attachment state is encoded inside responseContent; it is UI-only metadata,
+// not a Prisma column. Never forward it to create/update operations.
+function persistenceData(data) {
+  const { mediaAttached: _mediaAttached, ...persisted } = data;
+  return persisted;
+}
 export async function listAutoResponseRules(prisma, guildId, { force = false } = {}) {
   const key = validGuildId(guildId);
   const cached = ruleCache.get(key);
@@ -15,12 +21,12 @@ export async function listAutoResponseRules(prisma, guildId, { force = false } =
 }
 export async function createAutoResponseRule(prisma, guildId, data) {
   const key = validGuildId(guildId);
-  const rule = await prisma.autoResponseRule.create({ data: { ...data, guildId: key } });
+  const rule = await prisma.autoResponseRule.create({ data: { ...persistenceData(data), guildId: key } });
   invalidate(key); return rule;
 }
 export async function updateAutoResponseRule(prisma, guildId, ruleId, data) {
   const key = validGuildId(guildId);
-  const result = await prisma.autoResponseRule.updateMany({ where: { id: ruleId, guildId: key }, data });
+  const result = await prisma.autoResponseRule.updateMany({ where: { id: ruleId, guildId: key }, data: persistenceData(data) });
   invalidate(key); return result.count;
 }
 export async function deleteAutoResponseRule(prisma, guildId, ruleId) {
