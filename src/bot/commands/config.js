@@ -377,7 +377,7 @@ export function buildConfigPanel(settings, guildName) {
       "**SYSTEM STATUS**\nGames: " + (settings.gamesEnabled ? "On" : "Paused") + " · Currency: " + (settings.currencyEnabled ? "On" : "Paused"),
       "**DAILY ECONOMY**\nDaily base: " + settings.dailyReward.toLocaleString("en-US") + " coins · Work range: " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US") + " coins",
       "**ROLE REWARD BONUSES & VOTE LIMITS**\n" + roleBonusCount + " custom reward and vote rule" + (roleBonusCount === 1 ? "" : "s") + " configured. Set daily rewards and higher reputation limits for roles or individual users.",
-      "**ROLES & PERMISSIONS**\n" + (Array.isArray(settings.commandRolePermissions) ? settings.commandRolePermissions.length : 0) + " role access rule(s). Choose which Avero commands each server role can use."
+      "**ROLES & PERMISSIONS**\n" + (Array.isArray(settings.commandRolePermissions) ? settings.commandRolePermissions.length : 0) + " role access rule(s). Choose which Avero commands each server role can use.",
       "**SERVER IDENTITY & APPEARANCE**\nName: " + profileName + " · Theme: **" + themeLabel + "**\n" + profileBio
     ],
     sectionButtons: [
