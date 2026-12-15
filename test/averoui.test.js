@@ -14,7 +14,7 @@ import {
   createEmbed,
   createPanel,
   getFlaticonEmoji,
-  bold, italic, underline, strikethrough, boldItalic, spoiler,
+  bold, italic, underline, strikethrough, boldItalic, underlineBold, underlineItalic, underlineBoldItalic, spoiler,
   inlineCode, codeBlock, heading, subtext, quote, blockQuote,
   bulletList, numberedList, maskedLink, rawLink
 } from "../averoui/index.js";
@@ -116,6 +116,9 @@ test("Discord Markdown helpers generate supported, readable syntax", () => {
   assert.equal(underline("important"), "__important__");
   assert.equal(strikethrough("old"), "~~old~~");
   assert.equal(boldItalic("featured"), "***featured***");
+  assert.equal(underlineBold("important"), "__**important**__");
+  assert.equal(underlineItalic("hint"), "__*hint*__");
+  assert.equal(underlineBoldItalic("featured"), "__***featured***__");
   assert.equal(spoiler("answer"), "||answer||");
   assert.equal(inlineCode("/work list"), "`/work list`");
   assert.equal(codeBlock('{"ok":true}', "json"), '```json\\n{"ok":true}\\n```');
