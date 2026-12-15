@@ -460,7 +460,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     // Replace a deferred placeholder instead of leaving "thinking..." visible
     // and sending a second message. Only new replies/follow-ups need Ephemeral.
-    if (interaction.deferred) {
+    if (interaction.commandName === "pet" && interaction.deferred) {
+      await interaction.editReply(gamePayload(createGamePanel({
+        title: "Pet feature unavailable",
+        eyebrow: "AVERO / PET CLUB",
+        description: "Avero couldn't complete that pet action. Please open /pet view and try again."
+      }))).catch(() => {});
+    } else if (interaction.deferred) {
       await interaction.editReply(payload).catch(() => {});
     } else if (interaction.replied) {
       await interaction.followUp({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => {});
