@@ -10,3 +10,8 @@ export { ASSETS, getAsset, getAssetSymbol, getCollectibleAssetId, getRarityAsset
 export { getServerEmoji, getFlaticonEmoji, listServerEmojis, setServerEmojis } from "./server-emojis.js";
 export { loadAssetBuffer, loadRegisteredAsset } from "./asset-loader.js";
 export { renderRegisteredAsset } from "./render-asset.js";
+export {
+  bold, italic, underline, strikethrough, boldItalic, spoiler,
+  inlineCode, codeBlock, heading, subtext, quote, blockQuote,
+  bulletList, numberedList, maskedLink, rawLink
+} from "./markdown.js";
