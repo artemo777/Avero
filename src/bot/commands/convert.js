@@ -229,6 +229,16 @@ async function renderCaptionBar(width, caption) {
   return { buffer: await canvas.encode("png"), height: boxHeight };
 }
 
+export function buildCaptionGifFilter(profile, sourceWidth, captionBarHeight) {
+  const captionHeight = Math.max(1, Math.round(captionBarHeight * profile.width / sourceWidth));
+  return "[0:v]fps=" + profile.fps + ",scale=" + profile.width + ":-1:flags=lanczos,pad=" +
+    profile.width + ":ih+" + captionHeight + ":0:" + captionHeight +
+    ":color=white[base];[1:v]scale=" + profile.width + ":" + captionHeight + "[cap];" +
+    "[base][cap]overlay=0:0:eof_action=repeat:shortest=0,split[s0][s1];" +
+    "[s0]palettegen=max_colors=" + profile.colors + ":stats_mode=diff[p];" +
+    "[s1][p]paletteuse=dither=bayer";
+}
+
 async function makeCaptionedGif(buffer, captionBar, width) {
   const dir = await mkdtemp(path.join(os.tmpdir(), "avero-caption-"));
   try {
@@ -246,13 +256,7 @@ async function makeCaptionedGif(buffer, captionBar, width) {
       { width: Math.min(width, 480), fps: 7, colors: 64 }
     ]) {
       await rm(output, { force: true });
-      const captionHeight = Math.max(1, Math.round(captionBar.height * profile.width / width));
-      const filter = "[0:v]fps=" + profile.fps + ",scale=" + profile.width + ":-1:flags=lanczos,pad=" +
-        profile.width + ":ih+" + captionHeight + ":0:" + captionHeight +
-        ":color=white[base];[1:v]scale=" + profile.width + ":" + captionHeight + "[cap];" +
-        "[base][cap]overlay=0:0:eof_action=repeat:shortest=0,split[s0][s1];" +
-        "[s0]palettegen=max_colors=" + profile.colors + ":stats_mode=diff[p];" +
-        "[s1][p]paletteuse=dither=bayer";
+      const filter = buildCaptionGifFilter(profile, width, captionBar.height);
       await runFfmpeg(["-y", "-ignore_loop", "0", "-i", input, "-i", overlay,
         "-filter_complex", filter, "-loop", "0", output]);
       lastSize = (await stat(output)).size;
