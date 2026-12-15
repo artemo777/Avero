@@ -103,7 +103,7 @@ function buildOptions(definitions, tokens, message, subcommand, group) {
   };
 }
 
-function parseCommandArguments(command, input, message) {
+export function parseCommandArguments(command, input, message) {
   const tokens = [...input];
   const definitions = command.data.options ?? [];
   let subcommand = null;
