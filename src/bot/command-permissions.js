@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags,
+  ActionRowBuilder, ButtonStyle, MessageFlags,
   RoleSelectMenuBuilder, StringSelectMenuBuilder, StringSelectMenuOptionBuilder
 } from "discord.js";
 import { createGamePanel, gamePayload } from "./game-ui.js";
@@ -40,11 +40,11 @@ function permissionPanel(role, rules, page = 0) {
     .addOptions(pageCommands.map((name) => new StringSelectMenuOptionBuilder()
       .setLabel("/" + name).setValue(name).setDefault(selected.has(name))));
   const buttons = [
-    new ButtonBuilder().setCustomId("avero-config|permissions-all|" + role.id).setLabel("Select all").setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId("avero-config|permissions-clear|" + role.id).setLabel("Clear all").setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId("avero-config|permissions-remove|" + role.id).setLabel("Remove role rule").setStyle(ButtonStyle.Danger),
-    new ButtonBuilder().setCustomId("avero-config|permissions-page|" + role.id + "|" + Math.max(0, currentPage - 1)).setLabel("Previous").setStyle(ButtonStyle.Secondary).setDisabled(currentPage === 0),
-    new ButtonBuilder().setCustomId("avero-config|permissions-page|" + role.id + "|" + Math.min(pages - 1, currentPage + 1)).setLabel("Next").setStyle(ButtonStyle.Secondary).setDisabled(currentPage >= pages - 1)
+    { customId: "avero-config|permissions-all|" + role.id, label: "Select all", style: ButtonStyle.Success },
+    { customId: "avero-config|permissions-clear|" + role.id, label: "Clear all", style: ButtonStyle.Secondary },
+    { customId: "avero-config|permissions-remove|" + role.id, label: "Remove role rule", style: ButtonStyle.Danger },
+    { customId: "avero-config|permissions-page|" + role.id + "|" + Math.max(0, currentPage - 1), label: "Previous", style: ButtonStyle.Secondary, disabled: currentPage === 0 },
+    { customId: "avero-config|permissions-page|" + role.id + "|" + Math.min(pages - 1, currentPage + 1), label: "Next", style: ButtonStyle.Secondary, disabled: currentPage >= pages - 1 }
   ];
   const assigned = selected.size ? [...selected].sort().map((name) => "`/" + name + "`").join(", ") : "No commands selected";
   return gamePayload(createGamePanel({
