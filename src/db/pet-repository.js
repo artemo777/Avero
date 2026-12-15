@@ -126,6 +126,20 @@ async function carePet(prisma, guildId, userId, action, now = new Date()) {
 }
 export const feedPet = (prisma, guildId, userId, now) => carePet(prisma, guildId, userId, "feed", now);
 export const playWithPet = (prisma, guildId, userId, now) => carePet(prisma, guildId, userId, "play", now);
+export async function restPet(prisma, guildId, userId, now = new Date()) {
+  const key = petKey(guildId, userId);
+  return prisma.$transaction(async (tx) => {
+    const current = await tx.pet.findUnique({ where: { guildId_userId: key } });
+    if (!current) return { ok: false, reason: "no_pet" };
+    const pet = applyDecay(current, now);
+    const updated = await tx.pet.update({ where: { id: pet.id }, data: {
+      energy: clamp(pet.energy + 28),
+      happiness: clamp(pet.happiness + 4),
+      lastNeedsUpdateAt: now
+    }});
+    return { ok: true, pet: updated };
+  });
+}
 export async function getPetInventory(prisma, guildId, userId) {
   return prisma.petInventory.findMany({ where: petKey(guildId, userId), orderBy: { createdAt: "asc" } });
 }
