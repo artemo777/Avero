@@ -95,13 +95,14 @@ test("work command responds privately outside servers and requires database cont
   const interaction = {
     guildId: null,
     user: { id: "user-1" },
-    async reply(payload) { replies.push(payload); }
+    async deferReply(payload) { replies.push({ deferred: payload }); },
+    async editReply(payload) { replies.push({ edited: payload }); }
   };
   await workCommand.execute(interaction, { prisma: createPrisma() });
-  assert.deepEqual(replies[0], {
-    content: "Work is available inside a server.",
-    flags: MessageFlags.Ephemeral
-  });
+  assert.deepEqual(replies, [
+    { deferred: { flags: MessageFlags.Ephemeral } },
+    { edited: { content: "Work is available inside a server." } }
+  ]);
   await assert.rejects(workCommand.execute({ ...interaction, guildId: "guild-1" }), /requires a database/);
 });
 
