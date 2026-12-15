@@ -115,6 +115,59 @@ async function convertGif(attachment) {
   return new AttachmentBuilder(output, { name: "avero-converted.gif" });
 }
 
+const captionEmojiCache = new Map();
+const TWEMOJI_BASE = "https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/";
+const DISCORD_EMOJI_BASE = "https://cdn.discordapp.com/emojis/";
+
+export function tokenizeCaption(value) {
+  const segments = new Intl.Segmenter("en", { granularity: "word" });
+  const result = [];
+  const customEmojiPattern = /(<a?:[a-zA-Z0-9_]{2,32}:\d{17,20}>)/g;
+  for (const part of String(value).split(customEmojiPattern)) {
+    if (!part) continue;
+    const custom = part.match(/^<a?:([a-zA-Z0-9_]{2,32}):(\d{17,20})>$/);
+    if (custom) {
+      result.push({ type: "emoji", source: part, key: "discord:" + custom[2], url: DISCORD_EMOJI_BASE + custom[2] + ".png?size=128&quality=lossless" });
+      continue;
+    }
+    for (const word of segments.segment(part)) {
+      if (/^\s+$/u.test(word.segment)) {
+        result.push({ type: "text", value: word.segment });
+        continue;
+      }
+      const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
+      for (const item of graphemes.segment(word.segment)) {
+        const value = item.segment;
+        if (/[\p{Extended_Pictographic}\p{Regional_Indicator}]|\u20e3/u.test(value)) {
+          const codepoints = Array.from(value, (character) => character.codePointAt(0).toString(16))
+            .filter((point) => point !== "fe0f" && point !== "fe0e");
+          result.push({ type: "emoji", source: value, key: "unicode:" + codepoints.join("-"), url: TWEMOJI_BASE + codepoints.join("-") + ".svg" });
+        } else {
+          result.push({ type: "text", value });
+        }
+      }
+    }
+  }
+  return result;
+}
+
+async function loadCaptionEmoji(token) {
+  if (!captionEmojiCache.has(token.key)) {
+    const pending = (async () => {
+      const response = await fetch(token.url, { signal: AbortSignal.timeout(10000), redirect: "error" });
+      if (!response.ok) throw new Error("Emoji artwork request failed.");
+      const declaredLength = Number(response.headers.get("content-length") ?? 0);
+      if (declaredLength > 1024 * 1024) throw new Error("Emoji artwork is unexpectedly large.");
+      const bytes = Buffer.from(await response.arrayBuffer());
+      if (!bytes.length || bytes.length > 1024 * 1024) throw new Error("Emoji artwork is unexpectedly large.");
+      return loadImage(bytes);
+    })();
+    captionEmojiCache.set(token.key, pending);
+    pending.catch(() => captionEmojiCache.delete(token.key));
+  }
+  return captionEmojiCache.get(token.key);
+}
+
 async function addWhiteCaption(attachment, caption) {
   if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("White-box captions currently support image attachments.");
   const buffer = await downloadAttachment(attachment);
@@ -131,22 +184,56 @@ async function addWhiteCaption(attachment, caption) {
   ctx.fillStyle = "#ffffff";
   ctx.fillRect(0, imageHeight, width, boxHeight);
   ctx.fillStyle = "#171717";
-  ctx.textAlign = "center";
+  ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   ctx.font = "700 " + fontSize + "px sans-serif";
-  const words = caption.trim().split(/\s+/);
-  const lines = [];
-  let line = "";
-  for (const word of words) {
-    const next = line ? line + " " + word : word;
-    if (ctx.measureText(next).width > width - 48 && line) { lines.push(line); line = word; }
-    else line = next;
+
+  const tokens = tokenizeCaption(caption.trim());
+  const rendered = [];
+  let line = [];
+  let lineWidth = 0;
+  for (const token of tokens) {
+    const widthOfToken = token.type === "emoji" ? fontSize * 1.12 : ctx.measureText(token.value).width;
+    if (lineWidth + widthOfToken > width - 48 && line.length) {
+      rendered.push({ tokens: line, width: lineWidth });
+      line = [];
+      lineWidth = 0;
+      if (token.type === "text" && /^\s+$/u.test(token.value)) continue;
+    }
+    line.push({ ...token, width: widthOfToken });
+    lineWidth += widthOfToken;
   }
-  if (line) lines.push(line);
-  if (lines.length > 3) throw new RangeError("Caption is too long. Keep it to three lines or fewer.");
-  const lineHeight = fontSize * 1.2;
-  const startY = imageHeight + (boxHeight - lines.length * lineHeight) / 2 + lineHeight / 2;
-  lines.forEach((text, index) => ctx.fillText(text, width / 2, startY + index * lineHeight, width - 48));
+  if (line.length) rendered.push({ tokens: line, width: lineWidth });
+  if (rendered.length > 3) throw new RangeError("Caption is too long. Keep it to three lines or fewer.");
+  if (rendered.some((entry) => entry.width > width - 48)) throw new RangeError("A word or emoji is too wide for this image. Use a shorter caption.");
+
+  const emojiTokens = rendered.flatMap((entry) => entry.tokens.filter((token) => token.type === "emoji"));
+  if (emojiTokens.length > 24) throw new RangeError("Use 24 emojis or fewer in one caption.");
+  const emojiImages = new Map();
+  try {
+    await Promise.all(emojiTokens.map(async (token) => emojiImages.set(token.key, await loadCaptionEmoji(token))));
+  } catch {
+    throw new TypeError("Avero couldn't load the full-color emoji artwork, so it stopped instead of outputting broken or monochrome emoji.");
+  }
+
+  const lineHeight = fontSize * 1.25;
+  const startY = imageHeight + (boxHeight - rendered.length * lineHeight) / 2 + lineHeight / 2;
+  for (let row = 0; row < rendered.length; row += 1) {
+    const entry = rendered[row];
+    let x = (width - entry.width) / 2;
+    const y = startY + row * lineHeight;
+    for (const token of entry.tokens) {
+      if (token.type === "emoji") {
+        const emoji = emojiImages.get(token.key);
+        const size = fontSize * 1.08;
+        ctx.drawImage(emoji, x, y - size / 2, size, size);
+      } else {
+        ctx.fillStyle = "#171717";
+        ctx.fillText(token.value, x, y);
+      }
+      x += token.width;
+    }
+  }
   return new AttachmentBuilder(await canvas.encode("png"), { name: "avero-caption.png" });
 }
 
