@@ -5,6 +5,7 @@ import {
   TextDisplayBuilder
 } from "discord.js";
 import { THEME } from "./theme.js";
+import { discordMarkdown } from "./markdown.js";
 
 const TEXT_LIMIT = 4000;
 const MAX_SECTIONS = 6;
@@ -50,11 +51,11 @@ export function createPanel({
 
   const container = new ContainerBuilder().setAccentColor(accentColor);
   const blocks = [];
-  if (safeEyebrow) blocks.push("-# " + safeEyebrow);
-  if (safeTitle) blocks.push("## " + safeTitle);
+  if (safeEyebrow) blocks.push(discordMarkdown.subtext(safeEyebrow));
+  if (safeTitle) blocks.push(discordMarkdown.heading(safeTitle, 2));
   if (safeDescription) blocks.push(safeDescription);
   blocks.push(...safeSections);
-  if (safeFooter) blocks.push("-# " + safeFooter);
+  if (safeFooter) blocks.push(discordMarkdown.subtext(safeFooter));
 
   // One compact text display unless the caller explicitly asks for separators.
   if (!separators) {
