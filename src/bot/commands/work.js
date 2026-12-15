@@ -3,6 +3,7 @@ import { createGamePanel, gamePayload, renderPromotionAnnouncement, renderWorkJo
 import { getCurrencyPurchases } from "../../db/currency-repository.js";
 import { WORK_JOBS, WORK_PROMOTION_THRESHOLDS } from "../work-catalog.js";
 import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
+import { bold, inlineCode, discordTimestamp } from "../../../averoui/index.js";
 import { applyForJob, getMemberJob, resignFromJob, runJobShift } from "../../db/work-repository.js";
 
 function panel(title, description) {
@@ -45,7 +46,7 @@ export const workCommand = Object.freeze({
     }
     if (action === "info") {
       const current = await getMemberJob(prisma, interaction.guildId, interaction.user.id);
-      if (!current) return interaction.editReply(panel("No active job", "Browse /work list and apply for a career to get started."));
+      if (!current) return interaction.editReply(panel("No active job", "Browse " + inlineCode("/work list") + " and apply for a career to get started."));
       const job = WORK_JOBS.find((entry) => entry.id === current.jobId);
       const next = WORK_PROMOTION_THRESHOLDS[current.promotions] ?? null;
       const stars = "★".repeat(current.promotions) + "☆".repeat(3 - current.promotions);
@@ -63,10 +64,10 @@ export const workCommand = Object.freeze({
         bonusCoins: ownedTools.has("repair_kit") ? 5 : 0
       });
       const description = result.worked
-        ? getFlaticonEmoji("coin-hand", "🪙") + " **+" + result.salary.toLocaleString("en-US") + " coins** · " + result.job.name + "\nWallet: **" + result.account.balance.toLocaleString("en-US") + "**\n" + result.current.shifts + " shifts · " + "★".repeat(result.current.promotions) + "☆".repeat(3 - result.current.promotions) +
+        ? getFlaticonEmoji("coin-hand", "🪙") + " " + bold("+" + result.salary.toLocaleString("en-US") + " coins") + " · " + result.job.name + "\nWallet: **" + result.account.balance.toLocaleString("en-US") + "**\n" + result.current.shifts + " shifts · " + "★".repeat(result.current.promotions) + "☆".repeat(3 - result.current.promotions) +
           (result.promoted ? "\n\n" + getFlaticonEmoji("rocket", "★") + " Promotion earned! Your next shift pays more." : "")
-        : result.reason === "not_employed" ? "Apply for a career first with /work list."
-          : "Next shift <t:" + Math.floor(result.nextAt.getTime() / 1000) + ":R>.";
+        : result.reason === "not_employed" ? "Apply for a career first with " + inlineCode("/work list") + "."
+          : "Next shift " + discordTimestamp(result.nextAt, "R") + " (" + discordTimestamp(result.nextAt, "f") + ").";
       await interaction.editReply(panel(result.worked ? "Shift complete" : "Work unavailable", description));
       const promotionAnnouncement = renderPromotionAnnouncement(result, interaction.user.id);
       if (promotionAnnouncement) await interaction.followUp(promotionAnnouncement);
