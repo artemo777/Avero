@@ -139,7 +139,7 @@ export function createGamePanel({ title, description, sections = [], sectionButt
   if (selectMenus.length) container.addActionRowComponents(...selectMenus);
   for (let index = 0; index < buttons.length; index += 5) {
     const row = new ActionRowBuilder().addComponents(buttons.slice(index, index + 5).map((button) => {
-      const builder = new ButtonBuilder().setCustomId(button.customId).setLabel(button.label).setStyle(ButtonStyle.Secondary);
+      const builder = new ButtonBuilder().setCustomId(button.customId).setLabel(button.label).setStyle(button.style ?? ButtonStyle.Secondary);
       const emoji = safeComponentEmoji(button.emoji);
       if (emoji) builder.setEmoji(emoji);
       if (button.disabled) builder.setDisabled(true);

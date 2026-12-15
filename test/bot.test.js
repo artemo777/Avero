@@ -204,7 +204,7 @@ test("global command list includes new economy features and has no duplicate nam
   assert.ok(names.includes("autoresponder"));
   assert.ok(names.includes("perks"));
   assert.ok(names.includes("titles"));
-  assert.equal(names.length, 29);
+  assert.equal(names.length, 30);
   assert.ok(names.includes("rep"));
   assert.ok(names.includes("collections"));
   assert.ok(names.includes("setup"));
@@ -721,7 +721,7 @@ test("config dashboard groups compact monochrome controls inside its Components 
   const rows = panel.components.filter((component) => component.type === 1);
   assert.equal(rows.length, 5);
   const buttons = rows.flatMap((row) => row.components);
-  assert.equal(buttons.length, 13);
+  assert.equal(buttons.length, 14);
   assert.ok(buttons.every((button) => button.style === 2));
   assert.ok(buttons.some((button) => button.custom_id === "avero-config|diagnostics"));
   assert.ok(buttons.some((button) => button.custom_id === "avero-config|live-boards"));

@@ -2,6 +2,7 @@ import { MessageFlags } from "discord.js";
 import { getPrismaClient } from "../db/client.js";
 import { getGuildSettings } from "../db/guild-settings-repository.js";
 import { answerAveroQuestion } from "./ai.js";
+import { isAveroCommandAllowed } from "./command-permissions.js";
 
 const PREFIX_COMMAND_ALIASES = Object.freeze({
   wallet: "balance", bal: "balance", coins: "balance",
@@ -69,8 +70,10 @@ function optionValue(option, raw, message) {
 
 function buildOptions(definitions, tokens, message, subcommand, group) {
   const values = new Map();
-  definitions.forEach((definition, index) => {
-    values.set(definition.name, optionValue(definition, tokens[index], message));
+  let tokenIndex = 0;
+  definitions.forEach((definition) => {
+    const raw = definition.type === 11 ? undefined : tokens[tokenIndex++];
+    values.set(definition.name, optionValue(definition, raw, message));
   });
   const get = (name) => values.get(name) ?? null;
   return {
@@ -100,7 +103,7 @@ function buildOptions(definitions, tokens, message, subcommand, group) {
   };
 }
 
-function parseCommandArguments(command, input, message) {
+export function parseCommandArguments(command, input, message) {
   const tokens = [...input];
   const definitions = command.data.options ?? [];
   let subcommand = null;
@@ -125,7 +128,12 @@ function parseCommandArguments(command, input, message) {
     }
   }
 
-  const missing = activeDefinitions.find((option, index) => option.required && tokens[index] === undefined);
+  let requiredTokenIndex = 0;
+  const missing = activeDefinitions.find((option) => {
+    if (option.type === 11) return option.required && !message.attachments?.size;
+    const raw = tokens[requiredTokenIndex++];
+    return option.required && raw === undefined;
+  });
   if (missing) throw new Error("Missing required argument: " + missing.name + ". Use `/" + command.data.name + "` in Discord to see its options.");
   const options = buildOptions(activeDefinitions, tokens, message, subcommand, group);
   return { options, subcommand, group };
@@ -203,9 +211,12 @@ export async function handleAveroPrefixMessage(message, commands) {
     try {
       const parsed = parseCommandArguments(command, input, message);
       const interaction = prefixInteraction(message, parsed.options);
-      const needsDatabase = !["ping", "help", "ai"].includes(command.data.name);
-      const prisma = needsDatabase ? getPrismaClient() : undefined;
-      const settings = needsDatabase ? await getGuildSettings(prisma, message.guildId) : undefined;
+      const prisma = getPrismaClient();
+      const settings = await getGuildSettings(prisma, message.guildId);
+      if (!isAveroCommandAllowed(settings, message.member, command.data.name, message.guild?.ownerId)) {
+        await interaction.reply({ content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config." });
+        return true;
+      }
       if (GAME_COMMANDS.has(command.data.name) && !settings.gamesEnabled) {
         await interaction.reply({ content: "Games are paused by this server's admins." });
         return true;

@@ -98,6 +98,7 @@ model GuildSettings {
   funderRoleId    String?
   voterRoleId     String?
   roleBonusRules  Json     @default("[]")
+  commandRolePermissions Json @default("[]")
   profileName     String?
   profileBio      String?
   profileTheme    String   @default("violet")
