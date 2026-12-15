@@ -80,12 +80,19 @@ export async function handleCommandPermissionsButton(interaction, prisma) {
     return true;
   }
   if (action === "permissions-open") {
+    const roleMenu = new RoleSelectMenuBuilder()
+      .setCustomId("avero-config-select|permissions-role")
+      .setPlaceholder("Select a server role")
+      .setMinValues(1).setMaxValues(1);
     await interaction.reply({
-      content: "Choose the server role whose Avero command access you want to configure.",
-      components: [new ActionRowBuilder().addComponents(new RoleSelectMenuBuilder()
-        .setCustomId("avero-config-select|permissions-role").setPlaceholder("Select a server role")
-        .setMinValues(1).setMaxValues(1))],
-      flags: MessageFlags.Ephemeral
+      ...gamePayload(createGamePanel({
+        title: "Choose a role",
+        eyebrow: "AVERO / CONFIG / ROLES & PERMISSIONS",
+        description: "Select the server role whose Avero command access you want to configure. The next panel lets you choose individual commands, select all, or clear the role's access.",
+        selectMenus: [new ActionRowBuilder().addComponents(roleMenu)],
+        footer: "SERVER ADMINS ALWAYS RETAIN ACCESS"
+      })),
+      flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
     });
     return true;
   }
