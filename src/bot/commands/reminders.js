@@ -3,10 +3,14 @@ import { createGamePanel, gamePayload } from "../game-ui.js";
 import { formatReminderTime, listCommandReminders, parseReminderTime, removeCommandReminder, setCommandReminder, REMINDER_COMMANDS } from "../../db/reminder-repository.js";
 
 const commandChoices = [...REMINDER_COMMANDS].map((name) => ({ name: "/" + name, value: name }));
+function formatUtcOffset(minutes) {
+  const sign = minutes >= 0 ? "+" : "-";
+  const absolute = Math.abs(minutes);
+  return "UTC" + sign + Math.floor(absolute / 60).toString().padStart(2, "0") + ":" + (absolute % 60).toString().padStart(2, "0");
+}
 function reminderPanel(rows, notice = "") {
   const sections = rows.length ? rows.map((row) => {
-    const offset = row.utcOffsetMinutes === 0 ? "UTC" : "UTC" + (row.utcOffsetMinutes > 0 ? "+" : "") + (row.utcOffsetMinutes / 60);
-    return "**/" + row.commandName + "** · " + formatReminderTime(row.minuteOfDay) + " · " + offset;
+    return "**/" + row.commandName + "** · " + formatReminderTime(row.minuteOfDay) + " · " + formatUtcOffset(row.utcOffsetMinutes);
   }) : ["No reminders set yet. Use /reminders set to add one."];
   return gamePayload(createGamePanel({
     title: "Your command reminders",
