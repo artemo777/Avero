@@ -6,6 +6,7 @@ import { randomInt } from "node:crypto";
 import { resolveMineTurn, MINE_SIZE, ORE_VALUES } from "./mine-core.js";
 import { createGameSession, getActiveGameSession, completeGameSession, settleGameSessionReward } from "../db/game-session-repository.js";
 import { THEME } from "../../averoui/theme.js";
+import { discordMarkdown } from "../../averoui/markdown.js";
 import { getAssetSymbol, getCollectibleAssetId, getRarityAssetId } from "../../averoui/assets.js";
 import { getServerEmoji, getFlaticonEmoji } from "../../averoui/server-emojis.js";
 import { renderRegisteredAsset } from "../../averoui/render-asset.js";
@@ -109,7 +110,7 @@ export function createGamePanel({ title, description, sections = [], sectionButt
     throw new RangeError("Avero panel contains duplicate interactive component IDs.");
   }
   const container = new ContainerBuilder().setAccentColor(color);
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# AVERO / " + eyebrow + "\n## " + title + "\n\n" + description));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(discordMarkdown.subtext("AVERO / " + eyebrow) + "\n" + discordMarkdown.heading(title, 2) + "\n\n" + description));
   if (separators && (sections.length || buttons.length)) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
   for (const [index, section] of sections.entries()) {
     const thumbnail = sectionThumbnails[index];
@@ -148,7 +149,7 @@ export function createGamePanel({ title, description, sections = [], sectionButt
   }
   if (footer) {
     if (separators) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# " + footer));
+    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(discordMarkdown.subtext(footer)));
   }
   return container;
 }
