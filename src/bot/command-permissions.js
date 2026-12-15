@@ -12,7 +12,7 @@ export const AVERO_PERMISSION_COMMANDS = Object.freeze([
 ]);
 const PAGE_SIZE = 25;
 async function updatePanel(interaction, payload) {
-  if (interaction.deferred return interaction.editReply(payload);
+  if (interaction.deferred) return interaction.editReply(payload);
   return interaction.update(payload);
 }
 const ID = /^\d{17,20}$/;
