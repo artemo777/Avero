@@ -1,4 +1,4 @@
-const DISCORD_TIMESTAMP_STYLES = new Set(["t", "T", "d", "D", "f", "F", "R"]);
+const DISCORD_TIMESTAMP_STYLES = new Set(["t", "T", "d", "D", "f", "F", "s", "S", "R"]);
 
 export function discordTimestamp(value = new Date(), style = "F") {
   if (!DISCORD_TIMESTAMP_STYLES.has(style)) {
