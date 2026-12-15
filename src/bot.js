@@ -18,6 +18,7 @@ import { registerLiveLeaderboardEvents, startLiveLeaderboards } from "./bot/live
 import { handleAutoresponderPanelButton, handleAutoresponderPanelSelect, handleAutoresponderPanelModal } from "./bot/autoresponder/panel.js";
 import { handleProfileBioModal, showProfileBioModal } from "./bot/commands/profile.js";
 import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
+import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
 
@@ -398,10 +399,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
             : interaction;
 
     // Database-backed commands receive a shared Prisma client. Keep this explicit so newly added economy/profile commands cannot silently miss injection.
-    const needsDatabase = !["ping", "help", "ai"].includes(interaction.commandName);
-    const prisma = needsDatabase ? getPrismaClient() : undefined;
-    if (needsDatabase) await guildSettingsWarmup;
-    const settings = needsDatabase ? await getGuildSettings(prisma, interaction.guildId) : undefined;
+    const prisma = getPrismaClient();
+    await guildSettingsWarmup;
+    const settings = await getGuildSettings(prisma, interaction.guildId);
+    if (!isAveroCommandAllowed(settings, interaction.member, interaction.commandName)) {
+      const denied = { content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config.", flags: MessageFlags.Ephemeral };
+      if (commandInteraction.deferred || commandInteraction.replied) await commandInteraction.editReply(denied);
+      else await commandInteraction.reply(denied);
+      return;
+    }
     if (gameCommandNames.has(interaction.commandName) && !settings.gamesEnabled) {
       await commandInteraction.reply({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral });
       return;
