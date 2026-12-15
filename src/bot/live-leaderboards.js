@@ -2,7 +2,7 @@ import {
   ContainerBuilder, Events, MessageFlags, SectionBuilder, SeparatorBuilder,
   SeparatorSpacingSize, TextDisplayBuilder, ThumbnailBuilder
 } from "discord.js";
-import { THEME } from "../../averoui/index.js";
+import { THEME, discordTimestamp, heading, subtext } from "../../averoui/index.js";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * DAY_MS;
@@ -87,7 +87,7 @@ async function settleVoiceSession(prisma, session, now = Date.now()) {
       where: { id: session.id },
       data: { lastSettledAt: new Date(now) }
     });
-  });
+  }, { maxWait: 10000, timeout: 20000 });
   } finally {
     settlingSessions.delete(session.id);
   }
@@ -96,15 +96,29 @@ async function settleVoiceSession(prisma, session, now = Date.now()) {
 export async function recordLiveMessage(message, prisma) {
   if (!message.guildId || message.author?.bot || message.webhookId) return false;
   try {
-    await prisma.$transaction(async (tx) => {
-      await tx.activityMessageReceipt.create({
+    const now = Date.now();
+    const operations = [
+      prisma.activityMessageReceipt.create({
         data: { messageId: message.id, guildId: message.guildId, userId: message.author.id }
-      });
-      for (const periodType of Object.keys(PERIODS)) {
-        const period = getLivePeriod(Date.now(), periodType);
-        await incrementStat(tx, message.guildId, message.author.id, periodType, period.key, "messages", 1);
-      }
-    });
+      })
+    ];
+    for (const periodType of Object.keys(PERIODS)) {
+      const period = getLivePeriod(now, periodType);
+      operations.push(prisma.activityStat.upsert({
+        where: { guildId_userId_periodType_periodKey: {
+          guildId: message.guildId, userId: message.author.id, periodType, periodKey: period.key
+        } },
+        create: {
+          id: message.guildId + ":" + message.author.id + ":" + periodType + ":" + period.key,
+          guildId: message.guildId, userId: message.author.id, periodType, periodKey: period.key,
+          messages: 1
+        },
+        update: { messages: { increment: 1 } }
+      }));
+    }
+    // Array transactions avoid the interactive transaction's 5s callback
+    // timeout while keeping receipt deduplication and both period counters atomic.
+    await prisma.$transaction(operations);
     return true;
   } catch (error) {
     if (error?.code === "P2002") return false;
@@ -158,11 +172,8 @@ async function renderBoard(client, prisma, guildId, periodType, marker) {
     take: 10
   })));
   const title = (periodType === "daily" ? "Daily" : "Weekly") + " Activity Leaderboard";
-  const remaining = Math.max(0, period.remainingMs);
-  const hours = Math.floor(remaining / 3600000);
-  const minutes = Math.floor((remaining % 3600000) / 60000);
-  const days = Math.floor(hours / 24);
-  const clock = days ? days + "d " + (hours % 24) + "h " + minutes + "m" : hours + "h " + minutes + "m";
+  const resetRelative = discordTimestamp(period.end, "R");
+  const resetAbsolute = discordTimestamp(period.end, "f");
   const formatRows = (rows, metric) => rows.length
     ? rows.map((row, index) => {
       const value = metric === "voice" ? displayDuration(row.voiceSeconds) : row.messages.toLocaleString("en-US") + " messages";
@@ -172,7 +183,7 @@ async function renderBoard(client, prisma, guildId, periodType, marker) {
 
   const container = new ContainerBuilder().setAccentColor(THEME.colors.primary);
   const header = new SectionBuilder().addTextDisplayComponents(
-    new TextDisplayBuilder().setContent("## " + title + "\n-# AVERO LIVE ACTIVITY · " + (periodType === "daily" ? "24-HOUR" : "7-DAY") + " RANKINGS")
+    new TextDisplayBuilder().setContent(heading(title, 2) + "\n" + subtext("AVERO LIVE ACTIVITY · " + (periodType === "daily" ? "24-HOUR" : "7-DAY") + " RANKINGS"))
   );
   const avatarUrl = client.user?.displayAvatarURL({ size: 128 });
   if (typeof avatarUrl === "string" && /^https:\/\/.+/i.test(avatarUrl)) header.setThumbnailAccessory(new ThumbnailBuilder().setURL(avatarUrl));
@@ -180,7 +191,7 @@ async function renderBoard(client, prisma, guildId, periodType, marker) {
   container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent("### 🎙️ Voice activity\n" + formatRows(voiceRows, "voice") + "\n\n### 💬 Chat activity\n" + formatRows(chatRows, "chat")));
   container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# RESETS IN " + clock + "  ·  TOP 10 PER CATEGORY  ·  REFRESHES EVERY 5 MINUTES\n-# " + marker));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(subtext("RESETS " + resetRelative + " · " + resetAbsolute + " · TOP 10 PER CATEGORY · REFRESHES EVERY 5 MINUTES") + "\n" + subtext(marker)));
   return { flags: MessageFlags.IsComponentsV2, components: [container], allowedMentions: { parse: [] } };
 }
 

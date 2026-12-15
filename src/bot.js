@@ -393,7 +393,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
         ? await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral)
         : interaction.commandName === "rep"
           ? await acknowledgeProfileCommand(interaction, interaction.options.getSubcommand() === "give" ? MessageFlags.Ephemeral : undefined)
-          : interaction;
+          : interaction.commandName === "work"
+            ? await acknowledgeProfileCommand(interaction)
+            : interaction;
 
     // Database-backed commands receive a shared Prisma client. Keep this explicit so newly added economy/profile commands cannot silently miss injection.
     const needsDatabase = !["ping", "help", "ai"].includes(interaction.commandName);

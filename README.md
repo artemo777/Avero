@@ -242,3 +242,8 @@ Members can ask general questions naturally with the Avero prefix, for example `
 Members can explicitly ask Avero to remember a preference or project detail (for example, `avero remember that I prefer Swedish`), ask what it remembers, or ask it to forget a saved item. Memories are stored in PostgreSQL per Discord user, are limited to 50 entries per user, and are not shared between members. Do not ask Avero to store passwords, API keys, tokens, precise addresses, or sensitive personal information.
 
 Configure `GEMINI_API_KEY` in the bot environment. `GEMINI_MODEL` is optional and defaults to `gemini-3.1-flash-lite`.
+
+
+## Discord formatting and AveroUI
+
+AveroUI's Discord Markdown helpers, timestamp/link/mention rules, Components V2 guidance, and message design conventions are documented in [averoui/README.md](averoui/README.md). Use these shared helpers for new command and response UI rather than hand-building formatting strings.
