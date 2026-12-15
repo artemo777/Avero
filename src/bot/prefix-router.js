@@ -2,6 +2,7 @@ import { MessageFlags } from "discord.js";
 import { getPrismaClient } from "../db/client.js";
 import { getGuildSettings } from "../db/guild-settings-repository.js";
 import { answerAveroQuestion } from "./ai.js";
+import { isAveroCommandAllowed } from "./command-permissions.js";
 
 const PREFIX_COMMAND_ALIASES = Object.freeze({
   wallet: "balance", bal: "balance", coins: "balance",
@@ -203,9 +204,12 @@ export async function handleAveroPrefixMessage(message, commands) {
     try {
       const parsed = parseCommandArguments(command, input, message);
       const interaction = prefixInteraction(message, parsed.options);
-      const needsDatabase = !["ping", "help", "ai"].includes(command.data.name);
-      const prisma = needsDatabase ? getPrismaClient() : undefined;
-      const settings = needsDatabase ? await getGuildSettings(prisma, message.guildId) : undefined;
+      const prisma = getPrismaClient();
+      const settings = await getGuildSettings(prisma, message.guildId);
+      if (!isAveroCommandAllowed(settings, message.member, command.data.name)) {
+        await interaction.reply({ content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config." });
+        return true;
+      }
       if (GAME_COMMANDS.has(command.data.name) && !settings.gamesEnabled) {
         await interaction.reply({ content: "Games are paused by this server's admins." });
         return true;
