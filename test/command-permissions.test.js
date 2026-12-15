@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isAveroCommandAllowed, AVERO_PERMISSION_COMMANDS } from "../src/bot/command-permissions.js";
+import { commands } from "../src/bot/commands/index.js";
 
 function member(roleIds = [], administrator = false) {
   return {
@@ -34,4 +35,11 @@ test("server administrators retain access and select-all catalog includes conver
   assert.equal(isAveroCommandAllowed(settings, member([], true), "admin"), true);
   assert.ok(AVERO_PERMISSION_COMMANDS.includes("convert"));
   assert.equal(new Set(AVERO_PERMISSION_COMMANDS).size, AVERO_PERMISSION_COMMANDS.length);
+});
+
+test("permission selector catalog covers every registered slash command", () => {
+  assert.deepEqual(
+    [...AVERO_PERMISSION_COMMANDS].sort(),
+    commands.map((command) => command.data.name).sort()
+  );
 });
