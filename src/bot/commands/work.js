@@ -27,13 +27,13 @@ export const workCommand = Object.freeze({
   }),
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Work command requires a database client.");
+    await interaction.deferReply({ flags: interaction.guildId ? undefined : MessageFlags.Ephemeral });
     if (!interaction.guildId) {
-      await interaction.reply({ content: "Work is available inside a server.", flags: MessageFlags.Ephemeral });
+      await interaction.editReply({ content: "Work is available inside a server." });
       return;
     }
     const action = interaction.options.getSubcommand();
-    if (action === "list") return interaction.reply(await renderWorkJobsPage(interaction.user.id, 0));
-    await interaction.deferReply();
+    if (action === "list") return interaction.editReply(await renderWorkJobsPage(interaction.user.id, 0));
     if (action === "apply") {
       const jobId = interaction.options.getString("job", true);
       const result = await applyForJob(prisma, interaction.guildId, interaction.user.id, jobId);
