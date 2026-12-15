@@ -206,7 +206,7 @@ export async function handleAveroPrefixMessage(message, commands) {
       const interaction = prefixInteraction(message, parsed.options);
       const prisma = getPrismaClient();
       const settings = await getGuildSettings(prisma, message.guildId);
-      if (!isAveroCommandAllowed(settings, message.member, command.data.name)) {
+      if (!isAveroCommandAllowed(settings, message.member, command.data.name, message.guild?.ownerId)) {
         await interaction.reply({ content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config." });
         return true;
       }
