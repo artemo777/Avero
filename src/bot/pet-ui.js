@@ -1,4 +1,4 @@
-import { AttachmentBuilder, ButtonStyle } from "discord.js";
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, TextDisplayBuilder } from "discord.js";
 import { createGamePanel, gamePayload } from "./game-ui.js";
 import { buyPetItem, claimPetTask, equipPetItem, feedPet, getPet, getPetInventory, PET_ITEMS, playWithPet } from "../db/pet-repository.js";
 import { renderPetCard } from "../../averoui/pet-art.js";
@@ -31,16 +31,22 @@ export async function renderPetDashboard(prisma, guildId, userId, notice = "") {
   }));
   const image = await renderPetCard(pet);
   const filename = "avero-pet.png";
-  return gamePayload(createGamePanel({
-    title: pet.name + " · Pet dashboard",
-    eyebrow: "AVERO PET CLUB",
-    description: (notice ? notice + "\n\n" : "") + statusText(pet) + "\n-# Feed and play have cooldowns. Needs gently change over time.",
-    sections: ["**YOUR COMPANION**\n" + pet.name + " is ready for some attention."],
-    sectionThumbnails: [filename],
-    buttons: petButtons(userId),
-    footer: "CARE • LEVEL UP • COLLECT ACCESSORIES",
-    separators: true
-  }), [new AttachmentBuilder(image, { name: filename })]);
+  const container = new ContainerBuilder().setAccentColor(0x8b7cff);
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    "-# AVERO / PET CLUB\n## " + pet.name + " · Pet dashboard" + (notice ? "\n\n" + notice : "")
+  ));
+  container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
+    new MediaGalleryItemBuilder().setURL("attachment://" + filename).setDescription(pet.name + " the " + pet.species)
+  ));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    statusText(pet) + "\n-# Feed and play have cooldowns. Needs gently change over time."
+  ));
+  const buttons = petButtons(userId).map((entry) =>
+    new ButtonBuilder().setCustomId(entry.customId).setLabel(entry.label).setStyle(entry.style)
+  );
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(buttons));
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# CARE • LEVEL UP • COLLECT ACCESSORIES"));
+  return gamePayload(container, [new AttachmentBuilder(image, { name: filename })]);
 }
 export async function renderPetShop(prisma, guildId, userId, notice = "") {
   const inventory = await getPetInventory(prisma, guildId, userId);
