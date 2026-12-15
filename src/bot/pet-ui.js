@@ -1,0 +1,130 @@
+import { AttachmentBuilder, ButtonStyle } from "discord.js";
+import { createGamePanel, gamePayload } from "./game-ui.js";
+import { buyPetItem, claimPetTask, equipPetItem, feedPet, getPet, getPetInventory, PET_ITEMS, playWithPet } from "../db/pet-repository.js";
+import { renderPetCard } from "../../averoui/pet-art.js";
+
+function id(userId, action, arg = "") {
+  return ["avero", userId, action, arg].filter(Boolean).join("|");
+}
+function petButtons(userId) {
+  return [
+    { customId: id(userId, "pet_feed"), label: "Feed", style: ButtonStyle.Success },
+    { customId: id(userId, "pet_play"), label: "Play", style: ButtonStyle.Primary },
+    { customId: id(userId, "pet_tasks"), label: "Daily task", style: ButtonStyle.Secondary },
+    { customId: id(userId, "pet_shop"), label: "Accessory shop", style: ButtonStyle.Secondary },
+    { customId: id(userId, "pet_inventory"), label: "My accessories", style: ButtonStyle.Secondary }
+  ];
+}
+function statusText(pet) {
+  const nextLevelXp = pet.level * 100;
+  return "**" + pet.name + "** is level **" + pet.level + "** · " + pet.xp + "/" + nextLevelXp + " XP\n" +
+    "Hunger **" + pet.hunger + "%** · Happiness **" + pet.happiness + "%** · Energy **" + pet.energy + "%**";
+}
+export async function renderPetDashboard(prisma, guildId, userId, notice = "") {
+  const pet = await getPet(prisma, guildId, userId);
+  if (!pet) return gamePayload(createGamePanel({
+    title: "Meet your new companion",
+    eyebrow: "AVERO PET CLUB",
+    description: (notice ? notice + "\n\n" : "") + "Adopt a dog or cat with /pet adopt. Your companion has needs, levels up as you care for it, and can wear accessories you collect.",
+    sections: ["**Getting started**\n/pet adopt · Choose a dog or cat and give it a name.\n/pet shop · Browse accessories."],
+    footer: "ONE COMPANION PER MEMBER"
+  }));
+  const image = await renderPetCard(pet);
+  const filename = "avero-pet.png";
+  return gamePayload(createGamePanel({
+    title: pet.name + " · Pet dashboard",
+    eyebrow: "AVERO PET CLUB",
+    description: (notice ? notice + "\n\n" : "") + statusText(pet) + "\n-# Feed and play have cooldowns. Needs gently change over time.",
+    sections: ["**YOUR COMPANION**\n" + pet.name + " is ready for some attention."],
+    sectionThumbnails: [filename],
+    buttons: petButtons(userId),
+    footer: "CARE • LEVEL UP • COLLECT ACCESSORIES",
+    separators: true
+  }), [new AttachmentBuilder(image, { name: filename })]);
+}
+export async function renderPetShop(prisma, guildId, userId, notice = "") {
+  const inventory = await getPetInventory(prisma, guildId, userId);
+  const owned = new Set(inventory.map((entry) => entry.itemId));
+  const sections = PET_ITEMS.map((item) => {
+    return (owned.has(item.id) ? "✓ " : "") + "**" + item.name + "** · " + item.price + " coins\n" + item.description + (owned.has(item.id) ? "\n-# Already owned" : "");
+  });
+  const buttons = PET_ITEMS.filter((item) => !owned.has(item.id)).map((item) => ({
+    customId: id(userId, "pet_buy", item.id), label: "Buy " + item.name, style: ButtonStyle.Primary
+  }));
+  buttons.push({ customId: id(userId, "pet_view"), label: "Back to pet", style: ButtonStyle.Secondary });
+  return gamePayload(createGamePanel({
+    title: "Pet accessory shop",
+    eyebrow: "AVERO PET CLUB / SHOP",
+    description: (notice ? notice + "\n\n" : "") + "Accessories are cosmetic. Purchases use your global Avero coin balance.",
+    sections,
+    buttons: buttons.slice(0, 5),
+    footer: "ACCESSORIES ARE PERMANENT UNLOCKS",
+    separators: true
+  }));
+}
+export async function renderPetInventory(prisma, guildId, userId, notice = "") {
+  const [pet, inventory] = await Promise.all([getPet(prisma, guildId, userId), getPetInventory(prisma, guildId, userId)]);
+  const equipped = new Set((Array.isArray(pet?.equippedItems) ? pet.equippedItems : []).map((entry) => entry.itemId));
+  const sections = inventory.length ? inventory.map((entry) => {
+    const item = PET_ITEMS.find((candidate) => candidate.id === entry.itemId);
+    return (item ? "**" + item.name + "**" : entry.itemId) + (equipped.has(entry.itemId) ? " · Equipped" : "");
+  }) : ["No accessories yet. Visit /pet shop to get started."];
+  const buttons = inventory.filter((entry) => !equipped.has(entry.itemId)).slice(0, 4).map((entry) => {
+    const item = PET_ITEMS.find((candidate) => candidate.id === entry.itemId);
+    return { customId: id(userId, "pet_equip", entry.itemId), label: "Equip " + (item?.name ?? "item"), style: ButtonStyle.Primary };
+  });
+  buttons.push({ customId: id(userId, "pet_view"), label: "Back to pet", style: ButtonStyle.Secondary });
+  return gamePayload(createGamePanel({
+    title: "Your pet accessories",
+    eyebrow: "AVERO PET CLUB / INVENTORY",
+    description: notice || "Equip an accessory to update your pet's illustrated look.",
+    sections,
+    buttons,
+    footer: "YOUR COLLECTION",
+    separators: true
+  }));
+}
+export async function handlePetComponent(interaction, prisma) {
+  const parts = interaction.customId.split("|");
+  const userId = parts[1], action = parts[2], arg = parts[3] ?? "";
+  if (!interaction.guildId || userId !== interaction.user.id || !action?.startsWith("pet_")) {
+    await interaction.reply({ content: "That pet control is unavailable. Open /pet view to get a fresh dashboard.", ephemeral: true });
+    return true;
+  }
+  await interaction.deferUpdate();
+  let payload;
+  if (action === "pet_view") payload = await renderPetDashboard(prisma, interaction.guildId, userId);
+  else if (action === "pet_feed" || action === "pet_play") {
+    const result = action === "pet_feed"
+      ? await feedPet(prisma, interaction.guildId, userId)
+      : await playWithPet(prisma, interaction.guildId, userId);
+    const notice = !result.ok
+      ? result.reason === "no_pet" ? "Adopt a pet first with /pet adopt."
+        : result.reason === "cooldown" ? "Your pet is ready again " + Math.ceil((result.nextAt.getTime() - Date.now()) / 60_000) + " minutes from now."
+          : "Your pet is too tired to play right now. Let it rest."
+      : (action === "pet_feed" ? "You fed " : "You played with ") + result.pet.name + " and earned **" + result.xpGained + " XP**." + (result.levelsGained ? " Level up! Your pet is now level **" + result.pet.level + "**." : "");
+    payload = await renderPetDashboard(prisma, interaction.guildId, userId, notice);
+  } else if (action === "pet_tasks") {
+    const result = await claimPetTask(prisma, interaction.guildId, userId);
+    const notice = result.ok ? "Daily care task complete! You earned **" + result.reward + " coins**."
+      : result.reason === "no_pet" ? "Adopt a pet first with /pet adopt."
+        : result.reason === "claimed" ? "You've already claimed today's pet-care task."
+          : "Feed and play with your pet today to complete the daily care task.";
+    payload = await renderPetDashboard(prisma, interaction.guildId, userId, notice);
+  } else if (action === "pet_shop") payload = await renderPetShop(prisma, interaction.guildId, userId);
+  else if (action === "pet_inventory") payload = await renderPetInventory(prisma, interaction.guildId, userId);
+  else if (action === "pet_buy") {
+    const result = await buyPetItem(prisma, interaction.guildId, userId, arg);
+    const notice = result.ok ? "Unlocked **" + result.item.name + "**! Find it in your pet inventory."
+      : result.reason === "owned" ? "You already own that accessory."
+        : "You don't have enough coins for that accessory.";
+    payload = await renderPetShop(prisma, interaction.guildId, userId, notice);
+  } else if (action === "pet_equip") {
+    const result = await equipPetItem(prisma, interaction.guildId, userId, arg);
+    payload = result.ok
+      ? await renderPetDashboard(prisma, interaction.guildId, userId, "Equipped **" + result.item.name + "**. Your pet's look has been updated.")
+      : await renderPetInventory(prisma, interaction.guildId, userId, "You need to own that accessory first.");
+  } else return false;
+  await interaction.editReply(payload);
+  return true;
+}
