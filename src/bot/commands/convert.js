@@ -246,9 +246,11 @@ async function makeCaptionedGif(buffer, captionBar, width) {
       { width: Math.min(width, 480), fps: 7, colors: 64 }
     ]) {
       await rm(output, { force: true });
+      const captionHeight = Math.max(1, Math.round(captionBar.height * profile.width / width));
       const filter = "[0:v]fps=" + profile.fps + ",scale=" + profile.width + ":-1:flags=lanczos,pad=" +
-        profile.width + ":ih+" + captionBar.height + ":0:" + captionBar.height +
-        ":color=white[base];[base][1:v]overlay=0:0:shortest=1,split[s0][s1];" +
+        profile.width + ":ih+" + captionHeight + ":0:" + captionHeight +
+        ":color=white[base];[1:v]scale=" + profile.width + ":" + captionHeight + "[cap];" +
+        "[base][cap]overlay=0:0:eof_action=repeat:shortest=0,split[s0][s1];" +
         "[s0]palettegen=max_colors=" + profile.colors + ":stats_mode=diff[p];" +
         "[s1][p]paletteuse=dither=bayer";
       await runFfmpeg(["-y", "-ignore_loop", "0", "-i", input, "-i", overlay,
