@@ -10,7 +10,7 @@ export const AVERO_PERMISSION_COMMANDS = Object.freeze([
   "contracts","daily","games","guess","help","inventory","leaderboard","perks","ping","profile",
   "profile-edit","rep","rps","scavenge","setup","shop","titles","vault","work","convert"
 ]);
-const PAGE_SIZE = 25;
+const PAGE_SIZE = 25;\nasync function updatePanel(interaction, payload) {\n  if (interaction.deferred) return interaction.editReply(payload);\n  return interaction.update(payload);\n}
 const ID = /^\d{17,20}$/;
 
 export function isAveroCommandAllowed(settings, member, commandName, ownerId, permissions) {
@@ -64,7 +64,7 @@ async function openRoleEditor(interaction, prisma, roleId, page = 0) {
   const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
   if (!role || role.id === interaction.guild.id || role.managed) throw new TypeError("Choose a regular server role.");
   const settings = await getGuildSettings(prisma, interaction.guildId);
-  await interaction.update(permissionPanel(role, settings.commandRolePermissions ?? [], page));
+  await updatePanel(interaction, permissionPanel(role, settings.commandRolePermissions ?? [], page));
 }
 
 export async function handleCommandPermissionsButton(interaction, prisma) {
@@ -94,7 +94,7 @@ export async function handleCommandPermissionsButton(interaction, prisma) {
   const settings = await getGuildSettings(prisma, interaction.guildId);
   const rules = Array.isArray(settings.commandRolePermissions) ? settings.commandRolePermissions : [];
   if (action === "permissions-page") {
-    await interaction.update(permissionPanel(role, rules, Number(parts[3]) || 0));
+    await updatePanel(interaction, permissionPanel(role, rules, Number(parts[3]) || 0));
     return true;
   }
   if (action === "permissions-all" || action === "permissions-clear" || action === "permissions-remove") {
@@ -105,10 +105,10 @@ export async function handleCommandPermissionsButton(interaction, prisma) {
         }];
     await updateGuildSettings(prisma, interaction.guildId, { commandRolePermissions: next });
     if (action === "permissions-remove") {
-      await interaction.update({ content: "Removed the command-access rule for " + role.toString() + ". With no role rules configured, Avero commands are open to everyone again.", components: [] });
+      await updatePanel(interaction, { content: "Removed the command-access rule for " + role.toString() + ". With no role rules configured, Avero commands are open to everyone again.", components: [] });
       return true;
     }
-    await interaction.update(permissionPanel(role, next));
+    await updatePanel(interaction, permissionPanel(role, next));
     return true;
   }
   return false;
@@ -126,18 +126,18 @@ export async function handleCommandPermissionsSelect(interaction, prisma) {
     const roleId = interaction.values?.[0];
     const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
     if (!role || role.id === interaction.guild.id || role.managed) {
-      await interaction.update({ content: "Choose a regular server role.", components: [] });
+      await updatePanel(interaction, { content: "Choose a regular server role.", components: [] });
       return true;
     }
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.update(permissionPanel(role, settings.commandRolePermissions ?? []));
+    await updatePanel(interaction, permissionPanel(role, settings.commandRolePermissions ?? []));
     return true;
   }
   if (action === "permissions-commands") {
     const roleId = parts[2], page = Number(parts[3]) || 0;
     const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
     if (!role || role.id === interaction.guild.id || role.managed) {
-      await interaction.update({ content: "That role is no longer available.", components: [] });
+      await updatePanel(interaction, { content: "That role is no longer available.", components: [] });
       return true;
     }
     const settings = await getGuildSettings(prisma, interaction.guildId);
@@ -147,7 +147,7 @@ export async function handleCommandPermissionsSelect(interaction, prisma) {
     const chosen = new Set([...current.filter((name) => !pageCommands.includes(name)), ...(interaction.values ?? [])]);
     const next = [...rules.filter((entry) => entry.roleId !== roleId), { roleId, commands: [...chosen] }];
     await updateGuildSettings(prisma, interaction.guildId, { commandRolePermissions: next });
-    await interaction.update(permissionPanel(role, next, page));
+    await updatePanel(interaction, permissionPanel(role, next, page));
     return true;
   }
   return false;
