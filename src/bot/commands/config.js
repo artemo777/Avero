@@ -13,6 +13,7 @@ import {
 } from "../../db/auto-reaction-repository.js";
 import { normalizeReactionEmoji, resolveSharedCustomEmoji } from "../auto-reactions.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
+import { handleCommandPermissionsButton, handleCommandPermissionsSelect } from "../command-permissions.js";
 
 const SUPPORT_URL = "https://discord.com/channels/1434292419788017766/1434554043581337601";
 const ROLE_ID_PATTERN = /^\d{17,20}$/;
@@ -376,6 +377,7 @@ export function buildConfigPanel(settings, guildName) {
       "**SYSTEM STATUS**\nGames: " + (settings.gamesEnabled ? "On" : "Paused") + " · Currency: " + (settings.currencyEnabled ? "On" : "Paused"),
       "**DAILY ECONOMY**\nDaily base: " + settings.dailyReward.toLocaleString("en-US") + " coins · Work range: " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US") + " coins",
       "**ROLE REWARD BONUSES & VOTE LIMITS**\n" + roleBonusCount + " custom reward and vote rule" + (roleBonusCount === 1 ? "" : "s") + " configured. Set daily rewards and higher reputation limits for roles or individual users.",
+      "**ROLES & PERMISSIONS**\n" + (Array.isArray(settings.commandRolePermissions) ? settings.commandRolePermissions.length : 0) + " role access rule(s). Choose which Avero commands each server role can use."
       "**SERVER IDENTITY & APPEARANCE**\nName: " + profileName + " · Theme: **" + themeLabel + "**\n" + profileBio
     ],
     sectionButtons: [
@@ -392,6 +394,7 @@ export function buildConfigPanel(settings, guildName) {
       themeButtons
     ],
     buttons: [
+      { customId: "avero-config|permissions-open", label: "Roles & permissions", style: ButtonStyle.Primary },
       { customId: "avero-config|profile", label: "Edit server identity" },
       { customId: "avero-config|diagnostics", label: "Diagnostics" }
     ],
@@ -460,6 +463,7 @@ export async function handleConfigButton(interaction, prisma) {
   const parts = interaction.customId.split("|");
   const action = parts[1];
   const value = parts[2];
+  if (action?.startsWith("permissions-")) return handleCommandPermissionsButton(interaction, prisma);
   if (action === "live-boards" || action === "live-back") {
     await interaction.deferUpdate();
     if (action === "live-back") { const settings = await getGuildSettings(prisma, interaction.guildId); await interaction.editReply(buildConfigPanel(settings, interaction.guild.name)); }
@@ -777,6 +781,7 @@ export async function handleConfigSelect(interaction, prisma) {
 
   const parts = interaction.customId.split("|");
   const [, action, extra, metric, positionRaw] = parts;
+  if (action?.startsWith("permissions-")) return handleCommandPermissionsSelect(interaction, prisma);
   if (action === "live-reward-board") {
     const periodType = interaction.values?.[0];
     if (!["daily", "weekly"].includes(periodType)) {
