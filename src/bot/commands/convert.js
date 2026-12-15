@@ -183,14 +183,21 @@ export const convertCommand = Object.freeze({
   }),
   async execute(interaction) {
     await interaction.deferReply();
-    const action = interaction.options.getSubcommand();
-    const attachment = interaction.options.getAttachment("attachment", true);
-    let file;
-    if (action === "gif") file = await convertGif(attachment);
-    else if (action === "caption") file = await addWhiteCaption(attachment, interaction.options.getString("text", true));
-    else if (action === "resize") file = await resizeImage(attachment, interaction.options.getInteger("width", true), interaction.options.getInteger("height"));
-    else if (action === "grayscale") file = await grayscaleImage(attachment);
-    else throw new TypeError("Choose a supported conversion.");
-    await interaction.editReply({ content: action === "gif" ? "GIF ready · balanced compression · under 8 MiB." : "Your edited image is ready.", files: [file] });
+    try {
+      const action = interaction.options.getSubcommand();
+      const attachment = interaction.options.getAttachment("attachment", true);
+      let file;
+      if (action === "gif") file = await convertGif(attachment);
+      else if (action === "caption") file = await addWhiteCaption(attachment, interaction.options.getString("text", true));
+      else if (action === "resize") file = await resizeImage(attachment, interaction.options.getInteger("width", true), interaction.options.getInteger("height"));
+      else if (action === "grayscale") file = await grayscaleImage(attachment);
+      else throw new TypeError("Choose a supported conversion.");
+      await interaction.editReply({ content: action === "gif" ? "GIF ready · balanced compression · under 8 MiB." : "Your edited image is ready.", files: [file] });
+    } catch (error) {
+      const message = error instanceof TypeError || error instanceof RangeError
+        ? error.message
+        : "Avero couldn't process that file. Check the attachment type and try again.";
+      await interaction.editReply({ content: message, files: [] });
+    }
   }
 });
