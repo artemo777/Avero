@@ -104,10 +104,13 @@ async function convertGif(attachment) {
   const buffer = await downloadAttachment(attachment);
   const type = String(attachment.contentType ?? "").toLowerCase();
   const name = attachment.name ?? "";
+  const isGif = type === "image/gif" || /\.gif$/i.test(name);
   const isImage = type.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(name);
   const isVideo = type.startsWith("video/") || /\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(name);
-  if (!isImage && !isVideo) throw new TypeError("Attach a supported image or video file.");
-  const output = isImage ? await makeImageGif(buffer) : await makeVideoGif(buffer, path.extname(name) || ".mp4");
+  if (!isImage && !isVideo && !isGif) throw new TypeError("Attach a supported image or video file.");
+  const output = isGif && buffer.length <= MAX_OUTPUT
+    ? buffer
+    : isImage && !isGif ? await makeImageGif(buffer) : await makeVideoGif(buffer, path.extname(name) || (isGif ? ".gif" : ".mp4"));
   if (output.length > MAX_OUTPUT) throw new RangeError("Avero couldn't produce a GIF under 8 MiB. Try a smaller or shorter source.");
   return new AttachmentBuilder(output, { name: "avero-converted.gif" });
 }
@@ -178,7 +181,7 @@ export const convertCommand = Object.freeze({
     name: "convert",
     description: "Convert and edit images or clips with Avero.",
     options: [
-      { type: 1, name: "gif", description: "Convert an image or video to a GIF under 8 MiB.", options: [{ type: 11, name: "attachment", description: "Image or video to convert.", required: true }] },
+      { type: 1, name: "gif", description: "Convert an image or the first 12 seconds of a video to a GIF under 8 MiB.", options: [{ type: 11, name: "attachment", description: "Image or video to convert.", required: true }] },
       { type: 1, name: "caption", description: "Add a clean white caption box to an image.", options: [{ type: 11, name: "attachment", description: "Image to caption.", required: true }, { type: 3, name: "text", description: "Caption text.", required: true, max_length: 180 }] },
       { type: 1, name: "resize", description: "Resize an image to custom dimensions.", options: [{ type: 11, name: "attachment", description: "Image to resize.", required: true }, { type: 4, name: "width", description: "Output width (32–2048).", required: true, min_value: 32, max_value: 2048 }, { type: 4, name: "height", description: "Optional output height (32–2048).", required: false, min_value: 32, max_value: 2048 }] },
       { type: 1, name: "grayscale", description: "Make an image grayscale.", options: [{ type: 11, name: "attachment", description: "Image to edit.", required: true }] }
