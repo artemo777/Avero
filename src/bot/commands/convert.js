@@ -110,7 +110,7 @@ async function convertGif(attachment) {
 }
 
 async function addWhiteCaption(attachment, caption) {
-  if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("White-box captions currently support image attachments.");
+  if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("White-box captions currently support image attachments.");
   const buffer = await downloadAttachment(attachment);
   const image = await loadImage(buffer);
   const width = Math.min(1600, image.width);
@@ -144,7 +144,7 @@ async function addWhiteCaption(attachment, caption) {
 }
 
 async function resizeImage(attachment, width, height) {
-  if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("Resize currently supports image attachments.");
+  if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("Resize currently supports image attachments.");
   const buffer = await downloadAttachment(attachment);
   const image = await loadImage(buffer);
   const targetWidth = Math.max(32, Math.min(2048, width));
@@ -155,7 +155,7 @@ async function resizeImage(attachment, width, height) {
 }
 
 async function grayscaleImage(attachment) {
-  if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("Grayscale currently supports image attachments.");
+  if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("Grayscale currently supports image attachments.");
   const buffer = await downloadAttachment(attachment);
   const image = await loadImage(buffer);
   const canvas = createCanvas(image.width, image.height);
