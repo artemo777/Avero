@@ -38,23 +38,23 @@ export async function deliverDueCommandReminders(client, prisma, now = new Date(
     const minuteOfDay = local.getUTCHours() * 60 + local.getUTCMinutes();
     const localDate = local.toISOString().slice(0, 10);
     if (minuteOfDay !== reminder.minuteOfDay || reminder.lastSentLocalDate === localDate) continue;
+    const claim = await prisma.commandReminder.updateMany({
+      where: {
+        id: reminder.id,
+        enabled: true,
+        OR: [{ lastSentLocalDate: null }, { lastSentLocalDate: { not: localDate } }]
+      },
+      data: { lastSentLocalDate: localDate }
+    });
+    if (!claim.count) continue;
     try {
       const user = await client.users.fetch(reminder.userId);
       await user.send({
         content: "⏰ A little Avero reminder: time for **/" + reminder.commandName + "**. You're in control—run it whenever you're ready.",
         allowedMentions: { parse: [] }
       });
-      await prisma.commandReminder.update({
-        where: { guildId_userId_commandName: { guildId: reminder.guildId, userId: reminder.userId, commandName: reminder.commandName } },
-        data: { lastSentLocalDate: localDate }
-      });
       delivered += 1;
     } catch (error) {
-      // Mark failed DM attempts for the day too, so closed DMs never cause a retry loop.
-      await prisma.commandReminder.updateMany({
-        where: { guildId: reminder.guildId, userId: reminder.userId, commandName: reminder.commandName },
-        data: { lastSentLocalDate: localDate }
-      }).catch(() => {});
       logger.warn?.("Avero reminder could not be delivered for user " + reminder.userId + ": " + (error?.message ?? error));
     }
   }
