@@ -119,6 +119,7 @@ async function addWhiteCaption(attachment, caption) {
   if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("White-box captions currently support image attachments.");
   const buffer = await downloadAttachment(attachment);
   const image = await loadImage(buffer);
+  if (!image.width || !image.height || image.width * image.height > 60_000_000) throw new RangeError("That image is too large to process safely.");
   const width = Math.min(1600, image.width);
   const ratio = width / image.width;
   const imageHeight = Math.round(image.height * ratio);
@@ -153,6 +154,7 @@ async function resizeImage(attachment, width, height) {
   if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("Resize currently supports image attachments.");
   const buffer = await downloadAttachment(attachment);
   const image = await loadImage(buffer);
+  if (!image.width || !image.height || image.width * image.height > 60_000_000) throw new RangeError("That image is too large to process safely.");
   const targetWidth = Math.max(32, Math.min(2048, width));
   const targetHeight = height ? Math.max(32, Math.min(2048, height)) : Math.round(image.height * targetWidth / image.width);
   const canvas = createCanvas(targetWidth, targetHeight);
@@ -164,6 +166,7 @@ async function grayscaleImage(attachment) {
   if (!(String(attachment?.contentType ?? "").startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(attachment?.name ?? ""))) throw new TypeError("Grayscale currently supports image attachments.");
   const buffer = await downloadAttachment(attachment);
   const image = await loadImage(buffer);
+  if (!image.width || !image.height || image.width * image.height > 60_000_000) throw new RangeError("That image is too large to process safely.");
   const canvas = createCanvas(image.width, image.height);
   const ctx = canvas.getContext("2d");
   ctx.drawImage(image, 0, 0);
