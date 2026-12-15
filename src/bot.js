@@ -20,6 +20,8 @@ import { handleProfileBioModal, showProfileBioModal } from "./bot/commands/profi
 import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
 import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
+import { handlePetComponent } from "./bot/pet-ui.js";
+import { startCommandReminders } from "./bot/reminders.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
 
 // eCloudserv may launch this file directly via MAIN_FILE.
@@ -51,6 +53,7 @@ try {
 }
 let serverEmojiRefresh = Promise.resolve();
 let stopLiveLeaderboards = null;
+let stopCommandReminders = null;
 let guildSettingsWarmup = Promise.resolve();
 const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
 const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks"]);
@@ -90,6 +93,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   // Recover persisted voice sessions before attaching live listeners. This
   // prevents startup cleanup from racing a just-joined member's voice event.
   stopLiveLeaderboards = await startLiveLeaderboards(readyClient, getPrismaClient(), log);
+  stopCommandReminders = startCommandReminders(readyClient, getPrismaClient(), log);
   registerLiveLeaderboardEvents(readyClient, getPrismaClient(), log);
   await Promise.all([serverEmojiRefresh, guildSettingsWarmup]);
 });
@@ -251,6 +255,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return;
       }
       const action = interaction.customId.split("|")[2];
+      if (action?.startsWith("pet_")) {
+        await handlePetComponent(interaction, getPrismaClient());
+        return;
+      }
       if (action.startsWith("leaderboard_")) {
         const ownerId = interaction.customId.split("|")[1];
         if (ownerId !== interaction.user.id) {
@@ -454,6 +462,10 @@ client.on(Events.Error, (error) => {
 
 const shutdown = async (signal) => {
   log.system("Shutdown signal", signal);
+  if (stopCommandReminders) {
+    stopCommandReminders();
+    stopCommandReminders = null;
+  }
   if (stopLiveLeaderboards) {
     await stopLiveLeaderboards().catch((error) => console.error("Live leaderboard shutdown flush failed:", error));
     stopLiveLeaderboards = null;
