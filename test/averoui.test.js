@@ -121,10 +121,10 @@ test("Discord Markdown helpers generate supported, readable syntax", () => {
   assert.equal(codeBlock('{"ok":true}', "json"), '```json\\n{"ok":true}\\n```');
   assert.equal(heading("Overview", 2), "## Overview");
   assert.equal(subtext("Updated just now"), "-# Updated just now");
-  assert.equal(quote("First\\nSecond"), "> First\\n> Second");
+  assert.equal(quote("First\nSecond"), "> First\n> Second");
   assert.equal(blockQuote("One passage"), ">>> One passage");
-  assert.equal(bulletList(["Voice", "Chat"]), "- Voice\\n- Chat");
-  assert.equal(numberedList(["One", "Two"]), "1. One\\n2. Two");
+  assert.equal(bulletList(["Voice", "Chat"]), "- Voice\n- Chat");
+  assert.equal(numberedList(["One", "Two"]), "1. One\n2. Two");
   assert.equal(maskedLink("Avero docs", "https://example.com"), "[Avero docs](https://example.com/)");
   assert.equal(rawLink("https://example.com"), "<https://example.com/>");
   assert.throws(() => heading("Bad", 4), /levels 1 through 3/);
