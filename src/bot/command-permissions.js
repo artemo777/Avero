@@ -89,10 +89,11 @@ export async function handleCommandPermissionsButton(interaction, prisma) {
     });
     return true;
   }
+  if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate();
   const roleId = parts[2];
   const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
   if (!role || role.id === interaction.guild.id || role.managed) {
-    await interaction.reply({ content: "That role is no longer available. Reopen Roles & Permissions.", flags: MessageFlags.Ephemeral });
+    await updatePanel(interaction, { content: "That role is no longer available. Reopen Roles & Permissions.", components: [] });
     return true;
   }
   const settings = await getGuildSettings(prisma, interaction.guildId);
