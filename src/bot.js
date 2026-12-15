@@ -56,7 +56,7 @@ let stopLiveLeaderboards = null;
 let stopCommandReminders = null;
 let guildSettingsWarmup = Promise.resolve();
 const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
-const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks"]);
+const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks", "pet"]);
 async function refreshAveroServerEmojis(client) {
   const results = await Promise.all([...client.guilds.cache.values()].map(async (guild) => {
     const emojis = await guild.emojis.fetch().catch((error) => {
@@ -396,7 +396,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
     // Profile rendering and editing both touch SQLite before their command
     // handlers can otherwise acknowledge. Defer first, preserving each
     // command's response format and visibility.
-    const commandInteraction = interaction.commandName === "profile"
+    const commandInteraction = interaction.commandName === "pet"
+      ? await acknowledgeProfileCommand(interaction, MessageFlags.IsComponentsV2)
+      : interaction.commandName === "reminders"
+        ? await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral)
+        : interaction.commandName === "profile"
       ? await acknowledgeProfileCommand(interaction, MessageFlags.IsComponentsV2)
       : interaction.commandName === "profile-edit"
         ? await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral)
