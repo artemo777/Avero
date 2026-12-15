@@ -25,7 +25,7 @@ function applyDecay(pet, now = new Date()) {
     ...pet,
     hunger: clamp(pet.hunger - steps * 8),
     happiness: clamp(pet.happiness - steps * 6),
-    energy: clamp(pet.energy - steps * 5),
+    energy: clamp(pet.energy + steps * 10),
     lastNeedsUpdateAt: new Date(new Date(pet.lastNeedsUpdateAt).getTime() + steps * 6 * 3_600_000)
   };
 }
