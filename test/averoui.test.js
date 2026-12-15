@@ -121,7 +121,7 @@ test("Discord Markdown helpers generate supported, readable syntax", () => {
   assert.equal(underlineBoldItalic("featured"), "__***featured***__");
   assert.equal(spoiler("answer"), "||answer||");
   assert.equal(inlineCode("/work list"), "`/work list`");
-  assert.equal(codeBlock('{"ok":true}', "json"), '```json\\n{"ok":true}\\n```');
+  assert.equal(codeBlock('{"ok":true}', "json"), '```json\n{"ok":true}\n```');
   assert.equal(heading("Overview", 2), "## Overview");
   assert.equal(subtext("Updated just now"), "-# Updated just now");
   assert.equal(quote("First\nSecond"), "> First\n> Second");
