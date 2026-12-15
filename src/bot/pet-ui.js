@@ -6,6 +6,10 @@ import { renderPetCard } from "../../averoui/pet-art.js";
 function id(userId, action, arg = "") {
   return ["avero", userId, action, arg].filter(Boolean).join("|");
 }
+function petPayload(panel, files = []) {
+  // Replace the previous pet artwork attachment when the dashboard is edited.
+  return { ...gamePayload(panel, files), attachments: [] };
+}
 function petButtons(userId) {
   return [
     { customId: id(userId, "pet_feed"), label: "Feed", style: ButtonStyle.Success },
@@ -22,7 +26,7 @@ function statusText(pet) {
 }
 export async function renderPetDashboard(prisma, guildId, userId, notice = "") {
   const pet = await getPet(prisma, guildId, userId);
-  if (!pet) return gamePayload(createGamePanel({
+  if (!pet) return petPayload(createGamePanel({
     title: "Meet your new companion",
     eyebrow: "AVERO PET CLUB",
     description: (notice ? notice + "\n\n" : "") + "Adopt a dog or cat with /pet adopt. Your companion has needs, levels up as you care for it, and can wear accessories you collect.",
@@ -46,7 +50,7 @@ export async function renderPetDashboard(prisma, guildId, userId, notice = "") {
   );
   container.addActionRowComponents(new ActionRowBuilder().addComponents(buttons));
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# CARE • LEVEL UP • COLLECT ACCESSORIES"));
-  return gamePayload(container, [new AttachmentBuilder(image, { name: filename })]);
+  return petPayload(container, [new AttachmentBuilder(image, { name: filename })]);
 }
 export async function renderPetShop(prisma, guildId, userId, notice = "") {
   const inventory = await getPetInventory(prisma, guildId, userId);
@@ -58,7 +62,7 @@ export async function renderPetShop(prisma, guildId, userId, notice = "") {
     customId: id(userId, "pet_buy", item.id), label: "Buy " + item.name, style: ButtonStyle.Primary
   }));
   buttons.push({ customId: id(userId, "pet_view"), label: "Back to pet", style: ButtonStyle.Secondary });
-  return gamePayload(createGamePanel({
+  return petPayload(createGamePanel({
     title: "Pet accessory shop",
     eyebrow: "AVERO PET CLUB / SHOP",
     description: (notice ? notice + "\n\n" : "") + "Accessories are cosmetic. Purchases use your global Avero coin balance.",
@@ -80,7 +84,7 @@ export async function renderPetInventory(prisma, guildId, userId, notice = "") {
     return { customId: id(userId, "pet_equip", entry.itemId), label: "Equip " + (item?.name ?? "item"), style: ButtonStyle.Primary };
   });
   buttons.push({ customId: id(userId, "pet_view"), label: "Back to pet", style: ButtonStyle.Secondary });
-  return gamePayload(createGamePanel({
+  return petPayload(createGamePanel({
     title: "Your pet accessories",
     eyebrow: "AVERO PET CLUB / INVENTORY",
     description: notice || "Equip an accessory to update your pet's illustrated look.",
