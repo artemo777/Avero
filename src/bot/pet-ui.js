@@ -1,7 +1,7 @@
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, TextDisplayBuilder } from "discord.js";
 import { createGamePanel, gamePayload } from "./game-ui.js";
-import { buyPetItem, claimPetTask, equipPetItem, feedPet, getPet, getPetInventory, PET_ITEMS, playWithPet } from "../db/pet-repository.js";
-import { renderPetCard } from "../../averoui/pet-art.js";
+import { buyPetItem, claimPetTask, equipPetItem, feedPet, getPet, getPetInventory, PET_ITEMS, playWithPet, restPet } from "../db/pet-repository.js";
+import { renderAnimatedPetCard } from "../../averoui/pet-art.js";
 
 function id(userId, action, arg = "") {
   return ["avero", userId, action, arg].filter(Boolean).join("|");
@@ -12,11 +12,18 @@ function petPayload(panel, files = []) {
 }
 function petButtons(userId) {
   return [
-    { customId: id(userId, "pet_feed"), label: "Feed", style: ButtonStyle.Success },
-    { customId: id(userId, "pet_play"), label: "Play", style: ButtonStyle.Primary },
-    { customId: id(userId, "pet_tasks"), label: "Daily task", style: ButtonStyle.Secondary },
-    { customId: id(userId, "pet_shop"), label: "Accessory shop", style: ButtonStyle.Secondary },
-    { customId: id(userId, "pet_inventory"), label: "My accessories", style: ButtonStyle.Secondary }
+    [
+      { customId: id(userId, "pet_feed"), label: "Feed", style: ButtonStyle.Success },
+      { customId: id(userId, "pet_play"), label: "Play", style: ButtonStyle.Primary },
+      { customId: id(userId, "pet_rest"), label: "Rest", style: ButtonStyle.Secondary },
+      { customId: id(userId, "pet_walk"), label: "Walk", style: ButtonStyle.Secondary },
+      { customId: id(userId, "pet_tasks"), label: "Daily task", style: ButtonStyle.Secondary }
+    ],
+    [
+      { customId: id(userId, "pet_inventory"), label: "Wardrobe", style: ButtonStyle.Primary },
+      { customId: id(userId, "pet_shop"), label: "Style shop", style: ButtonStyle.Secondary },
+      { customId: id(userId, "pet_view"), label: "Refresh look", style: ButtonStyle.Secondary }
+    ]
   ];
 }
 function statusText(pet) {
@@ -40,15 +47,17 @@ export async function renderPetDashboard(prisma, guildId, userId, notice = "") {
     "-# AVERO / PET CLUB\n## " + pet.name + " · Pet dashboard" + (notice ? "\n\n" + notice : "")
   ));
   container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
-    new MediaGalleryItemBuilder().setURL("attachment://" + filename).setDescription(pet.name + " the " + pet.species)
+    new MediaGalleryItemBuilder().setURL("attachment://" + filename).setDescription(pet.name + " the " + pet.species.replaceAll("_", " "))
   ));
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
     statusText(pet) + "\n-# Feed and play have cooldowns. Needs gently change over time."
   ));
-  const buttons = petButtons(userId).map((entry) =>
-    new ButtonBuilder().setCustomId(entry.customId).setLabel(entry.label).setStyle(entry.style)
-  );
-  container.addActionRowComponents(new ActionRowBuilder().addComponents(buttons));
+  for (const buttonRow of petButtons(userId)) {
+    const buttons = buttonRow.map((entry) =>
+      new ButtonBuilder().setCustomId(entry.customId).setLabel(entry.label).setStyle(entry.style)
+    );
+    container.addActionRowComponents(new ActionRowBuilder().addComponents(buttons));
+  }
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent("-# CARE • LEVEL UP • COLLECT ACCESSORIES"));
   return petPayload(container, [new AttachmentBuilder(image, { name: filename })]);
 }
@@ -104,7 +113,7 @@ export async function handlePetComponent(interaction, prisma) {
   await interaction.deferUpdate();
   let payload;
   if (action === "pet_view") payload = await renderPetDashboard(prisma, interaction.guildId, userId);
-  else if (action === "pet_feed" || action === "pet_play") {
+  else if (action === "pet_feed" || action === "pet_play" || action === "pet_walk") {
     const result = action === "pet_feed"
       ? await feedPet(prisma, interaction.guildId, userId)
       : await playWithPet(prisma, interaction.guildId, userId);
@@ -112,9 +121,9 @@ export async function handlePetComponent(interaction, prisma) {
       ? result.reason === "no_pet" ? "Adopt a pet first with /pet adopt."
         : result.reason === "cooldown" ? "Your pet is ready again " + Math.ceil((result.nextAt.getTime() - Date.now()) / 60_000) + " minutes from now."
           : "Your pet is too tired to play right now. Let it rest."
-      : (action === "pet_feed" ? "You fed " : "You played with ") + result.pet.name + " and earned **" + result.xpGained + " XP**." + (result.levelsGained ? " Level up! Your pet is now level **" + result.pet.level + "**." : "");
+      : (action === "pet_feed" ? "You fed " : action === "pet_walk" ? "You took " : "You played with ") + result.pet.name + " and earned **" + result.xpGained + " XP**." + (result.levelsGained ? " Level up! Your pet is now level **" + result.pet.level + "**." : "");
     payload = await renderPetDashboard(prisma, interaction.guildId, userId, notice);
-  } else if (action === "pet_tasks") {
+  } else if (action === "pet_rest") {\n    const result = await restPet(prisma, interaction.guildId, userId);\n    payload = await renderPetDashboard(prisma, interaction.guildId, userId, result.ok ? result.pet.name + " had a nice rest and recovered energy." : "Adopt a pet first with /pet adopt.");\n  } else if (action === "pet_tasks") {
     const result = await claimPetTask(prisma, interaction.guildId, userId);
     const notice = result.ok ? "Daily care task complete! You earned **" + result.reward + " coins**."
       : result.reason === "no_pet" ? "Adopt a pet first with /pet adopt."
