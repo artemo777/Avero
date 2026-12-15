@@ -402,7 +402,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     const prisma = getPrismaClient();
     await guildSettingsWarmup;
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    if (!isAveroCommandAllowed(settings, interaction.member, interaction.commandName, undefined, interaction.memberPermissions)) {
+    if (!isAveroCommandAllowed(settings, interaction.member, interaction.commandName, interaction.guild?.ownerId, interaction.memberPermissions)) {
       const denied = { content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config.", flags: MessageFlags.Ephemeral };
       if (commandInteraction.deferred || commandInteraction.replied) await commandInteraction.editReply(denied);
       else await commandInteraction.reply(denied);
