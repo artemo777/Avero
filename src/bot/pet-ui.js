@@ -57,7 +57,7 @@ export async function renderPetShop(prisma, guildId, userId, notice = "") {
     eyebrow: "AVERO PET CLUB / SHOP",
     description: (notice ? notice + "\n\n" : "") + "Accessories are cosmetic. Purchases use your global Avero coin balance.",
     sections,
-    buttons: buttons.slice(0, 5),
+    buttons,
     footer: "ACCESSORIES ARE PERMANENT UNLOCKS",
     separators: true
   }));
