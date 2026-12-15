@@ -1,7 +1,8 @@
+const GLOBAL_SCOPE_ID = "__avero_global__";
 const REMINDER_COMMANDS = new Set(["daily", "work", "scavenge", "contracts", "games", "pet"]);
 function key(guildId, userId) {
   if (typeof guildId !== "string" || !guildId || typeof userId !== "string" || !userId) throw new TypeError("A server and member are required.");
-  return { guildId, userId };
+  return { guildId: GLOBAL_SCOPE_ID, userId };
 }
 export function parseReminderTime(value) {
   const match = String(value ?? "").trim().match(/^(?:([01]?\d|2[0-3])):([0-5]\d)$/);
