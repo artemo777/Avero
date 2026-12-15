@@ -102,7 +102,7 @@ Fancy Unicode alphabets, invisible characters, excessive emoji, and decorative d
 ## Shared helper API
 
 Import from `averoui/index.js`:
-- `bold`, `italic`, `underline`, `strikethrough`, `boldItalic`, `spoiler`
+- `bold`, `italic`, `underline`, `strikethrough`, `boldItalic`, `underlineBold`, `underlineItalic`, `underlineBoldItalic`, `spoiler`
 - `inlineCode`, `codeBlock`, `heading`, `subtext`, `quote`, `blockQuote`
 - `bulletList`, `numberedList`, `maskedLink`, `rawLink`
 - Existing helpers: `discordTimestamp`, `escapeMarkdown`, `userMention`, `roleMention`, `channelMention`, `formatHyperlink`, `createEmbed`, and `createPanel`
