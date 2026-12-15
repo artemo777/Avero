@@ -204,10 +204,12 @@ test("global command list includes new economy features and has no duplicate nam
   assert.ok(names.includes("autoresponder"));
   assert.ok(names.includes("perks"));
   assert.ok(names.includes("titles"));
-  assert.equal(names.length, 30);
+  assert.equal(names.length, 32);
   assert.ok(names.includes("rep"));
   assert.ok(names.includes("collections"));
   assert.ok(names.includes("setup"));
+  assert.ok(names.includes("pet"));
+  assert.ok(names.includes("reminders"));
 });
 
 test("shop category select and pagination preserve the selected category", async () => {
