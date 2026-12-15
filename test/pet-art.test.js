@@ -1,13 +1,35 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderPetCard } from "../averoui/pet-art.js";
+import { renderPetCard, renderAnimatedPetCard, PET_ART_SPECIES } from "../averoui/pet-art.js";
+import { PET_SPECIES } from "../src/db/pet-repository.js";
 
-test("pet artwork renderer returns a PNG for dog and cat companions", async () => {
-  for (const species of ["dog", "cat"]) {
-    const image = await renderPetCard({
-      species, name: "Miso", level: 2, xp: 30, hunger: 80, happiness: 70, energy: 90,
-      equippedItems: [{ slot: "head", itemId: "star_crown" }, { slot: "neck", itemId: "rose_bow" }]
-    });
+const sample = (species) => ({
+  species, name: "Miso", level: 8, xp: 34, hunger: 82, happiness: 94, energy: 76,
+  equippedItems: [
+    { slot: "head", itemId: "star_crown" },
+    { slot: "neck", itemId: "cozy_scarf" },
+    { slot: "body", itemId: "mint_hoodie" }
+  ]
+});
+
+test("every adoptable species has matching original artwork and renders a PNG", async () => {
+  assert.equal(PET_SPECIES.length, 24);
+  for (const species of PET_SPECIES) {
+    assert.ok(PET_ART_SPECIES[species.id], "missing artwork for " + species.id);
+    const image = await renderPetCard(sample(species.id));
+    assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
+  }
+});
+
+test("animated pet preview produces a valid GIF", async () => {
+  const image = await renderAnimatedPetCard(sample("dragon"), { frames: 4 });
+  assert.equal(image.subarray(0, 6).toString("ascii"), "GIF89a");
+  assert.ok(image.length > 10_000);
+});
+
+test("layered clothing renders without breaking species art", async () => {
+  for (const species of ["dog", "cat", "dragon", "winter_gremlin"]) {
+    const image = await renderPetCard(sample(species));
     assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   }
 });
