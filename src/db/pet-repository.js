@@ -78,14 +78,27 @@ async function carePet(prisma, guildId, userId, action, now = new Date()) {
     }
     if (action === "play" && pet.energy < 15) return { ok: false, reason: "tired", pet };
     const xp = withLevel(pet, action === "feed" ? 12 : 20);
-    const updated = await tx.pet.update({ where: { id: pet.id }, data: {
-      hunger: action === "feed" ? clamp(pet.hunger + 35) : pet.hunger,
-      happiness: action === "play" ? clamp(pet.happiness + 30) : pet.happiness,
-      energy: action === "play" ? clamp(pet.energy - 18) : pet.energy,
-      level: xp.level, xp: xp.xp,
-      lastNeedsUpdateAt: pet.lastNeedsUpdateAt,
-      ...(action === "feed" ? { lastFedAt: now } : { lastPlayedAt: now })
-    }});
+    const cooldownField = action === "feed" ? "lastFedAt" : "lastPlayedAt";
+    const cooldownWhere = lastActionAt
+      ? { [cooldownField]: { lte: new Date(now.getTime() - cooldownMs) } }
+      : { [cooldownField]: null };
+    const updatedCount = await tx.pet.updateMany({
+      where: { id: pet.id, ...cooldownWhere },
+      data: {
+        hunger: action === "feed" ? clamp(pet.hunger + 35) : pet.hunger,
+        happiness: action === "play" ? clamp(pet.happiness + 30) : pet.happiness,
+        energy: action === "play" ? clamp(pet.energy - 18) : pet.energy,
+        level: xp.level, xp: xp.xp,
+        lastNeedsUpdateAt: pet.lastNeedsUpdateAt,
+        [cooldownField]: now
+      }
+    });
+    if (!updatedCount.count) {
+      const latest = await tx.pet.findUnique({ where: { id: pet.id } });
+      const latestAt = latest?.[cooldownField] ?? now;
+      return { ok: false, reason: "cooldown", nextAt: new Date(new Date(latestAt).getTime() + cooldownMs), pet: latest };
+    }
+    const updated = await tx.pet.findUnique({ where: { id: pet.id } });
     return { ok: true, pet: updated, levelsGained: xp.levelsGained, xpGained: action === "feed" ? 12 : 20 };
   });
 }
@@ -98,7 +111,8 @@ export async function buyPetItem(prisma, guildId, userId, itemId) {
   const key = petKey(guildId, userId);
   const item = PET_ITEMS.find((entry) => entry.id === itemId);
   if (!item) throw new TypeError("That pet accessory is not available.");
-  return prisma.$transaction(async (tx) => {
+  try {
+    return await prisma.$transaction(async (tx) => {
     const owned = await tx.petInventory.findUnique({ where: { guildId_userId_itemId: { ...key, itemId } } });
     if (owned) return { ok: false, reason: "owned" };
     await tx.currencyAccount.upsert({ where: { guildId_userId: key }, create: key, update: {} });
@@ -107,7 +121,11 @@ export async function buyPetItem(prisma, guildId, userId, itemId) {
     await tx.petInventory.create({ data: { ...key, itemId } });
     await tx.currencyTransaction.create({ data: { ...key, amount: -item.price, type: "pet_accessory", createdAt: new Date() } });
     return { ok: true, item, balance: (await tx.currencyAccount.findUnique({ where: { guildId_userId: key } })).balance };
-  });
+    });
+  } catch (error) {
+    if (error?.code === "P2002") return { ok: false, reason: "owned" };
+    throw error;
+  }
 }
 export async function equipPetItem(prisma, guildId, userId, itemId) {
   const key = petKey(guildId, userId);
@@ -127,7 +145,8 @@ export async function equipPetItem(prisma, guildId, userId, itemId) {
 export async function claimPetTask(prisma, guildId, userId, now = new Date()) {
   const key = petKey(guildId, userId);
   const taskDate = now.toISOString().slice(0, 10);
-  return prisma.$transaction(async (tx) => {
+  try {
+    return await prisma.$transaction(async (tx) => {
     const pet = await tx.pet.findUnique({ where: { guildId_userId: key } });
     if (!pet) return { ok: false, reason: "no_pet" };
     const midnight = new Date(taskDate + "T00:00:00.000Z");
@@ -141,5 +160,9 @@ export async function claimPetTask(prisma, guildId, userId, now = new Date()) {
     await tx.currencyAccount.update({ where: { guildId_userId: key }, data: { balance: { increment: 100 } } });
     await tx.currencyTransaction.create({ data: { ...key, amount: 100, type: "pet_daily_task", createdAt: now } });
     return { ok: true, reward: 100 };
-  });
+    });
+  } catch (error) {
+    if (error?.code === "P2002") return { ok: false, reason: "claimed" };
+    throw error;
+  }
 }
