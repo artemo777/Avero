@@ -1,7 +1,7 @@
 const DEFAULTS = Object.freeze({
   gamesEnabled: true, currencyEnabled: true, dailyReward: 100,
   workMinReward: 60, workMaxReward: 120,
-  boosterRoleId: null, funderRoleId: null, voterRoleId: null, roleBonusRules: [],
+  boosterRoleId: null, funderRoleId: null, voterRoleId: null, roleBonusRules: [], commandRolePermissions: [],
   profileName: null, profileBio: null, profileTheme: "violet"
 });
 const ROLE_FIELDS = new Set(["boosterRoleId", "funderRoleId", "voterRoleId"]);
@@ -58,7 +58,7 @@ function validateSettings(input) {
         }
         return { [targetField]: targetId, coins, gems, ...(voteLimit === undefined ? {} : { voteLimit }) };
       });
-    } else if (field === "profileTheme") {
+    } else if (field === "commandRolePermissions") {\n      if (!Array.isArray(value) || value.length > 100) throw new TypeError("commandRolePermissions must be an array of up to 100 role rules.");\n      const seen = new Set();\n      data[field] = value.map((entry) => {\n        if (!entry || typeof entry.roleId !== "string" || !/^\\d{17,20}$/.test(entry.roleId) || seen.has(entry.roleId) || !Array.isArray(entry.commands)) throw new TypeError("Each command permission rule needs a unique valid role and command list.");\n        seen.add(entry.roleId);\n        const commands = [...new Set(entry.commands)];\n        if (commands.some((name) => typeof name !== "string" || !/^[a-z0-9-]{1,32}$/.test(name))) throw new TypeError("Command permission names are invalid.");\n        return { roleId: entry.roleId, commands };\n      });\n    } else if (field === "profileTheme") {
       if (!THEMES.has(value)) throw new TypeError("Choose a supported Avero profile theme.");
       data[field] = value;
     } else throw new TypeError("Unsupported guild setting: " + field + ".");
