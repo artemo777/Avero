@@ -5,7 +5,7 @@ import { registerSlashCommands } from "./bot/register-slash-commands.js";
 import { commands } from "./bot/commands/index.js";
 import { loadBotConfig } from "./bot/config.js";
 import { getPrismaClient, disconnectPrismaClient } from "./db/client.js";
-import { handleGameComponent } from "./bot/game-ui.js";
+import { createGamePanel, gamePayload, handleGameComponent } from "./bot/game-ui.js";
 import { renderLeaderboardPage, nextLeaderboardCategory, LEADERBOARD_CATEGORIES } from "./bot/leaderboards.js";
 import { getGuildSettings, warmGuildSettingsCache } from "./db/guild-settings-repository.js";
 import { acknowledgeComponentUpdate, acknowledgeProfileCommand } from "./bot/interaction-ack.js";
@@ -20,6 +20,8 @@ import { handleProfileBioModal, showProfileBioModal } from "./bot/commands/profi
 import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
 import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
+import { handlePetComponent } from "./bot/pet-ui.js";
+import { startCommandReminders } from "./bot/reminders.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
 
 // eCloudserv may launch this file directly via MAIN_FILE.
@@ -51,9 +53,10 @@ try {
 }
 let serverEmojiRefresh = Promise.resolve();
 let stopLiveLeaderboards = null;
+let stopCommandReminders = null;
 let guildSettingsWarmup = Promise.resolve();
 const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
-const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks"]);
+const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks", "pet"]);
 async function refreshAveroServerEmojis(client) {
   const results = await Promise.all([...client.guilds.cache.values()].map(async (guild) => {
     const emojis = await guild.emojis.fetch().catch((error) => {
@@ -90,6 +93,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   // Recover persisted voice sessions before attaching live listeners. This
   // prevents startup cleanup from racing a just-joined member's voice event.
   stopLiveLeaderboards = await startLiveLeaderboards(readyClient, getPrismaClient(), log);
+  stopCommandReminders = startCommandReminders(readyClient, getPrismaClient(), log);
   registerLiveLeaderboardEvents(readyClient, getPrismaClient(), log);
   await Promise.all([serverEmojiRefresh, guildSettingsWarmup]);
 });
@@ -251,6 +255,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return;
       }
       const action = interaction.customId.split("|")[2];
+      if (action?.startsWith("pet_")) {
+        await handlePetComponent(interaction, getPrismaClient());
+        return;
+      }
       if (action.startsWith("leaderboard_")) {
         const ownerId = interaction.customId.split("|")[1];
         if (ownerId !== interaction.user.id) {
@@ -388,7 +396,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
     // Profile rendering and editing both touch SQLite before their command
     // handlers can otherwise acknowledge. Defer first, preserving each
     // command's response format and visibility.
-    const commandInteraction = interaction.commandName === "profile"
+    const commandInteraction = interaction.commandName === "pet"
+      ? await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral | MessageFlags.IsComponentsV2)
+      : interaction.commandName === "reminders"
+        ? await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral)
+        : interaction.commandName === "profile"
       ? await acknowledgeProfileCommand(interaction, MessageFlags.IsComponentsV2)
       : interaction.commandName === "profile-edit"
         ? await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral)
@@ -404,7 +416,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
     const settings = await getGuildSettings(prisma, interaction.guildId);
     if (!isAveroCommandAllowed(settings, interaction.member, interaction.commandName, interaction.guild?.ownerId, interaction.memberPermissions)) {
       const denied = { content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config.", flags: MessageFlags.Ephemeral };
-      if (commandInteraction.deferred || commandInteraction.replied) await commandInteraction.editReply(denied);
+      if (interaction.commandName === "pet") {
+        await commandInteraction.editReply(gamePayload(createGamePanel({
+          title: "Command unavailable",
+          eyebrow: "AVERO / PET CLUB",
+          description: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config."
+        })));
+      } else if (commandInteraction.deferred || commandInteraction.replied) await commandInteraction.editReply(denied);
       else await commandInteraction.reply(denied);
       return;
     }
@@ -413,7 +431,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
     if (currencyCommandNames.has(interaction.commandName) && !settings.currencyEnabled) {
-      await commandInteraction.reply({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral });
+      if (interaction.commandName === "pet") {
+        await commandInteraction.editReply(gamePayload(createGamePanel({
+          title: "Pet economy paused",
+          eyebrow: "AVERO / PET CLUB",
+          description: "Currency features are paused by this server's admins, so pet purchases and rewards are unavailable right now."
+        })));
+      } else {
+        await commandInteraction.reply({ content: "Currency is paused by this server's admins.", flags: MessageFlags.Ephemeral });
+      }
       return;
     }
     const commandStartedAt = Date.now();
@@ -434,7 +460,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     // Replace a deferred placeholder instead of leaving "thinking..." visible
     // and sending a second message. Only new replies/follow-ups need Ephemeral.
-    if (interaction.deferred) {
+    if (interaction.commandName === "pet" && interaction.deferred) {
+      await interaction.editReply(gamePayload(createGamePanel({
+        title: "Pet feature unavailable",
+        eyebrow: "AVERO / PET CLUB",
+        description: "Avero couldn't complete that pet action. Please open /pet view and try again."
+      }))).catch(() => {});
+    } else if (interaction.deferred) {
       await interaction.editReply(payload).catch(() => {});
     } else if (interaction.replied) {
       await interaction.followUp({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => {});
@@ -454,6 +486,10 @@ client.on(Events.Error, (error) => {
 
 const shutdown = async (signal) => {
   log.system("Shutdown signal", signal);
+  if (stopCommandReminders) {
+    stopCommandReminders();
+    stopCommandReminders = null;
+  }
   if (stopLiveLeaderboards) {
     await stopLiveLeaderboards().catch((error) => console.error("Live leaderboard shutdown flush failed:", error));
     stopLiveLeaderboards = null;

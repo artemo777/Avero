@@ -401,3 +401,67 @@ model ActivityRewardClaim {
   @@unique([guildId, periodType, periodKey, metric, position])
   @@index([guildId, periodType, periodKey])
 }
+
+ 
+model Pet {
+  id               String   @id @default(cuid())
+  guildId          String
+  userId           String
+  species          String
+  name             String
+  level            Int      @default(1)
+  xp               Int      @default(0)
+  hunger           Int      @default(80)
+  happiness        Int      @default(80)
+  energy           Int      @default(80)
+  equippedItems    Json     @default("[]")
+  lastNeedsUpdateAt DateTime @default(now())
+  lastFedAt        DateTime?
+  lastPlayedAt     DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([guildId, userId])
+  @@index([guildId, level])
+}
+
+model PetInventory {
+  id        String   @id @default(cuid())
+  guildId   String
+  userId    String
+  itemId    String
+  quantity  Int      @default(1)
+  createdAt DateTime @default(now())
+
+  @@unique([guildId, userId, itemId])
+  @@index([guildId, userId])
+}
+
+model PetTaskClaim {
+  id        String   @id @default(cuid())
+  guildId   String
+  userId    String
+  taskId    String
+  taskDate  String
+  reward    Int
+  claimedAt DateTime @default(now())
+
+  @@unique([guildId, userId, taskId, taskDate])
+  @@index([guildId, taskDate])
+}
+
+model CommandReminder {
+  id                    String   @id @default(cuid())
+  guildId               String
+  userId                String
+  commandName           String
+  minuteOfDay           Int
+  utcOffsetMinutes      Int      @default(0)
+  enabled               Boolean  @default(true)
+  lastSentLocalDate     String?
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+
+  @@unique([guildId, userId, commandName])
+  @@index([enabled, minuteOfDay])
+}

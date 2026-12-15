@@ -10,7 +10,7 @@ The current Prisma schema uses PostgreSQL-specific array columns (`String[]`), P
 - `prisma/schema.sqlite.prisma` is a separate SQLite schema/client target. It maps PostgreSQL string arrays to JSON fields and retains game-session JSON and profile binary data.
 - `npm run db:validate:sqlite` validates that schema.
 - `npm run db:generate:sqlite` generates its isolated client.
-- `scripts/migrate-postgres-to-sqlite.js` copies all 22 current Prisma models from PostgreSQL into a brand-new SQLite file. It requires `--confirm`, requires an absolute persistent-volume file path, reserves the destination with exclusive file creation, and refuses to overwrite an existing destination.
+- `scripts/migrate-postgres-to-sqlite.js` copies all 31 current Prisma models from PostgreSQL into a brand-new SQLite file. It requires `--confirm`, requires an absolute persistent-volume file path, reserves the destination with exclusive file creation, and refuses to overwrite an existing destination.
 - The copy utility preserves dates and byte arrays, checks row counts for every model, and compares wallet balance/gem totals, transaction amount totals, profile counts and game-session counts. A mismatch stops the process. A failed/incomplete destination is left in place for inspection and is never automatically treated as usable.
 - `npm run db:migrate:sqlite` generates both clients and invokes the guarded copy utility. It is an operator-run staging command, not part of bot startup or deployment.
 
