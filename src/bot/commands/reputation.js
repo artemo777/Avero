@@ -7,6 +7,7 @@ import {
 } from "../../db/reputation-repository.js";
 import { getServerEmoji } from "../../../averoui/server-emojis.js";
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
+import { isAveroCommandAllowed } from "../command-permissions.js";
 
 const DARK = 0x343840;
 const fmt = (value) => Number(value ?? 0).toLocaleString("en-US");
@@ -232,6 +233,10 @@ export async function handleReputationPrefix(message, prisma) {
     const member = await message.guild.members.fetch(receiverId);
     if (member.user.bot) throw new RangeError("Bots cannot receive reputation.");
     const settings = await getGuildSettings(prisma, message.guildId);
+    if (!isAveroCommandAllowed(settings, message.member, "rep", message.guild.ownerId)) {
+      await message.reply({ content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config.", allowedMentions: { parse: [] } });
+      return true;
+    }
     const result = await giveReputation(prisma, {
       guildId: message.guildId, giverId: message.author.id, receiverId: member.id, value, reason,
       dailyLimit: resolveReputationDailyLimit(settings, message.member, message.author.id)
