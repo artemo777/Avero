@@ -56,7 +56,7 @@ export async function getPet(prisma, guildId, userId, now = new Date()) {
 export async function adoptPet(prisma, guildId, userId, species, name) {
   const key = petKey(guildId, userId);
   if (!PET_SPECIES.some((entry) => entry.id === species)) throw new TypeError("Choose a dog or cat.");
-  const cleanName = String(name ?? "").trim();
+  const cleanName = String(name ?? "").replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").replace(/@/g, "＠").trim();
   if (cleanName.length < 2 || cleanName.length > 18) throw new TypeError("Pet names must be 2–18 characters.");
   try {
     return await prisma.pet.create({ data: { ...key, species, name: cleanName } });
