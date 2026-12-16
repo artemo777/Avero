@@ -229,6 +229,12 @@ async function renderCaptionBar(width, caption) {
   return { buffer: await canvas.encode("png"), height: boxHeight };
 }
 
+export function buildCaptionGifInputArgs(inputPath) {
+  // Ignore the source GIF's loop extension so infinite-loop GIFs are processed
+  // once; the output GIF is still configured to loop forever.
+  return ["-ignore_loop", "1", "-i", inputPath];
+}
+
 export function buildCaptionGifFilter(profile, sourceWidth, captionBarHeight) {
   const captionHeight = Math.max(1, Math.round(captionBarHeight * profile.width / sourceWidth));
   return "[0:v]fps=" + profile.fps + ",scale=" + profile.width + ":-1:flags=lanczos,pad=" +
@@ -261,7 +267,7 @@ async function makeCaptionedGif(buffer, captionBar, width) {
       // count of 0 are infinite; honoring that input loop would make FFmpeg
       // run forever and can exhaust the container's memory. The output GIF
       // itself remains infinitely looping.
-      await runFfmpeg(["-y", "-ignore_loop", "1", "-i", input, "-i", overlay,
+      await runFfmpeg(["-y", ...buildCaptionGifInputArgs(input), "-i", overlay,
         "-filter_complex", filter, "-loop", "0", output]);
       lastSize = (await stat(output)).size;
       if (lastSize <= MAX_OUTPUT) return await readFile(output);
