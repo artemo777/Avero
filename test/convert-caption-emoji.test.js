@@ -39,3 +39,10 @@ test("rejects non-GIF and truncated GIF headers when sniffing animation dimensio
   assert.equal(getGifDimensions(Buffer.from("89504e470d0a1a0a", "hex")), null);
   assert.equal(getGifDimensions(Buffer.from("474946383961", "hex")), null);
 });
+
+
+import { buildCaptionGifInputArgs } from "../src/bot/commands/convert.js";
+
+test("caption processing reads one source GIF cycle while output remains looping", () => {
+  assert.deepEqual(buildCaptionGifInputArgs("/tmp/source.gif"), ["-ignore_loop", "1", "-i", "/tmp/source.gif"]);
+});
