@@ -2,7 +2,8 @@ import { MessageFlags } from "discord.js";
 import { adoptPet, equipPetItem, feedPet, getPet, PET_ITEMS, PET_SPECIES, playWithPet, claimPetTask } from "../../db/pet-repository.js";
 import { renderPetDashboard, renderPetInventory, renderPetShop } from "../pet-ui.js";
 
-const itemChoices = PET_ITEMS.map((item) => ({ name: item.name, value: item.id }));\nconst speciesChoices = PET_SPECIES.map((species) => ({ name: species.name, value: species.id }));
+const itemChoices = PET_ITEMS.map((item) => ({ name: item.name, value: item.id }));
+const speciesChoices = PET_SPECIES.map((species) => ({ name: species.name, value: species.id }));
 export const petCommand = Object.freeze({
   data: Object.freeze({
     name: "pet",
