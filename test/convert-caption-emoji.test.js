@@ -27,3 +27,15 @@ test("animated GIF caption filter pads at the top and keeps the static caption o
   assert.match(filter, /overlay=0:0:eof_action=repeat:shortest=0/);
   assert.match(filter, /paletteuse/);
 });
+
+import { getGifDimensions } from "../src/bot/commands/convert.js";
+
+test("reads dimensions from GIF headers without decoding the animated image in Canvas", () => {
+  const gif = Buffer.from("47494638396180004000", "hex");
+  assert.deepEqual(getGifDimensions(gif), { width: 128, height: 64 });
+});
+
+test("rejects non-GIF and truncated GIF headers when sniffing animation dimensions", () => {
+  assert.equal(getGifDimensions(Buffer.from("89504e470d0a1a0a", "hex")), null);
+  assert.equal(getGifDimensions(Buffer.from("474946383961", "hex")), null);
+});

@@ -272,18 +272,35 @@ async function makeCaptionedGif(buffer, captionBar, width) {
   }
 }
 
+export function getGifDimensions(buffer) {
+  if (buffer.length < 10 || !/^GIF8[79]a$/.test(buffer.subarray(0, 6).toString("ascii"))) return null;
+  const width = buffer.readUInt16LE(6);
+  const height = buffer.readUInt16LE(8);
+  return width > 0 && height > 0 ? { width, height } : null;
+}
+
 async function addWhiteCaption(attachment, caption) {
-  const type = String(attachment?.contentType ?? "").toLowerCase();
+  const type = String(attachment?.contentType ?? "").toLowerCase().split(";")[0].trim();
   const name = attachment?.name ?? "";
-  const isGif = type === "image/gif" || /\.gif$/i.test(name);
+  const buffer = await downloadAttachment(attachment);
+  // Trust the file signature as well as Discord's MIME/name metadata. Discord
+  // clients and mobile uploads sometimes label GIF attachments inconsistently.
+  const gifDimensions = getGifDimensions(buffer);
+  const isGif = Boolean(gifDimensions) || type === "image/gif" || /\.gif$/i.test(name);
   const isStaticImage = type.startsWith("image/") || /\.(png|jpe?g|webp|bmp)$/i.test(name);
   if (!isStaticImage && !isGif) throw new TypeError("Attach an image or animated GIF to add a caption.");
-  const buffer = await downloadAttachment(attachment);
-  const image = await loadImage(buffer);
-  if (!image.width || !image.height || image.width * image.height > 60_000_000) throw new RangeError("That image is too large to process safely.");
-  const width = Math.min(1600, image.width);
-  const ratio = width / image.width;
-  const imageHeight = Math.round(image.height * ratio);
+
+  // Skia's still-image decoder is not needed for GIFs and can reject some
+  // otherwise valid animated GIF variants. Read the logical screen dimensions
+  // directly from the GIF header and let FFmpeg decode all animation frames.
+  const image = isGif ? null : await loadImage(buffer);
+  const dimensions = gifDimensions ?? (image ? { width: image.width, height: image.height } : null);
+  if (!dimensions?.width || !dimensions?.height || dimensions.width * dimensions.height > 60_000_000) {
+    throw new RangeError("That image is too large or has invalid dimensions.");
+  }
+  const width = Math.min(1600, dimensions.width);
+  const ratio = width / dimensions.width;
+  const imageHeight = Math.round(dimensions.height * ratio);
   const captionBar = await renderCaptionBar(width, caption);
 
   if (isGif) {
@@ -342,20 +359,31 @@ export const convertCommand = Object.freeze({
   }),
   async execute(interaction) {
     await interaction.deferReply();
+    let action = "unknown";
+    let attachment;
+    let stage = "reading command options";
     try {
-      const action = interaction.options.getSubcommand();
-      const attachment = interaction.options.getAttachment("attachment", true);
+      action = interaction.options.getSubcommand();
+      attachment = interaction.options.getAttachment("attachment", true);
       let file;
+      stage = "processing " + action + " attachment";
       if (action === "gif") file = await convertGif(attachment);
       else if (action === "caption") file = await addWhiteCaption(attachment, interaction.options.getString("text", true));
       else if (action === "resize") file = await resizeImage(attachment, interaction.options.getInteger("width", true), interaction.options.getInteger("height"));
       else if (action === "grayscale") file = await grayscaleImage(attachment);
       else throw new TypeError("Choose a supported conversion.");
+      stage = "uploading converted attachment";
       await interaction.editReply({ content: action === "gif" ? "GIF ready · balanced compression · under 8 MiB." : "Your edited image is ready.", files: [file] });
     } catch (error) {
+      // Keep the actionable Discord response concise, but never swallow the
+      // underlying decoder/FFmpeg/network failure from the server logs.
+      console.error("[Avero convert] Failed during " + stage + " (action=" + action +
+        ", attachment=" + (attachment?.name ?? "unknown") +
+        ", contentType=" + (attachment?.contentType ?? "unknown") +
+        ", size=" + (attachment?.size ?? "unknown") + "):", error?.stack ?? error);
       const message = error instanceof TypeError || error instanceof RangeError
         ? error.message
-        : "Avero couldn't process that file. Check the attachment type and try again.";
+        : "Avero couldn't process that file. The error was logged; please try again or ask an admin to check the bot logs.";
       await interaction.editReply({ content: message, files: [] });
     }
   }
