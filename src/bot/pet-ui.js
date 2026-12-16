@@ -40,8 +40,8 @@ export async function renderPetDashboard(prisma, guildId, userId, notice = "") {
     sections: ["**Getting started**\n/pet adopt · Choose a dog or cat and give it a name.\n/pet shop · Browse accessories."],
     footer: "ONE COMPANION PER MEMBER"
   }));
-  const image = await renderPetCard(pet);
-  const filename = "avero-pet.png";
+  const image = await renderAnimatedPetCard(pet, { frames: 6 });
+  const filename = "avero-pet.gif";
   const container = new ContainerBuilder().setAccentColor(0x8b7cff);
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
     "-# AVERO / PET CLUB\n## " + pet.name + " · Pet dashboard" + (notice ? "\n\n" + notice : "")
