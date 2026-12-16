@@ -2,7 +2,29 @@ const GLOBAL_SCOPE_ID = "__avero_global__";
 const MAX_STAT = 100;
 export const PET_SPECIES = Object.freeze([
   { id: "dog", name: "Dog", description: "Loyal, playful and always ready for an adventure." },
-  { id: "cat", name: "Cat", description: "Curious, clever and fond of a cozy nap." }
+  { id: "cat", name: "Cat", description: "Curious, clever and fond of a cozy nap." },
+  { id: "fox", name: "Fox", description: "A clever woodland companion with a bright bushy tail." },
+  { id: "wolf", name: "Wolf", description: "A loyal moonlit trailblazer." },
+  { id: "rabbit", name: "Rabbit", description: "A gentle hopper with endless curiosity." },
+  { id: "red_panda", name: "Red panda", description: "A fluffy climber with a playful spirit." },
+  { id: "panda", name: "Panda", description: "A calm bamboo-loving friend." },
+  { id: "bear", name: "Bear", description: "A cuddly forest giant." },
+  { id: "raccoon", name: "Raccoon", description: "A clever night-time explorer." },
+  { id: "deer", name: "Deer", description: "A graceful friend of the forest." },
+  { id: "dragon", name: "Dragon", description: "A tiny legendary guardian with wings." },
+  { id: "phoenix", name: "Phoenix", description: "A radiant bird with a fiery spirit." },
+  { id: "unicorn", name: "Unicorn", description: "A magical companion with a shining horn." },
+  { id: "gryphon", name: "Gryphon", description: "A brave fantasy guardian." },
+  { id: "owl", name: "Owl", description: "A wise night-time companion." },
+  { id: "penguin", name: "Penguin", description: "A cheerful explorer from icy shores." },
+  { id: "turtle", name: "Turtle", description: "A steady friend who loves sunny naps." },
+  { id: "frog", name: "Frog", description: "A bouncy little pond adventurer." },
+  { id: "axolotl", name: "Axolotl", description: "A friendly aquatic wonder with feathery gills." },
+  { id: "capybara", name: "Capybara", description: "The calmest companion around." },
+  { id: "otter", name: "Otter", description: "A playful swimmer who loves little adventures." },
+  { id: "lion", name: "Lion", description: "A tiny king with a mighty heart." },
+  { id: "tiger", name: "Tiger", description: "A bold striped explorer." },
+  { id: "winter_gremlin", name: "Winter gremlin", description: "A mischievous green holiday creature. An original Avero character." }
 ]);
 export const PET_ITEMS = Object.freeze([
   { id: "blue_collar", name: "Blue collar", slot: "collar", price: 120, description: "A classic soft-blue collar." },
@@ -55,7 +77,7 @@ export async function getPet(prisma, guildId, userId, now = new Date()) {
 }
 export async function adoptPet(prisma, guildId, userId, species, name) {
   const key = petKey(guildId, userId);
-  if (!PET_SPECIES.some((entry) => entry.id === species)) throw new TypeError("Choose a dog or cat.");
+  if (!PET_SPECIES.some((entry) => entry.id === species)) throw new TypeError("Choose one of the available companion species.");
   const cleanName = String(name ?? "").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").replace(/@/g, "＠").trim();
   if (cleanName.length < 2 || cleanName.length > 18) throw new TypeError("Pet names must be 2–18 characters.");
   try {
@@ -104,6 +126,20 @@ async function carePet(prisma, guildId, userId, action, now = new Date()) {
 }
 export const feedPet = (prisma, guildId, userId, now) => carePet(prisma, guildId, userId, "feed", now);
 export const playWithPet = (prisma, guildId, userId, now) => carePet(prisma, guildId, userId, "play", now);
+export async function restPet(prisma, guildId, userId, now = new Date()) {
+  const key = petKey(guildId, userId);
+  return prisma.$transaction(async (tx) => {
+    const current = await tx.pet.findUnique({ where: { guildId_userId: key } });
+    if (!current) return { ok: false, reason: "no_pet" };
+    const pet = applyDecay(current, now);
+    const updated = await tx.pet.update({ where: { id: pet.id }, data: {
+      energy: clamp(pet.energy + 28),
+      happiness: clamp(pet.happiness + 4),
+      lastNeedsUpdateAt: now
+    }});
+    return { ok: true, pet: updated };
+  });
+}
 export async function getPetInventory(prisma, guildId, userId) {
   return prisma.petInventory.findMany({ where: petKey(guildId, userId), orderBy: { createdAt: "asc" } });
 }

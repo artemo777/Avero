@@ -1,138 +1,131 @@
-import { createCanvas } from "@napi-rs/canvas";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
+import * as gifencModule from "gifenc";
 import { PET_ITEMS } from "../src/db/pet-repository.js";
+const gif=gifencModule.default??gifencModule;
+const GIFEncoder=gifencModule.GIFEncoder??gif.GIFEncoder;
+const quantize=gifencModule.quantize??gif.quantize;
+const applyPalette=gifencModule.applyPalette??gif.applyPalette;
 
-const PALETTES = Object.freeze({
-  dog: { fur: "#c98f62", light: "#f0c99e", dark: "#80543b", ear: "#9b6849" },
-  cat: { fur: "#8e99b1", light: "#d8ddeb", dark: "#59647b", ear: "#d88da6" }
+export const PET_ART_SPECIES=Object.freeze({
+ dog:{name:"Dog",fur:"#c98f62",light:"#f5d6aa",dark:"#80543b",kind:"floppy"},
+ cat:{name:"Cat",fur:"#8e99b1",light:"#e1e6f2",dark:"#59647b",kind:"point"},
+ fox:{name:"Fox",fur:"#d9783e",light:"#fff0d6",dark:"#8c432d",kind:"point"},
+ wolf:{name:"Wolf",fur:"#8995a8",light:"#e0e5ec",dark:"#4b586b",kind:"point"},
+ rabbit:{name:"Rabbit",fur:"#d8c6b7",light:"#fff0e9",dark:"#927c78",kind:"long"},
+ red_panda:{name:"Red panda",fur:"#c86e48",light:"#f5d7b4",dark:"#743e35",kind:"round"},
+ panda:{name:"Panda",fur:"#f0eee8",light:"#fff",dark:"#30343d",kind:"round"},
+ bear:{name:"Bear",fur:"#9b694c",light:"#e9c69e",dark:"#563a31",kind:"round"},
+ raccoon:{name:"Raccoon",fur:"#8d929c",light:"#e7e8e9",dark:"#434956",kind:"round"},
+ deer:{name:"Deer",fur:"#bd8a5c",light:"#f3dfc1",dark:"#76533d",kind:"deer"},
+ dragon:{name:"Dragon",fur:"#58a88d",light:"#bde8cf",dark:"#28685f",kind:"dragon"},
+ phoenix:{name:"Phoenix",fur:"#e57c45",light:"#ffd99a",dark:"#9e3d39",kind:"bird"},
+ unicorn:{name:"Unicorn",fur:"#e8d8ee",light:"#fff3ff",dark:"#9c7bb4",kind:"unicorn"},
+ gryphon:{name:"Gryphon",fur:"#c69a55",light:"#f4dfb2",dark:"#78512e",kind:"dragon"},
+ owl:{name:"Owl",fur:"#9a8069",light:"#f1dfbd",dark:"#554638",kind:"bird"},
+ penguin:{name:"Penguin",fur:"#52677f",light:"#f7f8fb",dark:"#263448",kind:"bird"},
+ turtle:{name:"Turtle",fur:"#6caa78",light:"#c9e2a2",dark:"#38644e",kind:"shell"},
+ frog:{name:"Frog",fur:"#75ba67",light:"#d9f1a9",dark:"#39764c",kind:"frog"},
+ axolotl:{name:"Axolotl",fur:"#e9a4b5",light:"#ffe4e7",dark:"#a85d80",kind:"gills"},
+ capybara:{name:"Capybara",fur:"#a87955",light:"#e8c69e",dark:"#674a38",kind:"round"},
+ otter:{name:"Otter",fur:"#987052",light:"#efd8b5",dark:"#5d4435",kind:"round"},
+ lion:{name:"Lion",fur:"#d7a34e",light:"#f7dfad",dark:"#8a572c",kind:"mane"},
+ tiger:{name:"Tiger",fur:"#df8a43",light:"#fff0d5",dark:"#5a382f",kind:"point"},
+ winter_gremlin:{name:"Winter gremlin",fur:"#79a85b",light:"#d9edb7",dark:"#405d39",kind:"round"}
 });
-const ITEM_COLORS = Object.freeze({
-  blue_collar: "#63a9ff", rose_bow: "#f28eae", cozy_scarf: "#d59b61",
-  star_crown: "#f3ca63", mint_hoodie: "#71d4b8", royal_cape: "#9a7ce8"
-});
-function rounded(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+const CLOTHES={
+ blue_collar:{color:"#58a9ef",trim:"#d8f1ff"},rose_bow:{color:"#ee8fac",trim:"#ffd6e2"},
+ cozy_scarf:{color:"#bd754d",trim:"#f4c18c"},star_crown:{color:"#edc65e",trim:"#fff0ae"},
+ mint_hoodie:{color:"#65c6aa",trim:"#d4fff0"},royal_cape:{color:"#9272db",trim:"#d9c8ff"}
+};
+function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r);}
+function ell(c,x,y,rx,ry,fill,stroke=null){c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=6;c.stroke();}}
+function poly(c,p,fill,stroke=null){c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=5;c.stroke();}}
+function drawPet(c,p,cx,cy,phase=0){
+ const a=PET_ART_SPECIES[p.species]??PET_ART_SPECIES.dog, eq=Array.isArray(p.equippedItems)?p.equippedItems:[];
+ const owned=eq.map(e=>PET_ITEMS.find(i=>i.id===e?.itemId)).filter(Boolean);
+ const get=s=>owned.find(i=>i.slot===s), neck=get("neck")??get("collar"), body=get("body"), head=get("head");
+ const bob=Math.sin(phase)*5;
+ c.save();c.translate(0,bob);
+ ell(c,cx,cy+164,145,18,"rgba(4,9,18,.3)");
+ // Cape is behind the body.
+ if(body?.id==="royal_cape"){poly(c,[[cx-62,cy-5],[cx+62,cy-5],[cx+112,cy+155],[cx+38,cy+130],[cx,cy+150],[cx-38,cy+130],[cx-112,cy+155]],"#7456b8","#d9c8ff");}
+ // Wings for fantasy companions.
+ if(["dragon","bird"].includes(a.kind)){for(const s of [-1,1]){c.save();c.translate(cx+s*70,cy+4);c.scale(s,1);poly(c,[[0,0],[65,-96],[142,-56],[92,10],[45,22]],a.light,a.dark);c.restore();}}
+ // Tail
+ c.strokeStyle=a.dark;c.lineWidth=26;c.lineCap="round";c.beginPath();c.moveTo(cx+82,cy+80);c.bezierCurveTo(cx+180,cy+100,cx+195,cy+4,cx+140,cy-5);c.stroke();
+ // Body and paws
+ const g=c.createRadialGradient(cx-38,cy+20,10,cx,cy+80,160);g.addColorStop(0,a.light);g.addColorStop(1,a.fur);
+ ell(c,cx,cy+72,112,112,g,a.dark);ell(c,cx-3,cy+90,65,75,a.light);
+ for(const dx of [-66,48]){rr(c,cx+dx,cy+105,48,76,20);c.fillStyle=a.fur;c.fill();c.strokeStyle=a.dark;c.lineWidth=5;c.stroke();ell(c,cx+dx+23,cy+180,27,13,a.light);}
+ // Species-specific silhouette details.
+ if(a.kind==="mane")ell(c,cx,cy-110,137,132,"#b97937","#754a2d");
+ if(a.kind==="shell"){ell(c,cx,cy+55,112,86,"#527e53","#2e5e47");c.strokeStyle="#b9d59a";c.lineWidth=5;for(let i=-2;i<=2;i++){c.beginPath();c.moveTo(cx+i*35,cy+8);c.lineTo(cx+i*27,cy+115);c.stroke();}}
+ if(a.kind==="frog"){ell(c,cx-62,cy-175,38,38,a.fur,a.dark);ell(c,cx+62,cy-175,38,38,a.fur,a.dark);}
+ if(a.kind==="gills"){for(const s of [-1,1])for(let i=0;i<3;i++){c.strokeStyle="#e77d9d";c.lineWidth=10;c.beginPath();c.moveTo(cx+s*88,cy-140+i*18);c.quadraticCurveTo(cx+s*145,cy-190+i*22,cx+s*145,cy-225+i*24);c.stroke();}}
+ if(a.kind==="deer"){for(const s of [-1,1]){c.strokeStyle=a.dark;c.lineWidth=9;c.beginPath();c.moveTo(cx+s*45,cy-180);c.lineTo(cx+s*65,cy-250);c.lineTo(cx+s*95,cy-270);c.moveTo(cx+s*65,cy-250);c.lineTo(cx+s*38,cy-275);c.stroke();}}
+ // Ears
+ if(a.kind==="long"){for(const s of [-1,1]){c.save();c.translate(cx+s*55,cy-178);c.rotate(s*.18);ell(c,0,-58,27,83,a.fur,a.dark);ell(c,0,-58,12,62,"#e8a4b1");c.restore();}}
+ else if(a.kind!=="bird"&&a.kind!=="frog"&&a.kind!=="shell"&&a.kind!=="gills"){
+  for(const s of [-1,1]){if(a.kind==="floppy"||a.kind==="round"||a.kind==="mane")ell(c,cx+s*83,cy-160,34,44,a.fur,a.dark);else poly(c,[[cx+s*100,cy-175],[cx+s*82,cy-260],[cx+s*28,cy-185]],a.fur,a.dark);}
+ }
+ // Head, face and distinctive markings
+ const hg=c.createRadialGradient(cx-30,cy-155,8,cx,cy-100,140);hg.addColorStop(0,a.light);hg.addColorStop(1,a.fur);ell(c,cx,cy-112,106,100,hg,a.dark);
+ if(["panda","raccoon","red_panda"].includes(p.species)){for(const s of [-1,1]){c.save();c.translate(cx+s*43,cy-125);c.rotate(s*.3);ell(c,0,0,25,37,a.dark);c.restore();}}
+ if(p.species==="tiger"){c.strokeStyle=a.dark;c.lineWidth=9;for(const s of [-1,1])for(let i=0;i<3;i++){c.beginPath();c.moveTo(cx+s*(65+i*7),cy-170+i*27);c.lineTo(cx+s*(42+i*7),cy-145+i*27);c.stroke();}}
+ ell(c,cx,cy-58,58,37,a.light);
+ for(const dx of [-39,39]){ell(c,cx+dx,cy-122,11,15,"#263247");ell(c,cx+dx+3,cy-127,4,5,"#fff");}
+ if(a.kind==="bird")poly(c,[[cx-17,cy-72],[cx+17,cy-72],[cx,cy-38]],"#f2a94d");
+ else{ell(c,cx,cy-57,10,7,a.dark);c.strokeStyle=a.dark;c.lineWidth=3;c.beginPath();c.moveTo(cx,cy-50);c.lineTo(cx,cy-37);c.quadraticCurveTo(cx-12,cy-25,cx-21,cy-37);c.moveTo(cx,cy-37);c.quadraticCurveTo(cx+12,cy-25,cx+21,cy-37);c.stroke();}
+ // Hoodie: shaped garment, sleeves, hood and stitched pocket.
+ if(body?.id==="mint_hoodie"){
+  poly(c,[[cx-90,cy+4],[cx-62,cy-10],[cx+62,cy-10],[cx+90,cy+4],[cx+108,cy+139],[cx+72,cy+154],[cx-72,cy+154],[cx-108,cy+139]],"#65c6aa","#317c70");
+  ell(c,cx,cy+2,43,30,"#4ca88f","#d4fff0");rr(c,cx-36,cy+100,72,30,10);c.fillStyle="#4a9e89";c.fill();c.strokeStyle="#d4fff0";c.lineWidth=3;c.stroke();
+  c.strokeStyle="#d4fff0";c.lineWidth=4;c.beginPath();c.moveTo(cx-18,cy+50);c.lineTo(cx-18,cy+93);c.moveTo(cx+18,cy+50);c.lineTo(cx+18,cy+93);c.stroke();
+ }
+ // Neckwear is a fitted band PLUS a visible draped garment front, never a floating stripe.
+ if(neck){
+  const style=CLOTHES[neck.id]??CLOTHES.blue_collar;
+  rr(c,cx-63,cy-9,126,34,14);c.fillStyle=style.color;c.fill();c.strokeStyle=style.trim;c.lineWidth=5;c.stroke();
+  if(neck.id==="cozy_scarf"){
+   poly(c,[[cx-48,cy+10],[cx+43,cy+10],[cx+34,cy+93],[cx+8,cy+108],[cx-16,cy+84]],style.color,"#75452f");
+   poly(c,[[cx-40,cy+19],[cx+35,cy+19],[cx+31,cy+30],[cx-36,cy+30]],style.trim);
+   for(let i=0;i<4;i++){c.strokeStyle="rgba(255,238,214,.8)";c.lineWidth=3;c.beginPath();c.moveTo(cx-28+i*17,cy+43);c.lineTo(cx-25+i*17,cy+76);c.stroke();}
+   c.fillStyle=style.trim;for(let i=0;i<4;i++)c.fillRect(cx-10+i*7,cy+98,3,13);
+  }else if(neck.id==="rose_bow"){
+   poly(c,[[cx-7,cy+4],[cx-46,cy-15],[cx-42,cy+31]],style.color,style.trim);poly(c,[[cx+7,cy+4],[cx+46,cy-15],[cx+42,cy+31]],style.color,style.trim);ell(c,cx,cy+6,10,10,style.trim);
+  }else{ell(c,cx,cy+7,7,7,style.trim);}
+ }
+ if(head?.id==="star_crown"){poly(c,[[cx-55,cy-194],[cx-40,cy-250],[cx-10,cy-214],[cx+10,cy-262],[cx+32,cy-213],[cx+53,cy-244],[cx+56,cy-194]],"#edc65e","#fff0ae");rr(c,cx-55,cy-200,110,15,7);c.fillStyle="#edc65e";c.fill();c.strokeStyle="#fff0ae";c.lineWidth=4;c.stroke();}
+ c.restore();
 }
-function statBar(ctx, x, y, label, value, color) {
-  ctx.font = "700 17px sans-serif";
-  ctx.fillStyle = "#dce2f2";
-  ctx.fillText(label, x, y);
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#aab5ca";
-  ctx.fillText(value + "%", x + 250, y);
-  ctx.textAlign = "left";
-  rounded(ctx, x, y + 10, 250, 13, 7);
-  ctx.fillStyle = "#30394c";
-  ctx.fill();
-  rounded(ctx, x, y + 10, Math.max(8, 250 * value / 100), 13, 7);
-  ctx.fillStyle = color;
-  ctx.fill();
+function fit(ctx,t,max,size){let n=size;while(n>18){ctx.font="800 "+n+"px sans-serif";if(ctx.measureText(t).width<=max)break;n-=2;}return n;}
+export async function renderPetCard(pet,{motionPhase=0,scale=1}={}){
+ const W=960,H=600,canvas=createCanvas(Math.round(W*scale),Math.round(H*scale)),c=canvas.getContext("2d");c.scale(scale,scale);
+ const a=PET_ART_SPECIES[pet.species]??PET_ART_SPECIES.dog;
+ const bg=c.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#101a2b");bg.addColorStop(.48,"#243b55");bg.addColorStop(1,"#172337");c.fillStyle=bg;c.fillRect(0,0,W,H);
+ const glow=c.createRadialGradient(320,300,20,320,300,360);glow.addColorStop(0,"rgba(126,161,205,.27)");glow.addColorStop(1,"rgba(126,161,205,0)");c.fillStyle=glow;c.fillRect(0,0,W,H);
+ c.save();c.globalAlpha=.06;c.strokeStyle="#dcecff";for(let x=28;x<950;x+=34){c.beginPath();c.moveTo(x,28);c.lineTo(x,572);c.stroke();}for(let y=28;y<580;y+=34){c.beginPath();c.moveTo(28,y);c.lineTo(932,y);c.stroke();}c.restore();
+ rr(c,18,18,924,564,28);c.strokeStyle="rgba(220,235,255,.18)";c.lineWidth=2;c.stroke();
+ c.fillStyle="#9fbbdf";c.font="700 17px sans-serif";c.fillText("AVERO  /  COMPANION COLLECTION",54,62);
+ c.fillStyle="#fff";c.font="800 "+fit(c,String(pet.name),410,39)+"px sans-serif";c.fillText(String(pet.name).slice(0,24),54,112);
+ c.fillStyle="#a9c1df";c.font="700 15px sans-serif";c.fillText(a.name.toUpperCase()+"  •  LEVEL "+pet.level+"  •  COMPANION",56,143);
+ rr(c,34,168,548,378,24);c.fillStyle="rgba(5,12,24,.25)";c.fill();c.strokeStyle="rgba(255,255,255,.08)";c.stroke();
+ c.save();c.shadowColor="rgba(0,0,0,.4)";c.shadowBlur=34;drawPet(c,pet,302,377,motionPhase);c.restore();
+ rr(c,608,166,316,380,23);c.fillStyle="rgba(7,14,27,.56)";c.fill();c.strokeStyle="rgba(255,255,255,.1)";c.stroke();
+ c.fillStyle="#eaf1ff";c.font="800 21px sans-serif";c.fillText("COMPANION STATUS",634,207);
+ const bar=(y,label,v,color)=>{c.font="700 16px sans-serif";c.fillStyle="#dbe5f5";c.fillText(label,634,y);c.textAlign="right";c.fillStyle="#a9b8ce";c.fillText(Math.round(v)+"%",870,y);c.textAlign="left";rr(c,634,y+12,236,12,6);c.fillStyle="rgba(255,255,255,.09)";c.fill();rr(c,634,y+12,236*Math.max(0,Math.min(100,v))/100,12,6);c.fillStyle=color;c.fill();};
+ bar(255,"Hunger",pet.hunger,"#f0b765");bar(322,"Happiness",pet.happiness,"#ec8eaf");bar(389,"Energy",pet.energy,"#72d0b4");
+ c.fillStyle="#b7c8e0";c.font="700 15px sans-serif";c.fillText("EXPERIENCE",634,454);rr(c,634,470,236,11,6);c.fillStyle="rgba(255,255,255,.1)";c.fill();rr(c,634,470,236*Math.max(0,Math.min(1,pet.xp/Math.max(1,pet.level*100))),11,6);c.fillStyle="#a18bff";c.fill();c.fillStyle="#c8d6ea";c.font="600 14px sans-serif";c.fillText(pet.xp+" / "+pet.level*100+" XP",634,510);
+ c.fillStyle="#9fb4d0";c.font="500 13px sans-serif";c.fillText("A little care goes a long way.",54,566);
+ return canvas.toBuffer("image/png");
 }
-function drawPet(ctx, pet, centerX, centerY) {
-  const palette = PALETTES[pet.species] ?? PALETTES.dog;
-  const equipped = Array.isArray(pet.equippedItems) ? pet.equippedItems : [];
-  const itemFor = (slot) => PET_ITEMS.find((item) => item.id === equipped.find((entry) => entry?.slot === slot)?.itemId);
-  const bodyItem = itemFor("body"), neckItem = itemFor("neck") ?? itemFor("collar"), headItem = itemFor("head");
-  // Soft shadow and tail.
-  ctx.fillStyle = "rgba(12,18,30,0.22)";
-  ctx.beginPath(); ctx.ellipse(centerX, centerY + 165, 155, 22, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = palette.dark; ctx.lineWidth = 28; ctx.lineCap = "round";
-  ctx.beginPath();
-  if (pet.species === "cat") {
-    ctx.moveTo(centerX + 102, centerY + 70); ctx.bezierCurveTo(centerX + 220, centerY + 35, centerX + 190, centerY - 80, centerX + 125, centerY - 55);
-  } else {
-    ctx.moveTo(centerX + 105, centerY + 80); ctx.bezierCurveTo(centerX + 190, centerY + 105, centerX + 205, centerY + 20, centerX + 160, centerY + 5);
-  }
-  ctx.stroke();
-  // Body.
-  ctx.fillStyle = palette.fur;
-  ctx.beginPath(); ctx.ellipse(centerX, centerY + 75, 120, 105, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = palette.light;
-  ctx.beginPath(); ctx.ellipse(centerX - 5, centerY + 90, 68, 78, 0, 0, Math.PI * 2); ctx.fill();
-  // Legs and paws.
-  for (const dx of [-70, 55]) {
-    rounded(ctx, centerX + dx, centerY + 105, 45, 80, 18);
-    ctx.fillStyle = palette.fur; ctx.fill();
-    ctx.fillStyle = palette.light;
-    ctx.beginPath(); ctx.ellipse(centerX + dx + 22, centerY + 181, 27, 13, 0, 0, Math.PI * 2); ctx.fill();
-  }
-  // Ears and head.
-  ctx.fillStyle = palette.fur;
-  ctx.beginPath();
-  if (pet.species === "cat") {
-    ctx.moveTo(centerX - 90, centerY - 100); ctx.lineTo(centerX - 75, centerY - 215); ctx.lineTo(centerX - 5, centerY - 135);
-    ctx.moveTo(centerX + 20, centerY - 135); ctx.lineTo(centerX + 90, centerY - 215); ctx.lineTo(centerX + 100, centerY - 95);
-  } else {
-    ctx.ellipse(centerX - 92, centerY - 100, 34, 68, -0.5, 0, Math.PI * 2);
-    ctx.ellipse(centerX + 92, centerY - 100, 34, 68, 0.5, 0, Math.PI * 2);
-  }
-  ctx.fill();
-  if (pet.species === "cat") {
-    ctx.fillStyle = palette.ear;
-    ctx.beginPath();
-    ctx.moveTo(centerX - 76, centerY - 125); ctx.lineTo(centerX - 69, centerY - 188); ctx.lineTo(centerX - 30, centerY - 137);
-    ctx.moveTo(centerX + 42, centerY - 137); ctx.lineTo(centerX + 79, centerY - 188); ctx.lineTo(centerX + 82, centerY - 125);
-    ctx.fill();
-  }
-  ctx.fillStyle = palette.fur;
-  ctx.beginPath(); ctx.ellipse(centerX, centerY - 90, 112, 105, 0, 0, Math.PI * 2); ctx.fill();
-  // Face markings and eyes.
-  ctx.fillStyle = palette.light;
-  ctx.beginPath(); ctx.ellipse(centerX, centerY - 38, 63, 38, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#273044";
-  for (const dx of [-42, 42]) {
-    ctx.beginPath(); ctx.ellipse(centerX + dx, centerY - 102, 9, 13, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(centerX + dx + 2, centerY - 107, 3, 0, Math.PI * 2); ctx.fill(); ctx.fillStyle = "#273044";
-  }
-  ctx.fillStyle = pet.species === "cat" ? "#d88da6" : "#55443d";
-  ctx.beginPath(); ctx.moveTo(centerX - 10, centerY - 52); ctx.quadraticCurveTo(centerX, centerY - 64, centerX + 10, centerY - 52); ctx.quadraticCurveTo(centerX, centerY - 39, centerX - 10, centerY - 52); ctx.fill();
-  ctx.strokeStyle = "#55443d"; ctx.lineWidth = 3; ctx.beginPath();
-  ctx.moveTo(centerX, centerY - 42); ctx.lineTo(centerX, centerY - 30);
-  ctx.moveTo(centerX, centerY - 30); ctx.quadraticCurveTo(centerX - 10, centerY - 20, centerX - 20, centerY - 29);
-  ctx.moveTo(centerX, centerY - 30); ctx.quadraticCurveTo(centerX + 10, centerY - 20, centerX + 20, centerY - 29); ctx.stroke();
-  // Outfit overlays are drawn after the pet so they remain visible.
-  if (bodyItem) {
-    ctx.fillStyle = ITEM_COLORS[bodyItem.id];
-    ctx.beginPath(); ctx.ellipse(centerX, centerY + 65, 92, 63, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "rgba(255,255,255,0.25)";
-    rounded(ctx, centerX - 40, centerY + 35, 80, 18, 9); ctx.fill();
-  }
-  if (neckItem) {
-    ctx.fillStyle = ITEM_COLORS[neckItem.id];
-    ctx.beginPath(); ctx.moveTo(centerX - 55, centerY - 2); ctx.lineTo(centerX + 55, centerY - 2); ctx.lineTo(centerX + 40, centerY + 23); ctx.lineTo(centerX - 40, centerY + 23); ctx.closePath(); ctx.fill();
-    if (neckItem.id === "rose_bow") {
-      ctx.beginPath(); ctx.moveTo(centerX, centerY + 7); ctx.lineTo(centerX - 23, centerY - 6); ctx.lineTo(centerX - 20, centerY + 20); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(centerX, centerY + 7); ctx.lineTo(centerX + 23, centerY - 6); ctx.lineTo(centerX + 20, centerY + 20); ctx.closePath(); ctx.fill();
-    }
-  }
-  if (headItem) {
-    ctx.fillStyle = ITEM_COLORS[headItem.id];
-    rounded(ctx, centerX - 42, centerY - 205, 84, 19, 8); ctx.fill();
-    rounded(ctx, centerX - 26, centerY - 242, 52, 42, 10); ctx.fill();
-    ctx.fillStyle = "#fff1bd"; ctx.beginPath(); ctx.arc(centerX, centerY - 239, 8, 0, Math.PI * 2); ctx.fill();
-  }
-}
-export async function renderPetCard(pet) {
-  const canvas = createCanvas(960, 600);
-  const ctx = canvas.getContext("2d");
-  const bg = ctx.createLinearGradient(0, 0, 960, 600);
-  bg.addColorStop(0, "#19283b"); bg.addColorStop(0.55, "#33415b"); bg.addColorStop(1, "#1c2940");
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, 960, 600);
-  ctx.fillStyle = "rgba(160,190,220,0.08)";
-  for (let i = 0; i < 16; i++) { ctx.beginPath(); ctx.arc((i * 137) % 960, (i * 83) % 470, 20 + (i % 4) * 12, 0, Math.PI * 2); ctx.fill(); }
-  rounded(ctx, 22, 22, 916, 556, 28); ctx.strokeStyle = "rgba(255,255,255,0.14)"; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = "#c5d4eb"; ctx.font = "700 19px sans-serif"; ctx.fillText("AVERO PET CLUB", 58, 68);
-  ctx.fillStyle = "#ffffff"; ctx.font = "800 42px sans-serif"; ctx.fillText(pet.name, 58, 126);
-  ctx.fillStyle = "#aebbd0"; ctx.font = "600 19px sans-serif"; ctx.fillText((pet.species === "cat" ? "CAT" : "DOG") + "  ·  LEVEL " + pet.level, 60, 160);
-  drawPet(ctx, pet, 340, 365);
-  ctx.fillStyle = "#e7edf7"; ctx.font = "700 23px sans-serif"; ctx.fillText("PET STATUS", 650, 200);
-  statBar(ctx, 650, 245, "Hunger", pet.hunger, "#efb96d");
-  statBar(ctx, 650, 315, "Happiness", pet.happiness, "#e88eae");
-  statBar(ctx, 650, 385, "Energy", pet.energy, "#78cdb5");
-  ctx.fillStyle = "#aebbd0"; ctx.font = "600 16px sans-serif";
-  ctx.fillText("XP  " + pet.xp + " / " + pet.level * 100, 650, 460);
-  rounded(ctx, 650, 480, 250, 12, 6); ctx.fillStyle = "#30394c"; ctx.fill();
-  rounded(ctx, 650, 480, Math.max(4, 250 * pet.xp / (pet.level * 100)), 12, 6); ctx.fillStyle = "#9d8aff"; ctx.fill();
-  ctx.fillStyle = "#aebbd0"; ctx.font = "500 15px sans-serif"; ctx.fillText("Needs gently change over time. Visit to care for your pet.", 58, 548);
-  return canvas.toBuffer("image/png");
+export async function renderAnimatedPetCard(pet,{frames=6}={}){
+ const encoder=GIFEncoder(),count=Math.max(4,Math.min(8,frames));
+ for(let i=0;i<count;i++){
+  const png=await renderPetCard(pet,{motionPhase:i/count*Math.PI*2,scale:.5});
+  const image=await loadImage(png),canvas=createCanvas(480,300),c=canvas.getContext("2d");c.drawImage(image,0,0,480,300);
+  c.save();c.globalAlpha=.35+.25*Math.sin(i/count*Math.PI*2);c.fillStyle="#d6e8ff";c.beginPath();c.arc(34+(i*73)%410,24+(i*41)%250,3,0,Math.PI*2);c.fill();c.restore();
+  const data=c.getImageData(0,0,480,300),palette=quantize(data.data,128);encoder.writeFrame(applyPalette(data.data,palette),480,300,{palette,delay:140,repeat:0});
+ }
+ encoder.finish();return Buffer.from(encoder.bytes());
 }
