@@ -123,7 +123,10 @@ export async function handlePetComponent(interaction, prisma) {
           : "Your pet is too tired to play right now. Let it rest."
       : (action === "pet_feed" ? "You fed " : action === "pet_walk" ? "You took " : "You played with ") + result.pet.name + " and earned **" + result.xpGained + " XP**." + (result.levelsGained ? " Level up! Your pet is now level **" + result.pet.level + "**." : "");
     payload = await renderPetDashboard(prisma, interaction.guildId, userId, notice);
-  } else if (action === "pet_rest") {\n    const result = await restPet(prisma, interaction.guildId, userId);\n    payload = await renderPetDashboard(prisma, interaction.guildId, userId, result.ok ? result.pet.name + " had a nice rest and recovered energy." : "Adopt a pet first with /pet adopt.");\n  } else if (action === "pet_tasks") {
+  } else if (action === "pet_rest") {
+    const result = await restPet(prisma, interaction.guildId, userId);
+    payload = await renderPetDashboard(prisma, interaction.guildId, userId, result.ok ? result.pet.name + " had a nice rest and recovered energy." : "Adopt a pet first with /pet adopt.");
+  } else if (action === "pet_tasks") {
     const result = await claimPetTask(prisma, interaction.guildId, userId);
     const notice = result.ok ? "Daily care task complete! You earned **" + result.reward + " coins**."
       : result.reason === "no_pet" ? "Adopt a pet first with /pet adopt."
