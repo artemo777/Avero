@@ -272,7 +272,7 @@ async function makeCaptionedGif(buffer, captionBar, width) {
   }
 }
 
-function getGifDimensions(buffer) {
+export function getGifDimensions(buffer) {
   if (buffer.length < 10 || !/^GIF8[79]a$/.test(buffer.subarray(0, 6).toString("ascii"))) return null;
   const width = buffer.readUInt16LE(6);
   const height = buffer.readUInt16LE(8);
