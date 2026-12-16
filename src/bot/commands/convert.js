@@ -66,7 +66,7 @@ function runFfmpeg(args) {
     child.once("close", (code) => {
       clearTimeout(timer);
       if (code === 0) resolve();
-      else reject(new Error(stderr || "FFmpeg could not process this media."));
+      else reject(new Error("FFmpeg exited with code " + code + (signal ? " (signal " + signal + ")" : "") + ". " + (stderr || "No FFmpeg diagnostic output was captured.")));
     });
   });
 }
@@ -257,7 +257,11 @@ async function makeCaptionedGif(buffer, captionBar, width) {
     ]) {
       await rm(output, { force: true });
       const filter = buildCaptionGifFilter(profile, width, captionBar.height);
-      await runFfmpeg(["-y", "-ignore_loop", "0", "-i", input, "-i", overlay,
+      // Process one source animation cycle only. GIFs with a NETSCAPE loop
+      // count of 0 are infinite; honoring that input loop would make FFmpeg
+      // run forever and can exhaust the container's memory. The output GIF
+      // itself remains infinitely looping.
+      await runFfmpeg(["-y", "-ignore_loop", "1", "-i", input, "-i", overlay,
         "-filter_complex", filter, "-loop", "0", output]);
       lastSize = (await stat(output)).size;
       if (lastSize <= MAX_OUTPUT) return await readFile(output);
