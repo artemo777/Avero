@@ -44,10 +44,11 @@ function drawPet(c,p,cx,cy,phase=0,action="idle"){
  const a=PET_ART_SPECIES[p.species]??PET_ART_SPECIES.dog, eq=Array.isArray(p.equippedItems)?p.equippedItems:[];
  const owned=eq.map(e=>PET_ITEMS.find(i=>i.id===e?.itemId)).filter(Boolean);
  const get=s=>owned.find(i=>i.slot===s), neck=get("neck")??get("collar"), body=get("body"), head=get("head");
- const jumpLift=action==="jump"?Math.max(0,Math.sin(phase*Math.PI*2))*62:0;
+ const jumpLift=action==="jump"?Math.max(0,Math.sin(phase))*62:0;
  const bob=Math.sin(phase)*5;
  c.save();c.translate(0,bob-jumpLift);
- ell(c,cx,cy+164,145,18,"rgba(4,9,18,.3)");
+ const shadowScale=1-jumpLift/110;
+ ell(c,cx,cy+164,145*shadowScale,18*shadowScale,"rgba(4,9,18,.3)");
  // Cape is behind the body.
  if(body?.id==="royal_cape"){poly(c,[[cx-62,cy-5],[cx+62,cy-5],[cx+112,cy+155],[cx+38,cy+130],[cx,cy+150],[cx-38,cy+130],[cx-112,cy+155]],"#7456b8","#d9c8ff");}
  // Wings for fantasy companions.
@@ -143,7 +144,7 @@ export async function renderPetCard(pet,{motionPhase=0,scale=1,action="idle"}={}
   drawSpeechBubble(c,sound);
  }
  if(action==="pet"){
-  const pulse=.9+.15*Math.sin(motionPhase*Math.PI*2);
+  const pulse=.9+.15*Math.sin(motionPhase);
   drawHeart(c,405,286,25*pulse,"#ff8eae");drawHeart(c,455,258,20*(1.15-pulse*.2),"#ffb1c6");drawHeart(c,500,292,16*pulse,"#ff8eae");
  }
  rr(c,608,166,316,380,23);c.fillStyle="rgba(7,14,27,.56)";c.fill();c.strokeStyle="rgba(255,255,255,.1)";c.stroke();
