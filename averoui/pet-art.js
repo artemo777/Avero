@@ -184,13 +184,41 @@ export async function renderPetCard(pet,{motionPhase=0,scale=1,action="idle"}={}
  c.fillStyle="#9fb4d0";c.font="500 13px sans-serif";c.fillText("A little care goes a long way.",54,566);
  return canvas.toBuffer("image/png");
 }
-export async function renderAnimatedPetCard(pet,{frames=8,action="idle"}={}){
- const encoder=GIFEncoder(),count=Math.max(4,Math.min(8,frames));
- for(let i=0;i<count;i++){
-  const png=await renderPetCard(pet,{motionPhase:i/count*Math.PI*2,scale:.5,action});
-  const image=await loadImage(png),canvas=createCanvas(480,300),c=canvas.getContext("2d");c.drawImage(image,0,0,480,300);
-  c.save();c.globalAlpha=.35+.25*Math.sin(i/count*Math.PI*2);c.fillStyle="#d6e8ff";c.beginPath();c.arc(34+(i*73)%410,24+(i*41)%250,3,0,Math.PI*2);c.fill();c.restore();
-  const data=c.getImageData(0,0,480,300),palette=quantize(data.data,128);encoder.writeFrame(applyPalette(data.data,palette),480,300,{palette,delay:140,repeat:0});
+export async function renderAnimatedPetCard(pet,{frames=30,action="idle",fps=30}={}){
+ const profiles=[
+  {width:640,height:400,colors:192,maxBytes:7.5*1024*1024},
+  {width:480,height:300,colors:128,maxBytes:7.5*1024*1024}
+ ];
+ const safeFps=Math.max(10,Math.min(50,Math.round(fps)));
+ const delay=Math.max(20,Math.round((1000/safeFps)/10)*10);
+ for(const profile of profiles){
+  const count=Math.max(4,Math.min(50,Math.round(frames)));
+  const rgbaFrames=[];
+  for(let i=0;i<count;i++){
+   const phase=i/count*Math.PI*2;
+   const png=await renderPetCard(pet,{motionPhase:phase,scale:profile.width/960,action});
+   const image=await loadImage(png),canvas=createCanvas(profile.width,profile.height),c=canvas.getContext("2d");
+   c.drawImage(image,0,0,profile.width,profile.height);
+   // Stable ambient particles drift gently instead of jumping between frames.
+   for(let j=0;j<9;j++){
+    const x=34+(j*97)% (profile.width-60);
+    const y=30+(j*53)% (profile.height-60)+Math.sin(phase+j)*3;
+    c.save();c.globalAlpha=.12+.1*Math.sin(phase+j);c.fillStyle="#e4f0ff";
+    c.beginPath();c.arc(x,y,1.5+(j%3)*.45,0,Math.PI*2);c.fill();c.restore();
+   }
+   rgbaFrames.push(new Uint8Array(c.getImageData(0,0,profile.width,profile.height).data));
+  }
+  // One shared palette keeps fur and background colours stable between frames.
+  const palette=quantize(rgbaFrames[0],profile.colors);
+  const encoder=GIFEncoder();
+  for(let i=0;i<rgbaFrames.length;i++){
+   encoder.writeFrame(applyPalette(rgbaFrames[i],palette),profile.width,profile.height,{
+    palette,delay,repeat:0,transparent:false
+   });
+  }
+  encoder.finish();
+  const output=Buffer.from(encoder.bytes());
+  if(output.length<=profile.maxBytes||profile===profiles[profiles.length-1])return output;
  }
- encoder.finish();return Buffer.from(encoder.bytes());
+ throw new Error("Pet animation could not be encoded.");
 }
