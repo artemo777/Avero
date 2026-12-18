@@ -61,6 +61,49 @@ function drawFurStrokes(c,x,y,side,color){
  for(let i=0;i<4;i++){const yy=y+i*9;c.beginPath();c.moveTo(x+side*72,yy);c.quadraticCurveTo(x+side*88,yy+3,x+side*94,yy-5);c.stroke();}
  c.restore();
 }
+function drawSpeciesDetails(c,p,a,cx,cy){
+ // Species-specific facial markings keep related silhouettes visually distinct.
+ const stroke=(color,width,draw)=>{c.save();c.strokeStyle=color;c.lineWidth=width;c.lineCap="round";draw();c.restore();};
+ if(p.species==="wolf"){
+  poly(c,[[cx-30,cy-65],[cx,cy-42],[cx+30,cy-65],[cx+18,cy-18],[cx,cy-5],[cx-18,cy-18]],a.light);
+  stroke(a.dark,4,()=>{for(const s of [-1,1]){c.beginPath();c.moveTo(cx+s*54,cy-105);c.lineTo(cx+s*72,cy-91);c.stroke();}});
+ }else if(p.species==="fox"||p.species==="red_panda"){
+  poly(c,[[cx-93,cy-172],[cx-52,cy-145],[cx-68,cy-82]],a.light);
+  poly(c,[[cx+93,cy-172],[cx+52,cy-145],[cx+68,cy-82]],a.light);
+  if(p.species==="red_panda"){stroke(a.dark,7,()=>{for(let i=0;i<3;i++){c.beginPath();c.moveTo(cx+126+i*5,cy+35+i*8);c.quadraticCurveTo(cx+173+i*4,cy+42+i*7,cx+177+i*3,cy+12+i*9);c.stroke();}});}
+ }else if(p.species==="raccoon"){
+  poly(c,[[cx-91,cy-143],[cx-26,cy-157],[cx-14,cy-104],[cx-69,cy-91]],a.dark);
+  poly(c,[[cx+91,cy-143],[cx+26,cy-157],[cx+14,cy-104],[cx+69,cy-91]],a.dark);
+  stroke(a.light,4,()=>{c.beginPath();c.moveTo(cx-22,cy-140);c.lineTo(cx+22,cy-140);c.stroke();});
+ }else if(p.species==="panda"){
+  for(const s of [-1,1]){c.save();c.translate(cx+s*42,cy-120);c.rotate(s*.28);ell(c,0,0,24,34,a.dark);c.restore();}
+ }else if(p.species==="tiger"){
+  stroke(a.dark,8,()=>{for(const s of [-1,1])for(let i=0;i<3;i++){c.beginPath();c.moveTo(cx+s*(75+i*5),cy-170+i*25);c.lineTo(cx+s*(48+i*6),cy-145+i*25);c.stroke();}});
+ }else if(p.species==="penguin"){
+  ell(c,cx,cy+72,74,92,"#f8f8f5");
+  poly(c,[[cx-18,cy-67],[cx+18,cy-67],[cx,cy-39]],"#f0a94f");
+ }else if(p.species==="owl"){
+  for(const s of [-1,1]){ell(c,cx+s*40,cy-119,35,39,"rgba(245,224,190,.7)");ell(c,cx+s*40,cy-119,13,17,"#d69a4e");}
+ }else if(p.species==="unicorn"){
+  poly(c,[[cx-15,cy-195],[cx+2,cy-286],[cx+19,cy-195]],"#f5d77d","#fff0ba");
+  stroke("#c9a7df",5,()=>{c.beginPath();c.moveTo(cx-4,cy-257);c.lineTo(cx+8,cy-218);c.stroke();});
+ }else if(p.species==="dragon"){
+  for(const s of [-1,1]){poly(c,[[cx+s*38,cy-177],[cx+s*66,cy-237],[cx+s*88,cy-177]],a.dark,a.light);}
+ }else if(p.species==="phoenix"){
+  for(let i=0;i<3;i++){poly(c,[[cx-45+i*34,cy-198],[cx-25+i*34,cy-250],[cx-5+i*34,cy-198]],i===1?"#ffd16f":"#e96d43","#ffdda0");}
+ }else if(p.species==="deer"){
+  ell(c,cx-37,cy-82,5,5,"#f4e3c9");ell(c,cx+37,cy-82,5,5,"#f4e3c9");
+ }else if(p.species==="axolotl"){
+  for(const s of [-1,1])for(let i=0;i<3;i++){stroke("#e77d9d",6,()=>{c.beginPath();c.moveTo(cx+s*82,cy-142+i*15);c.quadraticCurveTo(cx+s*120,cy-170+i*18,cx+s*127,cy-195+i*20);c.stroke();});}
+ }else if(p.species==="lion"){
+  for(let i=0;i<12;i++){const t=i*Math.PI/6;ell(c,cx+Math.cos(t)*112,cy-110+Math.sin(t)*105,17,25,"#c18a3d");}
+ }else if(p.species==="frog"){
+  ell(c,cx-61,cy-177,17,21,"#fff1c8");ell(c,cx+61,cy-177,17,21,"#fff1c8");
+ }else if(p.species==="winter_gremlin"){
+  poly(c,[[cx-78,cy-167],[cx-116,cy-221],[cx-48,cy-195]],"#d8ead1",a.dark);
+  poly(c,[[cx+78,cy-167],[cx+116,cy-221],[cx+48,cy-195]],"#d8ead1",a.dark);
+ }
+}
 function drawPet(c,p,cx,cy,phase=0,action="idle"){
  const a=PET_ART_SPECIES[p.species]??PET_ART_SPECIES.dog, eq=Array.isArray(p.equippedItems)?p.equippedItems:[];
  const owned=eq.map(e=>PET_ITEMS.find(i=>i.id===e?.itemId)).filter(Boolean);
@@ -105,6 +148,7 @@ function drawPet(c,p,cx,cy,phase=0,action="idle"){
  drawSphere(c,cx,cy-112,106,100,a.fur,a.light,a.dark,"rgba(32,38,51,.24)");
  // Soft cheek and forehead volume gives the face a rounded, sculpted finish.
  drawSphere(c,cx-48,cy-72,34,25,a.light,a.light,a.fur);
+ drawSpeciesDetails(c,p,a,cx,cy);
  drawSphere(c,cx+48,cy-72,34,25,a.light,a.light,a.fur);
  if(["panda","raccoon","red_panda"].includes(p.species)){for(const s of [-1,1]){c.save();c.translate(cx+s*43,cy-125);c.rotate(s*.3);ell(c,0,0,25,37,a.dark);c.restore();}}
  if(p.species==="tiger"){c.strokeStyle=a.dark;c.lineWidth=9;for(const s of [-1,1])for(let i=0;i<3;i++){c.beginPath();c.moveTo(cx+s*(65+i*7),cy-170+i*27);c.lineTo(cx+s*(42+i*7),cy-145+i*27);c.stroke();}}
