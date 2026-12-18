@@ -102,6 +102,27 @@ function drawSpeciesDetails(c,p,a,cx,cy){
  }else if(p.species==="winter_gremlin"){
   poly(c,[[cx-78,cy-167],[cx-116,cy-221],[cx-48,cy-195]],"#d8ead1",a.dark);
   poly(c,[[cx+78,cy-167],[cx+116,cy-221],[cx+48,cy-195]],"#d8ead1",a.dark);
+ }else if(p.species==="cat"){
+  stroke(a.dark,3,()=>{for(const s of [-1,1])for(let i=0;i<2;i++){c.beginPath();c.moveTo(cx+s*50,cy-50+i*10);c.lineTo(cx+s*104,cy-58+i*18);c.stroke();}});
+  ell(c,cx-82,cy-89,7,10,"#d18b83");ell(c,cx+82,cy-89,7,10,"#d18b83");
+ }else if(p.species==="dog"){
+  ell(c,cx-78,cy-92,17,25,"rgba(255,255,255,.22)");ell(c,cx+78,cy-92,17,25,"rgba(255,255,255,.22)");
+ }else if(p.species==="rabbit"){
+  ell(c,cx-47,cy-207,17,61,"#f0c4c6");ell(c,cx+47,cy-207,17,61,"#f0c4c6");
+ }else if(p.species==="bear"){
+  ell(c,cx-83,cy-165,30,31,a.dark);ell(c,cx+83,cy-165,30,31,a.dark);
+  ell(c,cx-83,cy-165,17,18,a.light);ell(c,cx+83,cy-165,17,18,a.light);
+ }else if(p.species==="capybara"){
+  ell(c,cx-52,cy-153,8,7,a.dark);ell(c,cx+52,cy-153,8,7,a.dark);
+  stroke(a.dark,3,()=>{c.beginPath();c.moveTo(cx-22,cy-50);c.quadraticCurveTo(cx,cy-42,cx+22,cy-50);c.stroke();});
+ }else if(p.species==="otter"){
+  ell(c,cx-83,cy-157,20,19,a.dark);ell(c,cx+83,cy-157,20,19,a.dark);
+  ell(c,cx-44,cy-53,8,6,"#fff0d6");ell(c,cx+44,cy-53,8,6,"#fff0d6");
+ }else if(p.species==="turtle"){
+  ell(c,cx-80,cy-93,9,13,"#8acb82");ell(c,cx+80,cy-93,9,13,"#8acb82");
+ }else if(p.species==="gryphon"){
+  poly(c,[[cx-18,cy-68],[cx+18,cy-68],[cx,cy-34]],"#e6b64e",a.dark);
+  for(const s of [-1,1])for(let i=0;i<3;i++){stroke("#f2dfb5",4,()=>{c.beginPath();c.moveTo(cx+s*90,cy-190+i*15);c.lineTo(cx+s*120,cy-174+i*15);c.stroke();});}
  }
 }
 function drawPet(c,p,cx,cy,phase=0,action="idle"){
