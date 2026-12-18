@@ -40,12 +40,13 @@ const CLOTHES={
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r);}
 function ell(c,x,y,rx,ry,fill,stroke=null){c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=6;c.stroke();}}
 function poly(c,p,fill,stroke=null){c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=5;c.stroke();}}
-function drawPet(c,p,cx,cy,phase=0){
+function drawPet(c,p,cx,cy,phase=0,action="idle"){
  const a=PET_ART_SPECIES[p.species]??PET_ART_SPECIES.dog, eq=Array.isArray(p.equippedItems)?p.equippedItems:[];
  const owned=eq.map(e=>PET_ITEMS.find(i=>i.id===e?.itemId)).filter(Boolean);
  const get=s=>owned.find(i=>i.slot===s), neck=get("neck")??get("collar"), body=get("body"), head=get("head");
+ const jumpLift=action==="jump"?Math.max(0,Math.sin(phase*Math.PI*2))*62:0;
  const bob=Math.sin(phase)*5;
- c.save();c.translate(0,bob);
+ c.save();c.translate(0,bob-jumpLift);
  ell(c,cx,cy+164,145,18,"rgba(4,9,18,.3)");
  // Cape is behind the body.
  if(body?.id==="royal_cape"){poly(c,[[cx-62,cy-5],[cx+62,cy-5],[cx+112,cy+155],[cx+38,cy+130],[cx,cy+150],[cx-38,cy+130],[cx-112,cy+155]],"#7456b8","#d9c8ff");}
@@ -73,9 +74,25 @@ function drawPet(c,p,cx,cy,phase=0){
  if(["panda","raccoon","red_panda"].includes(p.species)){for(const s of [-1,1]){c.save();c.translate(cx+s*43,cy-125);c.rotate(s*.3);ell(c,0,0,25,37,a.dark);c.restore();}}
  if(p.species==="tiger"){c.strokeStyle=a.dark;c.lineWidth=9;for(const s of [-1,1])for(let i=0;i<3;i++){c.beginPath();c.moveTo(cx+s*(65+i*7),cy-170+i*27);c.lineTo(cx+s*(42+i*7),cy-145+i*27);c.stroke();}}
  ell(c,cx,cy-58,58,37,a.light);
- for(const dx of [-39,39]){ell(c,cx+dx,cy-122,11,15,"#263247");ell(c,cx+dx+3,cy-127,4,5,"#fff");}
+ for(const dx of [-39,39]){
+  if(action==="pet"){
+   c.strokeStyle="#263247";c.lineWidth=6;c.lineCap="round";c.beginPath();c.moveTo(cx+dx-12,cy-120);c.quadraticCurveTo(cx+dx,cy-134,cx+dx+12,cy-120);c.stroke();
+  }else{
+   const eyeSize=action==="bark"?13:11;
+   ell(c,cx+dx,cy-122,eyeSize,action==="bark"?18:15,"#263247");
+   ell(c,cx+dx+3,cy-127,4,5,"#fff");
+  }
+ }
  if(a.kind==="bird")poly(c,[[cx-17,cy-72],[cx+17,cy-72],[cx,cy-38]],"#f2a94d");
- else{ell(c,cx,cy-57,10,7,a.dark);c.strokeStyle=a.dark;c.lineWidth=3;c.beginPath();c.moveTo(cx,cy-50);c.lineTo(cx,cy-37);c.quadraticCurveTo(cx-12,cy-25,cx-21,cy-37);c.moveTo(cx,cy-37);c.quadraticCurveTo(cx+12,cy-25,cx+21,cy-37);c.stroke();}
+ else{
+  ell(c,cx,cy-57,10,7,a.dark);
+  if(action==="bark"){
+   ell(c,cx,cy-38,15,19,"#542d36");
+   ell(c,cx,cy-29,7,5,"#ef8fa4");
+  }else{
+   c.strokeStyle=a.dark;c.lineWidth=3;c.beginPath();c.moveTo(cx,cy-50);c.lineTo(cx,cy-37);c.quadraticCurveTo(cx-12,cy-25,cx-21,cy-37);c.moveTo(cx,cy-37);c.quadraticCurveTo(cx+12,cy-25,cx+21,cy-37);c.stroke();
+  }
+ }
  // Hoodie: shaped garment, sleeves, hood and stitched pocket.
  if(body?.id==="mint_hoodie"){
   poly(c,[[cx-90,cy+4],[cx-62,cy-10],[cx+62,cy-10],[cx+90,cy+4],[cx+108,cy+139],[cx+72,cy+154],[cx-72,cy+154],[cx-108,cy+139]],"#65c6aa","#317c70");
@@ -98,8 +115,18 @@ function drawPet(c,p,cx,cy,phase=0){
  if(head?.id==="star_crown"){poly(c,[[cx-55,cy-194],[cx-40,cy-250],[cx-10,cy-214],[cx+10,cy-262],[cx+32,cy-213],[cx+53,cy-244],[cx+56,cy-194]],"#edc65e","#fff0ae");rr(c,cx-55,cy-200,110,15,7);c.fillStyle="#edc65e";c.fill();c.strokeStyle="#fff0ae";c.lineWidth=4;c.stroke();}
  c.restore();
 }
+function drawHeart(c,x,y,size,color){
+ c.save();c.translate(x,y);c.scale(size/24,size/24);c.beginPath();c.moveTo(0,9);c.bezierCurveTo(-22,-5,-12,-19,0,-8);c.bezierCurveTo(12,-19,22,-5,0,9);c.closePath();c.fillStyle=color;c.fill();c.restore();
+}
+function drawSpeechBubble(c,text){
+ c.save();
+ rr(c,386,190,158,62,18);c.fillStyle="#fff";c.fill();c.strokeStyle="rgba(28,42,63,.18)";c.lineWidth=2;c.stroke();
+ poly(c,[[410,248],[426,248],[412,266]],"#fff");
+ c.fillStyle="#27344a";c.font="900 "+fit(c,text,132,22)+"px sans-serif";c.textAlign="center";c.fillText(text,465,228);c.textAlign="left";
+ c.restore();
+}
 function fit(ctx,t,max,size){let n=size;while(n>18){ctx.font="800 "+n+"px sans-serif";if(ctx.measureText(t).width<=max)break;n-=2;}return n;}
-export async function renderPetCard(pet,{motionPhase=0,scale=1}={}){
+export async function renderPetCard(pet,{motionPhase=0,scale=1,action="idle"}={}){
  const W=960,H=600,canvas=createCanvas(Math.round(W*scale),Math.round(H*scale)),c=canvas.getContext("2d");c.scale(scale,scale);
  const a=PET_ART_SPECIES[pet.species]??PET_ART_SPECIES.dog;
  const bg=c.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#101a2b");bg.addColorStop(.48,"#243b55");bg.addColorStop(1,"#172337");c.fillStyle=bg;c.fillRect(0,0,W,H);
@@ -110,7 +137,15 @@ export async function renderPetCard(pet,{motionPhase=0,scale=1}={}){
  c.fillStyle="#fff";c.font="800 "+fit(c,String(pet.name),410,39)+"px sans-serif";c.fillText(String(pet.name).slice(0,24),54,112);
  c.fillStyle="#a9c1df";c.font="700 15px sans-serif";c.fillText(a.name.toUpperCase()+"  •  LEVEL "+pet.level+"  •  COMPANION",56,143);
  rr(c,34,168,548,378,24);c.fillStyle="rgba(5,12,24,.25)";c.fill();c.strokeStyle="rgba(255,255,255,.08)";c.stroke();
- c.save();c.shadowColor="rgba(0,0,0,.4)";c.shadowBlur=34;drawPet(c,pet,302,377,motionPhase);c.restore();
+ c.save();c.shadowColor="rgba(0,0,0,.4)";c.shadowBlur=34;drawPet(c,pet,302,377,motionPhase,action);c.restore();
+ if(action==="bark"){
+  const sound=pet.species==="cat"?"MEOW!":["bird","owl","phoenix"].includes(a.kind)?"TWEET!":pet.species==="frog"?"RIBBIT!":["dragon","gryphon"].includes(pet.species)?"ROAR!":"ARF ARF!";
+  drawSpeechBubble(c,sound);
+ }
+ if(action==="pet"){
+  const pulse=.9+.15*Math.sin(motionPhase*Math.PI*2);
+  drawHeart(c,405,286,25*pulse,"#ff8eae");drawHeart(c,455,258,20*(1.15-pulse*.2),"#ffb1c6");drawHeart(c,500,292,16*pulse,"#ff8eae");
+ }
  rr(c,608,166,316,380,23);c.fillStyle="rgba(7,14,27,.56)";c.fill();c.strokeStyle="rgba(255,255,255,.1)";c.stroke();
  c.fillStyle="#eaf1ff";c.font="800 21px sans-serif";c.fillText("COMPANION STATUS",634,207);
  const bar=(y,label,v,color)=>{c.font="700 16px sans-serif";c.fillStyle="#dbe5f5";c.fillText(label,634,y);c.textAlign="right";c.fillStyle="#a9b8ce";c.fillText(Math.round(v)+"%",870,y);c.textAlign="left";rr(c,634,y+12,236,12,6);c.fillStyle="rgba(255,255,255,.09)";c.fill();rr(c,634,y+12,236*Math.max(0,Math.min(100,v))/100,12,6);c.fillStyle=color;c.fill();};
@@ -119,10 +154,10 @@ export async function renderPetCard(pet,{motionPhase=0,scale=1}={}){
  c.fillStyle="#9fb4d0";c.font="500 13px sans-serif";c.fillText("A little care goes a long way.",54,566);
  return canvas.toBuffer("image/png");
 }
-export async function renderAnimatedPetCard(pet,{frames=6}={}){
+export async function renderAnimatedPetCard(pet,{frames=8,action="idle"}={}){
  const encoder=GIFEncoder(),count=Math.max(4,Math.min(8,frames));
  for(let i=0;i<count;i++){
-  const png=await renderPetCard(pet,{motionPhase:i/count*Math.PI*2,scale:.5});
+  const png=await renderPetCard(pet,{motionPhase:i/count*Math.PI*2,scale:.5,action});
   const image=await loadImage(png),canvas=createCanvas(480,300),c=canvas.getContext("2d");c.drawImage(image,0,0,480,300);
   c.save();c.globalAlpha=.35+.25*Math.sin(i/count*Math.PI*2);c.fillStyle="#d6e8ff";c.beginPath();c.arc(34+(i*73)%410,24+(i*41)%250,3,0,Math.PI*2);c.fill();c.restore();
   const data=c.getImageData(0,0,480,300),palette=quantize(data.data,128);encoder.writeFrame(applyPalette(data.data,palette),480,300,{palette,delay:140,repeat:0});
