@@ -12,10 +12,10 @@ const sample = (species) => ({
   ]
 });
 
-test("every adoptable species has matching original artwork and renders a PNG", async () => {
+test("every adoptable species has a renderer profile and produces a PNG", async () => {
   assert.equal(PET_SPECIES.length, 24);
   for (const species of PET_SPECIES) {
-    assert.ok(PET_ART_SPECIES[species.id], "missing artwork for " + species.id);
+    assert.ok(PET_ART_SPECIES[species.id], "missing renderer profile for " + species.id);
     const image = await renderPetCard(sample(species.id));
     assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   }
