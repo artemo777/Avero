@@ -1,4 +1,4 @@
-import { createCanvas, loadImage } from "@napi-rs/canvas";
+import { createCanvas } from "@napi-rs/canvas";
 import * as gifencModule from "gifenc";
 import { PET_ITEMS } from "../src/db/pet-repository.js";
 const gif=gifencModule.default??gifencModule;
@@ -156,7 +156,7 @@ function drawSpeechBubble(c,text){
  c.restore();
 }
 function fit(ctx,t,max,size){let n=size;while(n>18){ctx.font="800 "+n+"px sans-serif";if(ctx.measureText(t).width<=max)break;n-=2;}return n;}
-export async function renderPetCard(pet,{motionPhase=0,scale=1,action="idle"}={}){
+function renderPetCanvas(pet,{motionPhase=0,scale=1,action="idle"}={}){
  const W=960,H=600,canvas=createCanvas(Math.round(W*scale),Math.round(H*scale)),c=canvas.getContext("2d");c.scale(scale,scale);
  const a=PET_ART_SPECIES[pet.species]??PET_ART_SPECIES.dog;
  const bg=c.createLinearGradient(0,0,W,H);bg.addColorStop(0,"#101a2b");bg.addColorStop(.48,"#243b55");bg.addColorStop(1,"#172337");c.fillStyle=bg;c.fillRect(0,0,W,H);
@@ -182,9 +182,12 @@ export async function renderPetCard(pet,{motionPhase=0,scale=1,action="idle"}={}
  bar(255,"Hunger",pet.hunger,"#f0b765");bar(322,"Happiness",pet.happiness,"#ec8eaf");bar(389,"Energy",pet.energy,"#72d0b4");
  c.fillStyle="#b7c8e0";c.font="700 15px sans-serif";c.fillText("EXPERIENCE",634,454);rr(c,634,470,236,11,6);c.fillStyle="rgba(255,255,255,.1)";c.fill();rr(c,634,470,236*Math.max(0,Math.min(1,pet.xp/Math.max(1,pet.level*100))),11,6);c.fillStyle="#a18bff";c.fill();c.fillStyle="#c8d6ea";c.font="600 14px sans-serif";c.fillText(pet.xp+" / "+pet.level*100+" XP",634,510);
  c.fillStyle="#9fb4d0";c.font="500 13px sans-serif";c.fillText("A little care goes a long way.",54,566);
- return canvas.toBuffer("image/png");
+ return canvas;
 }
-export async function renderAnimatedPetCard(pet,{frames=30,action="idle",fps=30}={}){
+export async function renderPetCard(pet,options={}){
+ return renderPetCanvas(pet,options).toBuffer("image/png");
+}
+export async function renderAnimatedPetCard(pet,{frames=50,action="idle",fps=50}={}){
  const profiles=[
   {width:640,height:400,colors:192,maxBytes:7.5*1024*1024},
   {width:480,height:300,colors:128,maxBytes:7.5*1024*1024}
@@ -196,9 +199,8 @@ export async function renderAnimatedPetCard(pet,{frames=30,action="idle",fps=30}
   const rgbaFrames=[];
   for(let i=0;i<count;i++){
    const phase=i/count*Math.PI*2;
-   const png=await renderPetCard(pet,{motionPhase:phase,scale:profile.width/960,action});
-   const image=await loadImage(png),canvas=createCanvas(profile.width,profile.height),c=canvas.getContext("2d");
-   c.drawImage(image,0,0,profile.width,profile.height);
+   const canvas=renderPetCanvas(pet,{motionPhase:phase,scale:profile.width/960,action});
+   const c=canvas.getContext("2d");
    // Stable ambient particles drift gently instead of jumping between frames.
    for(let j=0;j<9;j++){
     const x=34+(j*97)% (profile.width-60);
