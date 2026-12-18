@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderPetCard, renderAnimatedPetCard, PET_ART_SPECIES } from "../averoui/pet-art.js";
+import { renderPetCard, renderAnimatedPetCard, PET_ART_SPECIES, PET_ANIMATION_FPS, PET_ANIMATION_FRAMES } from "../averoui/pet-art.js";
 import { PET_SPECIES } from "../src/db/pet-repository.js";
 
 const sample = (species) => ({
@@ -21,10 +21,18 @@ test("every adoptable species has matching original artwork and renders a PNG", 
   }
 });
 
-test("animated pet preview produces a valid GIF", async () => {
+test("pet animation targets smooth GIF playback within the format limit", () => {
+  assert.equal(PET_ANIMATION_FPS, 50);
+  assert.equal(PET_ANIMATION_FRAMES, 50);
+});
+
+test("animated pet preview produces a valid high-resolution GIF", async () => {
   const image = await renderAnimatedPetCard(sample("dragon"), { frames: 4 });
   assert.equal(image.subarray(0, 6).toString("ascii"), "GIF89a");
+  assert.equal(image.readUInt16LE(6), 640);
+  assert.equal(image.readUInt16LE(8), 400);
   assert.ok(image.length > 10_000);
+  assert.ok(image.length < 8 * 1024 * 1024);
 });
 
 test("pet, jump and bark reactions render distinct animated GIFs", async () => {
