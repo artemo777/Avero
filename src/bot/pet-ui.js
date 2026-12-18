@@ -1,7 +1,7 @@
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, TextDisplayBuilder } from "discord.js";
 import { createGamePanel, gamePayload } from "./game-ui.js";
 import { buyPetItem, claimPetTask, equipPetItem, feedPet, getPet, getPetInventory, PET_ITEMS, playWithPet, restPet } from "../db/pet-repository.js";
-import { renderAnimatedPetCard } from "../../averoui/pet-art.js";
+import { PET_ANIMATION_FPS, PET_ANIMATION_FRAMES, renderAnimatedPetCard } from "../../averoui/pet-art.js";
 
 function id(userId, action, arg = "") {
   return ["avero", userId, action, arg].filter(Boolean).join("|");
@@ -45,7 +45,7 @@ export async function renderPetDashboard(prisma, guildId, userId, notice = "", e
     sections: ["**Getting started**\n/pet adopt · Choose a dog or cat and give it a name.\n/pet shop · Browse accessories."],
     footer: "ONE COMPANION PER MEMBER"
   }));
-  const image = await renderAnimatedPetCard(pet, { frames: 50, fps: 50, action: expression });
+  const image = await renderAnimatedPetCard(pet, { frames: PET_ANIMATION_FRAMES, fps: PET_ANIMATION_FPS, action: expression });
   const filename = "avero-pet.gif";
   const container = new ContainerBuilder().setAccentColor(0x8b7cff);
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
