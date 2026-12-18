@@ -40,25 +40,54 @@ const CLOTHES={
 function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r);}
 function ell(c,x,y,rx,ry,fill,stroke=null){c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=6;c.stroke();}}
 function poly(c,p,fill,stroke=null){c.beginPath();p.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.closePath();c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=5;c.stroke();}}
+function drawSphere(c,x,y,rx,ry,base,light,shadow,stroke=null){
+ const g=c.createRadialGradient(x-rx*.34,y-ry*.42,Math.max(2,rx*.025),x+rx*.08,y+ry*.12,Math.max(rx,ry)*1.28);
+ g.addColorStop(0,light);g.addColorStop(.38,base);g.addColorStop(.76,shadow);g.addColorStop(1,"rgba(12,18,28,.32)");
+ ell(c,x,y,rx,ry,g,stroke);
+ c.save();c.globalAlpha=.19;ell(c,x-rx*.27,y-ry*.36,rx*.34,ry*.16,"#fff");c.restore();
+}
+function drawEye(c,x,y,blink=false){
+ if(blink){c.strokeStyle="#344052";c.lineWidth=5;c.lineCap="round";c.beginPath();c.moveTo(x-10,y);c.quadraticCurveTo(x,y+5,x+10,y);c.stroke();return;}
+ const eye=c.createRadialGradient(x-3,y-5,1,x,y,15);
+ eye.addColorStop(0,"#536176");eye.addColorStop(.3,"#172337");eye.addColorStop(1,"#070d17");
+ ell(c,x,y,10,14,eye);
+ ell(c,x-3,y-5,3.2,4.2,"rgba(255,255,255,.96)");
+ ell(c,x+4,y+4,1.8,2.2,"rgba(255,255,255,.58)");
+}
+function drawFurStrokes(c,x,y,side,color){
+ c.save();c.strokeStyle=color;c.globalAlpha=.2;c.lineWidth=2.2;c.lineCap="round";
+ for(let i=0;i<4;i++){const yy=y+i*9;c.beginPath();c.moveTo(x+side*72,yy);c.quadraticCurveTo(x+side*88,yy+3,x+side*94,yy-5);c.stroke();}
+ c.restore();
+}
 function drawPet(c,p,cx,cy,phase=0,action="idle"){
  const a=PET_ART_SPECIES[p.species]??PET_ART_SPECIES.dog, eq=Array.isArray(p.equippedItems)?p.equippedItems:[];
  const owned=eq.map(e=>PET_ITEMS.find(i=>i.id===e?.itemId)).filter(Boolean);
  const get=s=>owned.find(i=>i.slot===s), neck=get("neck")??get("collar"), body=get("body"), head=get("head");
- const jumpLift=action==="jump"?Math.max(0,Math.sin(phase))*62:0;
- const bob=Math.sin(phase)*5;
- c.save();c.translate(0,bob-jumpLift);
+ const jumpLift=action==="jump"?Math.max(0,Math.sin(phase))*76:0;
+ const bob=Math.sin(phase)*3.5;
+ const breath=1+.012*Math.sin(phase*2);
+ c.save();c.translate(0,bob-jumpLift);c.translate(cx,cy);c.scale(breath,2-breath);c.translate(-cx,-cy);
  const shadowScale=1-jumpLift/110;
- ell(c,cx,cy+164,145*shadowScale,18*shadowScale,"rgba(4,9,18,.3)");
+ const ground=c.createRadialGradient(cx,cy+164,8,cx,cy+164,155);
+ ground.addColorStop(0,"rgba(2,7,15,.34)");ground.addColorStop(1,"rgba(2,7,15,0)");
+ ell(c,cx,cy+164,150*shadowScale,26*shadowScale,ground);
  // Cape is behind the body.
  if(body?.id==="royal_cape"){poly(c,[[cx-62,cy-5],[cx+62,cy-5],[cx+112,cy+155],[cx+38,cy+130],[cx,cy+150],[cx-38,cy+130],[cx-112,cy+155]],"#7456b8","#d9c8ff");}
  // Wings for fantasy companions.
  if(["dragon","bird"].includes(a.kind)){for(const s of [-1,1]){c.save();c.translate(cx+s*70,cy+4);c.scale(s,1);poly(c,[[0,0],[65,-96],[142,-56],[92,10],[45,22]],a.light,a.dark);c.restore();}}
  // Tail
- c.strokeStyle=a.dark;c.lineWidth=26;c.lineCap="round";c.beginPath();c.moveTo(cx+82,cy+80);c.bezierCurveTo(cx+180,cy+100,cx+195,cy+4,cx+140,cy-5);c.stroke();
+ const tail=c.createLinearGradient(cx+82,cy+80,cx+195,cy+4);tail.addColorStop(0,a.dark);tail.addColorStop(.48,a.fur);tail.addColorStop(1,a.light);
+ c.strokeStyle=tail;c.lineWidth=29;c.lineCap="round";c.beginPath();c.moveTo(cx+82,cy+80);c.bezierCurveTo(cx+180,cy+100,cx+195,cy+4,cx+140,cy-5);c.stroke();
+ c.strokeStyle="rgba(255,255,255,.16)";c.lineWidth=5;c.beginPath();c.moveTo(cx+92,cy+69);c.bezierCurveTo(cx+164,cy+75,cx+178,cy+18,cx+146,cy+4);c.stroke();
  // Body and paws
  const g=c.createRadialGradient(cx-38,cy+20,10,cx,cy+80,160);g.addColorStop(0,a.light);g.addColorStop(1,a.fur);
- ell(c,cx,cy+72,112,112,g,a.dark);ell(c,cx-3,cy+90,65,75,a.light);
- for(const dx of [-66,48]){rr(c,cx+dx,cy+105,48,76,20);c.fillStyle=a.fur;c.fill();c.strokeStyle=a.dark;c.lineWidth=5;c.stroke();ell(c,cx+dx+23,cy+180,27,13,a.light);}
+ drawSphere(c,cx,cy+72,112,112,a.fur,a.light,a.dark,"rgba(35,42,55,.2)");
+ drawSphere(c,cx-3,cy+90,65,75,a.light,"#fff4df",a.fur);
+ for(const dx of [-66,48]){
+  const leg=c.createLinearGradient(cx+dx,cy+105,cx+dx+48,cy+180);leg.addColorStop(0,a.light);leg.addColorStop(.42,a.fur);leg.addColorStop(1,a.dark);
+  rr(c,cx+dx,cy+105,48,76,20);c.fillStyle=leg;c.fill();c.strokeStyle="rgba(25,32,43,.22)";c.lineWidth=3;c.stroke();
+  drawSphere(c,cx+dx+23,cy+180,27,13,a.fur,a.light,a.dark);
+ }
  // Species-specific silhouette details.
  if(a.kind==="mane")ell(c,cx,cy-110,137,132,"#b97937","#754a2d");
  if(a.kind==="shell"){ell(c,cx,cy+55,112,86,"#527e53","#2e5e47");c.strokeStyle="#b9d59a";c.lineWidth=5;for(let i=-2;i<=2;i++){c.beginPath();c.moveTo(cx+i*35,cy+8);c.lineTo(cx+i*27,cy+115);c.stroke();}}
@@ -71,24 +100,24 @@ function drawPet(c,p,cx,cy,phase=0,action="idle"){
   for(const s of [-1,1]){if(a.kind==="floppy"||a.kind==="round"||a.kind==="mane")ell(c,cx+s*83,cy-160,34,44,a.fur,a.dark);else poly(c,[[cx+s*100,cy-175],[cx+s*82,cy-260],[cx+s*28,cy-185]],a.fur,a.dark);}
  }
  // Head, face and distinctive markings
- const hg=c.createRadialGradient(cx-30,cy-155,8,cx,cy-100,140);hg.addColorStop(0,a.light);hg.addColorStop(1,a.fur);ell(c,cx,cy-112,106,100,hg,a.dark);
+ drawSphere(c,cx,cy-112,106,100,a.fur,a.light,a.dark,"rgba(32,38,51,.24)");
+ // Soft cheek and forehead volume gives the face a rounded, sculpted finish.
+ drawSphere(c,cx-48,cy-72,34,25,a.light,a.light,a.fur);
+ drawSphere(c,cx+48,cy-72,34,25,a.light,a.light,a.fur);
  if(["panda","raccoon","red_panda"].includes(p.species)){for(const s of [-1,1]){c.save();c.translate(cx+s*43,cy-125);c.rotate(s*.3);ell(c,0,0,25,37,a.dark);c.restore();}}
  if(p.species==="tiger"){c.strokeStyle=a.dark;c.lineWidth=9;for(const s of [-1,1])for(let i=0;i<3;i++){c.beginPath();c.moveTo(cx+s*(65+i*7),cy-170+i*27);c.lineTo(cx+s*(42+i*7),cy-145+i*27);c.stroke();}}
- ell(c,cx,cy-58,58,37,a.light);
- for(const dx of [-39,39]){
-  if(action==="pet"){
-   c.strokeStyle="#263247";c.lineWidth=6;c.lineCap="round";c.beginPath();c.moveTo(cx+dx-12,cy-120);c.quadraticCurveTo(cx+dx,cy-134,cx+dx+12,cy-120);c.stroke();
-  }else{
-   const eyeSize=action==="bark"?13:11;
-   ell(c,cx+dx,cy-122,eyeSize,action==="bark"?18:15,"#263247");
-   ell(c,cx+dx+3,cy-127,4,5,"#fff");
-  }
- }
+ drawSphere(c,cx,cy-58,58,37,a.light,"#fff8ed",a.fur);
+ const blink=action==="pet"||Math.sin(phase*3.1)>.985;
+ for(const dx of [-39,39])drawEye(c,cx+dx,cy-122,blink);
+ // A warm, subtle blush adds expression without flattening the fur shading.
+ c.save();c.globalAlpha=action==="pet"?.42:.2;
+ ell(c,cx-69,cy-75,15,8,"#ef9b91");ell(c,cx+69,cy-75,15,8,"#ef9b91");c.restore();
+ drawFurStrokes(c,cx-8,cy-8,-1,"#fff");drawFurStrokes(c,cx+8,cy-8,1,"#fff");
  if(a.kind==="bird")poly(c,[[cx-17,cy-72],[cx+17,cy-72],[cx,cy-38]],"#f2a94d");
  else{
-  ell(c,cx,cy-57,10,7,a.dark);
+  drawSphere(c,cx,cy-57,10,7,a.dark,a.light,a.dark);
   if(action==="bark"){
-   ell(c,cx,cy-38,15,19,"#542d36");
+   drawSphere(c,cx,cy-38,15,19,"#542d36","#9a5964","#301e2a");
    ell(c,cx,cy-29,7,5,"#ef8fa4");
   }else{
    c.strokeStyle=a.dark;c.lineWidth=3;c.beginPath();c.moveTo(cx,cy-50);c.lineTo(cx,cy-37);c.quadraticCurveTo(cx-12,cy-25,cx-21,cy-37);c.moveTo(cx,cy-37);c.quadraticCurveTo(cx+12,cy-25,cx+21,cy-37);c.stroke();
