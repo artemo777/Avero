@@ -23,6 +23,11 @@ function petButtons(userId) {
       { customId: id(userId, "pet_inventory"), label: "Wardrobe", style: ButtonStyle.Primary },
       { customId: id(userId, "pet_shop"), label: "Style shop", style: ButtonStyle.Secondary },
       { customId: id(userId, "pet_view"), label: "Refresh look", style: ButtonStyle.Secondary }
+    ],
+    [
+      { customId: id(userId, "pet_emote", "pet"), label: "Pet", style: ButtonStyle.Success },
+      { customId: id(userId, "pet_emote", "jump"), label: "Jump", style: ButtonStyle.Primary },
+      { customId: id(userId, "pet_emote", "bark"), label: "Arf arf!", style: ButtonStyle.Secondary }
     ]
   ];
 }
@@ -31,7 +36,7 @@ function statusText(pet) {
   return "**" + pet.name + "** is level **" + pet.level + "** · " + pet.xp + "/" + nextLevelXp + " XP\n" +
     "Hunger **" + pet.hunger + "%** · Happiness **" + pet.happiness + "%** · Energy **" + pet.energy + "%**";
 }
-export async function renderPetDashboard(prisma, guildId, userId, notice = "") {
+export async function renderPetDashboard(prisma, guildId, userId, notice = "", expression = "idle") {
   const pet = await getPet(prisma, guildId, userId);
   if (!pet) return petPayload(createGamePanel({
     title: "Meet your new companion",
@@ -40,7 +45,7 @@ export async function renderPetDashboard(prisma, guildId, userId, notice = "") {
     sections: ["**Getting started**\n/pet adopt · Choose a dog or cat and give it a name.\n/pet shop · Browse accessories."],
     footer: "ONE COMPANION PER MEMBER"
   }));
-  const image = await renderAnimatedPetCard(pet, { frames: 6 });
+  const image = await renderAnimatedPetCard(pet, { frames: 8, action: expression });
   const filename = "avero-pet.gif";
   const container = new ContainerBuilder().setAccentColor(0x8b7cff);
   container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
@@ -112,7 +117,18 @@ export async function handlePetComponent(interaction, prisma) {
   }
   await interaction.deferUpdate();
   let payload;
-  if (action === "pet_view") payload = await renderPetDashboard(prisma, interaction.guildId, userId);
+  if (action === "pet_emote") {
+    const reactions = {
+      pet: "You give your companion some love.",
+      jump: "Look at that jump!",
+      bark: "Your companion has something to say."
+    };
+    if (!Object.hasOwn(reactions, arg)) {
+      payload = await renderPetDashboard(prisma, interaction.guildId, userId, "That reaction isn't available.");
+    } else {
+      payload = await renderPetDashboard(prisma, interaction.guildId, userId, reactions[arg], arg);
+    }
+  } else if (action === "pet_view") payload = await renderPetDashboard(prisma, interaction.guildId, userId);
   else if (action === "pet_feed" || action === "pet_play" || action === "pet_walk") {
     const result = action === "pet_feed"
       ? await feedPet(prisma, interaction.guildId, userId)
