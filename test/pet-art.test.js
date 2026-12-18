@@ -27,6 +27,21 @@ test("animated pet preview produces a valid GIF", async () => {
   assert.ok(image.length > 10_000);
 });
 
+test("pet, jump and bark reactions render distinct animated GIFs", async () => {
+  const pet = sample("dog");
+  const [cuddle, jump, bark] = await Promise.all([
+    renderAnimatedPetCard(pet, { frames: 4, action: "pet" }),
+    renderAnimatedPetCard(pet, { frames: 4, action: "jump" }),
+    renderAnimatedPetCard(pet, { frames: 4, action: "bark" })
+  ]);
+  for (const gif of [cuddle, jump, bark]) {
+    assert.equal(gif.subarray(0, 6).toString("ascii"), "GIF89a");
+    assert.ok(gif.length > 10_000);
+  }
+  assert.notDeepEqual(cuddle, jump);
+  assert.notDeepEqual(jump, bark);
+});
+
 test("layered clothing renders without breaking species art", async () => {
   for (const species of ["dog", "cat", "dragon", "winter_gremlin"]) {
     const image = await renderPetCard(sample(species));
