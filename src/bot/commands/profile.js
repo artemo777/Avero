@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, AttachmentBuilder, ContainerBuilder, MediaGalleryBuilder,
+  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MediaGalleryBuilder,
   MediaGalleryItemBuilder, MessageFlags, ModalBuilder, SectionBuilder, StringSelectMenuBuilder,
   TextDisplayBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder
 } from "discord.js";
@@ -14,6 +14,7 @@ import { TITLE_CATALOG } from "../title-catalog.js";
 import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 import { ACHIEVEMENT_BADGES, syncAchievementBadges } from "../achievement-badges.js";
 import { buildCollectionSetProgress } from "../collection-sets.js";
+import { showRawColorPickerModal, readRawModalValue } from "../discord-new-components.js";
 
 export const PROFILE_ACCENTS = Object.freeze([
   0x8b7cff, 0x42d6c5, 0x65a9ff, 0xff9b70, 0xf078a8, 0xe5c45d, 0x9ba5b4, 0xffffff,
@@ -185,6 +186,12 @@ export async function renderProfilePayload(prisma, guildId, target, viewerId = t
       profileSelect(viewerId, "profile_badges_select", "05 · Badge showcase — choose up to 5", badgeOptions,
         ownedBadges.length ? { minValues: 0, maxValues: Math.min(5, ownedBadges.length) } : { minValues: 1, maxValues: 1, disabled: true })
     );
+    container.addActionRowComponents(new ActionRowBuilder().addComponents(
+      new ButtonBuilder()
+        .setCustomId("avero|" + viewerId + "|profile_accent_custom")
+        .setLabel("Choose custom accent")
+        .setStyle(ButtonStyle.Secondary)
+    ));
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
       "**PROFILE STUDIO** · Changes apply instantly\nChoose an accent, background, owned frame/decor, title, and up to five unlocked achievement badges.\n-# To upload a banner or update your bio, use `/profile-edit` and fill in the **banner** or **bio** option."
     ));
@@ -327,5 +334,43 @@ export async function handleProfileBioModal(interaction, prisma, settings = {}) 
   await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileBio: bio.trim() || null });
   const payload = await renderProfilePayload(prisma, interaction.guildId, interaction.user);
   await interaction.update({ components: payload.components, files: payload.files, attachments: [] });
+  return true;
+}
+
+export async function showProfileAccentModal(interaction, prisma) {
+  const [, ownerId] = interaction.customId.split("|");
+  if (ownerId !== interaction.user.id) {
+    await interaction.reply({ content: "That profile editor belongs to another member.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  const profile = await getMemberProfile(prisma, interaction.guildId, interaction.user.id);
+  await showRawColorPickerModal(interaction, {
+    customId: "avero-profile-accent|" + interaction.user.id,
+    title: "Choose profile accent",
+    label: "Profile accent",
+    description: "Pick any solid RGB color for your profile card.",
+    color: profile?.profileAccentColor ?? PROFILE_ACCENTS[0]
+  });
+  return true;
+}
+
+export async function handleProfileAccentModal(interaction, prisma, settings = {}) {
+  const [, ownerId] = interaction.customId.split("|");
+  if (ownerId !== interaction.user.id) {
+    await interaction.reply({ content: "That profile editor belongs to another member.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (settings.currencyEnabled === false) {
+    await interaction.reply({ content: "Profile customization is paused by this server's admins.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  const value = readRawModalValue(interaction, "accent_color");
+  const color = Number(value);
+  if (!Number.isInteger(color) || color < 0 || color > 0xffffff) {
+    await interaction.reply({ content: "Discord didn't return a valid color. Please open the picker and try again.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileAccentColor: color });
+  await interaction.reply({ content: "Your custom profile accent has been saved. Run /profile to see the updated card.", flags: MessageFlags.Ephemeral });
   return true;
 }
