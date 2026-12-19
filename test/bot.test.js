@@ -80,7 +80,11 @@ function panelText(response) {
   const root = response.components?.[0]?.toJSON?.() ?? response.components?.[0] ?? response;
   const collect = (nodes) => (nodes ?? []).flatMap((raw) => {
     const node = raw?.toJSON?.() ?? raw;
-    const own = node.type === 10 && typeof node.content === "string" ? [node.content] : [];
+    const own = [
+      ...(node.type === 10 && typeof node.content === "string" ? [node.content] : []),
+      ...(typeof node.label === "string" ? [node.label] : []),
+      ...(typeof node.description === "string" ? [node.description] : [])
+    ];
     const nested = [
       ...(Array.isArray(node.components) ? node.components : []),
       ...(Array.isArray(node.items) ? node.items : []),
