@@ -34,12 +34,13 @@ export function buildMediaProcessingArgs(action, media, input, output, options =
     return ["-y", "-i", input, "-frames:v", "1", "-q:v", "5", output];
   }
   if (action === "resize" || action === "grayscale") {
+    if (kind === "audio") throw new TypeError("Audio files support compression only; resize and grayscale require an image, GIF or video.");
     const width = Math.max(32, Math.min(2048, Number(options.width) || 1024));
     const height = options.height ? Math.max(32, Math.min(2048, Number(options.height))) : -1;
     const filters = [];
     if (action === "resize") filters.push("scale=" + width + ":" + height + ":flags=lanczos");
     if (action === "grayscale") filters.push("hue=s=0");
-    if (kind === "video") return ["-y", "-i", input, "-t", "60", "-vf", filters.join(","), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "copy", "-movflags", "+faststart", output];
+    if (kind === "video") return ["-y", "-i", input, "-t", "60", "-vf", filters.join(","), "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output];
     if (kind === "gif") return ["-y", "-ignore_loop", "1", "-i", input, "-filter_complex", "[0:v]" + filters.join(",") + ",split[s0][s1];[s0]palettegen[p];[s1][p]paletteuse", "-loop", "0", output];
     return ["-y", "-i", input, "-frames:v", "1", "-vf", filters.join(",") || "null", output];
   }
