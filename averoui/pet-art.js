@@ -126,6 +126,34 @@ function drawSpeciesDetails(c,p,a,cx,cy){
  }
 }
 function drawPet(c,p,cx,cy,phase=0,action="idle"){
+ const artwork=getPetArtwork(p.species);
+ if(artwork){
+  const jumpLift=action==="jump"?Math.max(0,Math.sin(phase))*76:0;
+  const bob=Math.sin(phase)*3.5;
+  const breath=1+.012*Math.sin(phase*2);
+  c.save();
+  c.translate(cx,cy+bob-jumpLift);
+  c.scale(breath,2-breath);
+  const size=330;
+  c.shadowColor="rgba(0,0,0,.32)";
+  c.shadowBlur=22;
+  c.drawImage(artwork,-size/2,-size/2,size,size);
+  c.restore();
+  // Lightweight accessory overlays preserve the existing outfit controls.
+  const eq=Array.isArray(p.equippedItems)?p.equippedItems:[];
+  const owned=eq.map(e=>PET_ITEMS.find(i=>i.id===e?.itemId)).filter(Boolean);
+  const head=owned.find(i=>i.slot==="head");
+  const neck=owned.find(i=>i.slot==="neck"||i.slot==="collar");
+  if(neck){
+   const style=CLOTHES[neck.id]??CLOTHES.blue_collar;
+   c.save();rr(c,cx-51,cy+47,102,25,11);c.fillStyle=style.color;c.fill();
+   c.strokeStyle=style.trim;c.lineWidth=4;c.stroke();c.restore();
+  }
+  if(head?.id==="star_crown"){
+   c.save();poly(c,[[cx-48,cy-107],[cx-35,cy-153],[cx-9,cy-124],[cx+9,cy-164],[cx+31,cy-123],[cx+48,cy-148],[cx+50,cy-107]],"#edc65e","#fff0ae");c.restore();
+  }
+  return;
+ }
  const a=PET_ART_SPECIES[p.species]??PET_ART_SPECIES.dog, eq=Array.isArray(p.equippedItems)?p.equippedItems:[];
  const owned=eq.map(e=>PET_ITEMS.find(i=>i.id===e?.itemId)).filter(Boolean);
  const get=s=>owned.find(i=>i.slot===s), neck=get("neck")??get("collar"), body=get("body"), head=get("head");
