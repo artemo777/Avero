@@ -38,11 +38,11 @@ function fakePrisma({ count, config = null }) {
         createMany: async ({ data }) => {
           if (!award) award = { id: "award-1", ...data[0], status: "pending", attempts: 0 };
           return { count: 1 };
-        },
-        findMany: async () => award?.status === "pending" ? [award] : []
+        }
       }
     }),
     memberMessageMilestoneAward: {
+      findMany: async () => award?.status === "pending" ? [award] : [],
       updateMany: async ({ data }) => {
         if (!award || award.status === "sent" || award.status === "sending") return { count: 0 };
         Object.assign(award, data);

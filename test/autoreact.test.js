@@ -6,7 +6,7 @@ let nextGuildId = 10000000000000000n;
 function makePrisma({ enabled = true, ignoredChannelIds = [], perks = [] } = {}) {
   return {
     autoReactionSetting: {
-      upsert: async () => ({
+      findUnique: async () => ({
         guildId: String(nextGuildId),
         emoji: null,
         enabled,
