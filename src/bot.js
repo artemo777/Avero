@@ -147,6 +147,16 @@ client.on(Events.MessageCreate, async (message) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
+    if (interaction.customId?.startsWith("avero-help|")) {
+      const topic = interaction.customId.split("|")[1];
+      const help = {
+        profile: "**Profile help**\nUse /profile to view your card. Use /profile-edit to update your bio or upload a banner. The profile controls let you change your accent, background, frames, titles and badge showcase.",
+        pet: "**Pet Club help**\nUse /pet to adopt a companion, then use Feed, Play and Rest to care for it. Wardrobe and Style shop let you equip and collect cosmetic accessories.",
+        admin: "**Server setup help**\nUse /setup to check the server, then /config to manage Avero settings. Server configuration requires Manage Server permission."
+      };
+      await interaction.reply({ content: help[topic] ?? "Run /help to browse Avero's command guide.", flags: MessageFlags.Ephemeral });
+      return;
+    }
   if (interaction.isButton() && interaction.customId.startsWith("avero-rep|")) {
     try {
       const action = interaction.customId.split("|")[1];
@@ -246,16 +256,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
         if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
         else await interaction.reply(payload).catch(() => {});
       }
-      return;
-    }
-    if (interaction.customId?.startsWith("avero-help|")) {
-      const topic = interaction.customId.split("|")[1];
-      const help = {
-        profile: "**Profile help**\nUse /profile to view your card. Use /profile-edit to update your bio or upload a banner. The profile controls let you change your accent, background, frames, titles and badge showcase.",
-        pet: "**Pet Club help**\nUse /pet to adopt a companion, then use Feed, Play and Rest to care for it. Wardrobe and Style shop let you equip and collect cosmetic accessories.",
-        admin: "**Server setup help**\nUse /setup to check the server, then /config to manage Avero settings. Server configuration requires Manage Server permission."
-      };
-      await interaction.reply({ content: help[topic] ?? "Run /help to browse Avero's command guide.", flags: MessageFlags.Ephemeral });
       return;
     }
     if (!interaction.customId.startsWith("avero|")) return;
