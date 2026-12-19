@@ -347,8 +347,7 @@ export async function showProfileAccentModal(interaction) {
     customId: "avero-profile-accent|" + interaction.user.id,
     title: "Choose profile accent",
     label: "Profile accent",
-    description: "Pick any solid RGB color for your profile card.",
-    color: PROFILE_ACCENTS[0]
+    description: "Pick any solid RGB color for your profile card."
   });
   return true;
 }
