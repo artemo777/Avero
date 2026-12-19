@@ -123,14 +123,26 @@ export async function handleMemberMessageMilestone(message, prisma) {
           { status: "sending", claimedAt: { lt: new Date(Date.now() - CLAIM_LEASE_MS) } }
         ]
       },
-      orderBy: { createdAt: "asc" },
-      take: PENDING_RETRY_LIMIT
-    });
-    return { count: counter.count, pending };
+    return { count: counter.count };
+  });
+
+  // Keep the write transaction short: fetching retry candidates does not need
+  // to hold SQLite's single writer lock.
+  const pending = await prisma.memberMessageMilestoneAward.findMany({
+    where: {
+      guildId: message.guildId,
+      userId: message.author.id,
+      OR: [
+        { status: "pending" },
+        { status: "sending", claimedAt: { lt: new Date(Date.now() - CLAIM_LEASE_MS) } }
+      ]
+    },
+    orderBy: { createdAt: "asc" },
+    take: PENDING_RETRY_LIMIT
   });
 
   let delivered = 0;
-  for (const award of result.pending) {
+  for (const award of pending) {
     if (await deliverAward(message, prisma, award)) delivered += 1;
   }
   return { count: result.count, delivered };
