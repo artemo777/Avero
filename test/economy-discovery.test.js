@@ -5,7 +5,8 @@ import { helpCommand } from "../src/bot/commands/help.js";
 import { SHOP_ITEMS } from "../src/bot/shop-catalog.js";
 
 function panelText(response) {
-  return response.components[0].toJSON().components
+  const components = response.components[0].toJSON?.().components ?? response.components[0].components;
+  return components
     .filter((component) => component.type === 10)
     .map((component) => component.content)
     .join("\n");
@@ -41,7 +42,11 @@ test("insufficient-funds purchase response points to all main earning commands",
 
 test("help documents free game rules without ranking features", async () => {
   let response;
-  await helpCommand.execute({ reply: async (payload) => { response = payload; } });
+  await helpCommand.execute({
+    id: "interaction-2",
+    token: "token-2",
+    client: { rest: { post: async (_route, { body }) => { response = body.data; } } }
+  });
   const text = panelText(response);
   assert.match(text, /free games/);
   assert.doesNotMatch(text, /\/(?:leaderboard|rank|activity)\b/i);
