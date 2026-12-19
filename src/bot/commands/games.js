@@ -11,6 +11,9 @@ export const gamesCommand = Object.freeze({
       await interaction.reply({ content: "Avero games are available inside a server.", flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.reply(renderGames(interaction.user.id));
+    // Acknowledge immediately so command dispatch and future UI work cannot
+    // consume Discord's short initial-response window.
+    await interaction.deferReply();
+    await interaction.editReply(renderGames(interaction.user.id));
   }
 });
