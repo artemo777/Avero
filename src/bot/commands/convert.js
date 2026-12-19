@@ -301,7 +301,7 @@ async function makeCaptionedVideo(buffer, captionBar, extension) {
     await runFfmpeg(["-y", "-i", input, "-loop", "1", "-i", overlay,
       "-filter_complex", "[0:v]scale=1600:-2:flags=lanczos[clip];[1:v][clip]vstack=inputs=2:shortest=1[v]",
       "-map", "[v]", "-map", "0:a?", "-t", "60", "-c:v", "libx264", "-preset", "veryfast",
-      "-crf", "24", "-c:a", "copy", "-shortest", "-movflags", "+faststart", output]);
+      "-crf", "24", "-c:a", "aac", "-b:a", "128k", "-shortest", "-movflags", "+faststart", output]);
     const size = (await stat(output)).size;
     if (!size || size > MAX_OUTPUT) throw new RangeError("The captioned video exceeds the 8 MiB output limit. Try a shorter or smaller clip.");
     return await readFile(output);
