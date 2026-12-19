@@ -1,6 +1,7 @@
 import { createCanvas } from "@napi-rs/canvas";
 import * as gifencModule from "gifenc";
 import { PET_ITEMS } from "../src/db/pet-repository.js";
+import { getPetArtwork } from "./pet-art-assets.js";
 const gif=gifencModule.default??gifencModule;
 const GIFEncoder=gifencModule.GIFEncoder??gif.GIFEncoder;
 const quantize=gifencModule.quantize??gif.quantize;
