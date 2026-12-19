@@ -114,15 +114,6 @@ export async function handleMemberMessageMilestone(message, prisma) {
       }
     }
 
-    const pending = await tx.memberMessageMilestoneAward.findMany({
-      where: {
-        guildId: message.guildId,
-        userId: message.author.id,
-        OR: [
-          { status: "pending" },
-          { status: "sending", claimedAt: { lt: new Date(Date.now() - CLAIM_LEASE_MS) } }
-        ]
-      },
     return { count: counter.count };
   });
 
