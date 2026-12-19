@@ -73,5 +73,6 @@ export function readRawModalValue(interaction, customId) {
     return undefined;
   };
   return visit(interaction.data?.components) ??
+    visit(interaction.components) ??
     visit(interaction.fields?.fields ? [...interaction.fields.fields.values()] : []);
 }
