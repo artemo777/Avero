@@ -77,11 +77,12 @@ test("ping command uses a compact shared AveroUI Components V2 panel", async () 
 });
 
 function panelText(response) {
-  const collect = (components) => components.flatMap((component) => {
+  const collect = (components) => components.flatMap((raw) => {
+    const component = raw.toJSON?.() ?? raw;
     if (component.type === 10) return [component.content];
     return component.components ? collect(component.components) : [];
   });
-  return collect(response.components[0].toJSON().components).join("\n");
+  return collect(response.components[0].toJSON?.().components ?? response.components[0].components).join("\n");
 }
 
 test("RPS is free to play and rewards wins without wagers", async () => {
@@ -331,9 +332,11 @@ test("games hub uses a compact text-only Components V2 panel with all game contr
 
 test("help command groups the real commands into a compact Components V2 panel", async () => {
   let response;
-  await helpCommand.execute({ deferReply: async () => {},
-      editReply: async (payload) => { response = payload; },
-      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; } });
+  await helpCommand.execute({
+    id: "interaction-1",
+    token: "token-1",
+    client: { rest: { post: async (_route, { body }) => { response = body.data; } } }
+  });
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const text = panelText(response);
   assert.match(text, /Avero commands/);
