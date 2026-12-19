@@ -30,7 +30,7 @@ export function buildMediaProcessingArgs(action, media, input, output, options =
   if (action === "compress") {
     if (kind === "audio") return ["-y", "-i", input, "-vn", "-c:a", "aac", "-b:a", "128k", output];
     if (kind === "video") return ["-y", "-i", input, "-t", "60", "-map", "0:v:0", "-map", "0:a?", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", output];
-    if (kind === "gif") return ["-y", "-ignore_loop", "1", "-i", input, "-vf", "fps=12,scale=800:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer", "-loop", "0", output];
+    if (kind === "gif") return ["-y", "-ignore_loop", "1", "-i", input, "-filter_complex", "[0:v]fps=12,scale=800:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=128:stats_mode=diff[p];[s1][p]paletteuse=dither=bayer", "-loop", "0", output];
     return ["-y", "-i", input, "-frames:v", "1", "-q:v", "5", output];
   }
   if (action === "resize" || action === "grayscale") {
