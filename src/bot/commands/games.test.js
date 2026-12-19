@@ -12,7 +12,8 @@ test("games command opens the quick-play panel in a server", async () => {
   await gamesCommand.execute({
     guildId: "123456789012345678",
     user: { id: "234567890123456789" },
-    reply: async (payload) => { reply = payload; }
+    deferReply: async () => {},
+    editReply: async (payload) => { reply = payload; }
   });
   assert.ok(reply);
   assert.equal(reply.components.length, 1);
