@@ -13,9 +13,14 @@ export async function getAutoReactionSettings(prisma, guildId, { force = false }
   const key = requireGuildId(guildId);
   const cached = settingsCache.get(key);
   if (!force && cached && cached.expiresAt > Date.now()) return cached.value;
-  const settings = await prisma.autoReactionSetting.upsert({
-    where: { guildId: key }, create: { guildId: key }, update: {}
-  });
+  // Reading defaults must not create/write a row for every guild. On SQLite,
+  // an upsert here competes with message receipts and milestone writes.
+  const settings = await prisma.autoReactionSetting.findUnique({ where: { guildId: key } }) ?? {
+    guildId: key,
+    emoji: null,
+    enabled: false,
+    ignoredChannelIds: []
+  };
   return cacheSettings(settings);
 }
 export async function updateAutoReactionSettings(prisma, guildId, input) {
