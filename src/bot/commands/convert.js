@@ -67,7 +67,7 @@ function runFfmpeg(args) {
     child.once("close", (code) => {
       clearTimeout(timer);
       if (code === 0) resolve();
-      else reject(new Error("FFmpeg exited with code " + code + (signal ? " (signal " + signal + ")" : "") + ". " + (stderr || "No FFmpeg diagnostic output was captured.")));
+      else reject(new Error("FFmpeg exited with code " + code + ". " + (stderr || "No FFmpeg diagnostic output was captured.")));
     });
   });
 }
@@ -290,9 +290,40 @@ export function getGifDimensions(buffer) {
   return width > 0 && height > 0 ? { width, height } : null;
 }
 
+async function makeCaptionedVideo(buffer, captionBar, extension) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "avero-video-caption-"));
+  try {
+    const input = path.join(dir, "source" + extension);
+    const overlay = path.join(dir, "caption.png");
+    const output = path.join(dir, "captioned.mp4");
+    await writeFile(input, buffer);
+    await writeFile(overlay, captionBar.buffer);
+    await runFfmpeg(["-y", "-i", input, "-loop", "1", "-i", overlay,
+      "-filter_complex", "[0:v]scale=1600:-2:flags=lanczos[clip];[1:v][clip]vstack=inputs=2:shortest=1[v]",
+      "-map", "[v]", "-map", "0:a?", "-t", "60", "-c:v", "libx264", "-preset", "veryfast",
+      "-crf", "24", "-c:a", "copy", "-shortest", "-movflags", "+faststart", output]);
+    const size = (await stat(output)).size;
+    if (!size || size > MAX_OUTPUT) throw new RangeError("The captioned video exceeds the 8 MiB output limit. Try a shorter or smaller clip.");
+    return await readFile(output);
+  } catch (error) {
+    if (error?.code === "ENOENT") throw new TypeError("Video captions need FFmpeg installed on the Avero server.");
+    throw error;
+  } finally {
+    await rm(dir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 async function addWhiteCaption(attachment, caption) {
   const type = String(attachment?.contentType ?? "").toLowerCase().split(";")[0].trim();
   const name = attachment?.name ?? "";
+  const isVideo = type.startsWith("video/") || /\\.(mp4|mov|webm|mkv|avi|m4v)$/i.test(name);
+  if (isVideo) {
+    const media = classifyMediaAttachment(attachment);
+    const buffer = await downloadAttachment(attachment);
+    const captionBar = await renderCaptionBar(1600, caption);
+    const output = await makeCaptionedVideo(buffer, captionBar, media.extension);
+    return new AttachmentBuilder(output, { name: "avero-caption.mp4" });
+  }
   const buffer = await downloadAttachment(attachment);
   // Trust the file signature as well as Discord's MIME/name metadata. Discord
   // clients and mobile uploads sometimes label GIF attachments inconsistently.
@@ -366,7 +397,7 @@ export const convertCommand = Object.freeze({
     options: [
       { type: 1, name: "gif", description: "Convert an image or the first 12 seconds of a video to a GIF under 8 MiB.", options: [{ type: 11, name: "attachment", description: "Image or video to convert.", required: true }] },
       { type: 1, name: "compress", description: "Compress an image, GIF, video or audio file.", options: [{ type: 11, name: "attachment", description: "Supported image, GIF, video or audio file.", required: true }] },
-      { type: 1, name: "caption", description: "Add a white caption box above an image or animated GIF.", options: [{ type: 11, name: "attachment", description: "Image or animated GIF to caption.", required: true }, { type: 3, name: "text", description: "Caption text.", required: true, max_length: 180 }] },
+      { type: 1, name: "caption", description: "Add a white caption box above an image, GIF or video.", options: [{ type: 11, name: "attachment", description: "Image, animated GIF or video to caption.", required: true }, { type: 3, name: "text", description: "Caption text.", required: true, max_length: 180 }] },
       { type: 1, name: "resize", description: "Resize an image to custom dimensions.", options: [{ type: 11, name: "attachment", description: "Image to resize.", required: true }, { type: 4, name: "width", description: "Output width (32–2048).", required: true, min_value: 32, max_value: 2048 }, { type: 4, name: "height", description: "Optional output height (32–2048).", required: false, min_value: 32, max_value: 2048 }] },
       { type: 1, name: "grayscale", description: "Make an image grayscale.", options: [{ type: 11, name: "attachment", description: "Image to edit.", required: true }] }
     ]
