@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { renderPetCard, renderAnimatedPetCard, PET_ART_SPECIES, PET_ANIMATION_FPS, PET_ANIMATION_FRAMES } from "../averoui/pet-art.js";
 import { PET_SPECIES } from "../src/db/pet-repository.js";
+import { getPetArtwork, clearPetArtworkCache } from "../averoui/pet-art-assets.js";
 
 const sample = (species) => ({
   species, name: "Miso", level: 8, xp: 34, hunger: 82, happiness: 94, energy: 76,
@@ -55,4 +56,13 @@ test("layered clothing renders without breaking species art", async () => {
     const image = await renderPetCard(sample(species));
     assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   }
+});
+
+test("optional artwork loader rejects unknown species and safely falls back when assets are absent", () => {
+  clearPetArtworkCache();
+  assert.equal(getPetArtwork("not-a-pet"), null);
+  // Character PNGs are intentionally optional until the binary asset bundle is
+  // committed; a missing file must leave the existing Canvas renderer usable.
+  assert.equal(getPetArtwork("dog"), null);
+  assert.equal(getPetArtwork("dog"), null);
 });
