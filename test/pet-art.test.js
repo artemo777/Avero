@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { renderPetCard, renderAnimatedPetCard, PET_ART_SPECIES } from "../averoui/pet-art.js";
+import { renderPetCard, renderAnimatedPetCard, PET_ART_SPECIES, PET_ANIMATION_FPS, PET_ANIMATION_FRAMES } from "../averoui/pet-art.js";
 import { PET_SPECIES } from "../src/db/pet-repository.js";
+import { getPetArtwork, clearPetArtworkCache } from "../averoui/pet-art-assets.js";
 
 const sample = (species) => ({
   species, name: "Miso", level: 8, xp: 34, hunger: 82, happiness: 94, energy: 76,
@@ -12,19 +13,42 @@ const sample = (species) => ({
   ]
 });
 
-test("every adoptable species has matching original artwork and renders a PNG", async () => {
+test("every adoptable species has a renderer profile and produces a PNG", async () => {
   assert.equal(PET_SPECIES.length, 24);
   for (const species of PET_SPECIES) {
-    assert.ok(PET_ART_SPECIES[species.id], "missing artwork for " + species.id);
+    assert.ok(PET_ART_SPECIES[species.id], "missing renderer profile for " + species.id);
     const image = await renderPetCard(sample(species.id));
     assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   }
 });
 
-test("animated pet preview produces a valid GIF", async () => {
+test("pet animation targets smooth GIF playback within the format limit", () => {
+  assert.equal(PET_ANIMATION_FPS, 50);
+  assert.equal(PET_ANIMATION_FRAMES, 50);
+});
+
+test("animated pet preview produces a valid high-resolution GIF", async () => {
   const image = await renderAnimatedPetCard(sample("dragon"), { frames: 4 });
   assert.equal(image.subarray(0, 6).toString("ascii"), "GIF89a");
+  assert.equal(image.readUInt16LE(6), 640);
+  assert.equal(image.readUInt16LE(8), 400);
   assert.ok(image.length > 10_000);
+  assert.ok(image.length < 8 * 1024 * 1024);
+});
+
+test("pet, jump and bark reactions render distinct animated GIFs", async () => {
+  const pet = sample("dog");
+  const [cuddle, jump, bark] = await Promise.all([
+    renderAnimatedPetCard(pet, { frames: 4, action: "pet" }),
+    renderAnimatedPetCard(pet, { frames: 4, action: "jump" }),
+    renderAnimatedPetCard(pet, { frames: 4, action: "bark" })
+  ]);
+  for (const gif of [cuddle, jump, bark]) {
+    assert.equal(gif.subarray(0, 6).toString("ascii"), "GIF89a");
+    assert.ok(gif.length > 10_000);
+  }
+  assert.notDeepEqual(cuddle, jump);
+  assert.notDeepEqual(jump, bark);
 });
 
 test("layered clothing renders without breaking species art", async () => {
@@ -32,4 +56,13 @@ test("layered clothing renders without breaking species art", async () => {
     const image = await renderPetCard(sample(species));
     assert.equal(image.subarray(0, 8).toString("hex"), "89504e470d0a1a0a");
   }
+});
+
+test("optional artwork loader rejects unknown species and safely falls back when assets are absent", () => {
+  clearPetArtworkCache();
+  assert.equal(getPetArtwork("not-a-pet"), null);
+  // Character PNGs are intentionally optional until the binary asset bundle is
+  // committed; a missing file must leave the existing Canvas renderer usable.
+  assert.equal(getPetArtwork("dog"), null);
+  assert.equal(getPetArtwork("dog"), null);
 });
