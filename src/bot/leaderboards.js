@@ -167,7 +167,12 @@ export async function renderLeaderboardPage(prisma, category, viewerId, page = 0
     )
   );
   if (typeof brandIconUrl === "string" && /^https:\/\/.+/i.test(brandIconUrl)) {
-    header.setThumbnailAccessory(new ThumbnailBuilder().setURL(brandIconUrl));
+    const thumbnail = new ThumbnailBuilder().setURL(brandIconUrl);
+    // Discord's Dec 17 thumbnail sizing field is not exposed by every
+    // discord.js 14 builder version yet, so preserve it in the serialized data.
+    if (typeof thumbnail.setSize === "function") thumbnail.setSize(3);
+    else thumbnail.data.size = 3; // Medium (fixed square size)
+    header.setThumbnailAccessory(thumbnail);
   }
   container.addSectionComponents(header);
   container.addSeparatorComponents(

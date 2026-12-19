@@ -16,7 +16,7 @@ import { handleAutoResponseMessage } from "./bot/autoresponder/engine.js";
 import { handleMemberMessageMilestone } from "./bot/autoresponder/milestones.js";
 import { registerLiveLeaderboardEvents, startLiveLeaderboards } from "./bot/live-leaderboards.js";
 import { handleAutoresponderPanelButton, handleAutoresponderPanelSelect, handleAutoresponderPanelModal } from "./bot/autoresponder/panel.js";
-import { handleProfileBioModal, showProfileBioModal } from "./bot/commands/profile.js";
+import { handleProfileBioModal, showProfileBioModal, handleProfileAccentModal, showProfileAccentModal } from "./bot/commands/profile.js";
 import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
 import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
@@ -147,6 +147,16 @@ client.on(Events.MessageCreate, async (message) => {
 });
 
 client.on(Events.InteractionCreate, async (interaction) => {
+    if (interaction.customId?.startsWith("avero-help|")) {
+      const topic = interaction.customId.split("|")[1];
+      const help = {
+        profile: "**Profile help**\nUse /profile to view your card. Use /profile-edit to update your bio or upload a banner. The profile controls let you change your accent, background, frames, titles and badge showcase.",
+        pet: "**Pet Club help**\nUse /pet to adopt a companion, then use Feed, Play and Rest to care for it. Wardrobe and Style shop let you equip and collect cosmetic accessories.",
+        admin: "**Server setup help**\nUse /setup to check the server, then /config to manage Avero settings. Server configuration requires Manage Server permission."
+      };
+      await interaction.reply({ content: help[topic] ?? "Run /help to browse Avero's command guide.", flags: MessageFlags.Ephemeral });
+      return;
+    }
   if (interaction.isButton() && interaction.customId.startsWith("avero-rep|")) {
     try {
       const action = interaction.customId.split("|")[1];
@@ -298,6 +308,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await showProfileBioModal(interaction);
         return;
       }
+      if (action === "profile_accent_custom") {
+        await showProfileAccentModal(interaction);
+        return;
+      }
       const acknowledgedInteraction = await acknowledgeComponentUpdate(interaction);
       const prisma = getPrismaClient();
       await guildSettingsWarmup;
@@ -329,6 +343,23 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const payload = { content: error instanceof RangeError || error instanceof TypeError ? error.message : "Avero couldn't save that reputation vote.", flags: MessageFlags.Ephemeral };
       if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
       else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
+      else await interaction.reply(payload).catch(() => {});
+    }
+    return;
+  }
+  if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-profile-accent|")) {
+    try {
+      if (!interaction.guildId) {
+        await interaction.reply({ content: "Profile customization is available inside a server.", flags: MessageFlags.Ephemeral });
+        return;
+      }
+      const prisma = getPrismaClient();
+      const settings = await getGuildSettings(prisma, interaction.guildId);
+      await handleProfileAccentModal(interaction, prisma, settings);
+    } catch (error) {
+      console.error("Profile accent update failed:", error);
+      const payload = { content: "Avero couldn't save your profile accent. Please try again.", flags: MessageFlags.Ephemeral };
+      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;

@@ -77,11 +77,23 @@ test("ping command uses a compact shared AveroUI Components V2 panel", async () 
 });
 
 function panelText(response) {
-  const collect = (components) => components.flatMap((component) => {
-    if (component.type === 10) return [component.content];
-    return component.components ? collect(component.components) : [];
+  const root = response.components?.[0]?.toJSON?.() ?? response.components?.[0] ?? response;
+  const collect = (nodes) => (nodes ?? []).flatMap((raw) => {
+    const node = raw?.toJSON?.() ?? raw;
+    const own = [
+      ...(node.type === 10 && typeof node.content === "string" ? [node.content] : []),
+      ...(typeof node.label === "string" ? [node.label] : []),
+      ...(typeof node.description === "string" ? [node.description] : [])
+    ];
+    const nested = [
+      ...(Array.isArray(node.components) ? node.components : []),
+      ...(Array.isArray(node.items) ? node.items : []),
+      ...(Array.isArray(node.groups) ? node.groups : []),
+      ...(node.component ? [node.component] : [])
+    ];
+    return [...own, ...collect(nested)];
   });
-  return collect(response.components[0].toJSON().components).join("\n");
+  return collect(root.components ?? []).join("\n");
 }
 
 test("RPS is free to play and rewards wins without wagers", async () => {
@@ -331,9 +343,11 @@ test("games hub uses a compact text-only Components V2 panel with all game contr
 
 test("help command groups the real commands into a compact Components V2 panel", async () => {
   let response;
-  await helpCommand.execute({ deferReply: async () => {},
-      editReply: async (payload) => { response = payload; },
-      deferReply: async () => {}, editReply: async (payload) => { response = payload; }, reply: async (payload) => { response = payload; } });
+  await helpCommand.execute({
+    id: "interaction-1",
+    token: "token-1",
+    client: { rest: { post: async (_route, { body }) => { response = body.data; } } }
+  });
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const text = panelText(response);
   assert.match(text, /Avero commands/);
