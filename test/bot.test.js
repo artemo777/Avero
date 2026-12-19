@@ -77,12 +77,19 @@ test("ping command uses a compact shared AveroUI Components V2 panel", async () 
 });
 
 function panelText(response) {
-  const collect = (components) => components.flatMap((raw) => {
-    const component = raw.toJSON?.() ?? raw;
-    if (component.type === 10) return [component.content];
-    return component.components ? collect(component.components) : [];
+  const root = response.components?.[0]?.toJSON?.() ?? response.components?.[0] ?? response;
+  const collect = (nodes) => (nodes ?? []).flatMap((raw) => {
+    const node = raw?.toJSON?.() ?? raw;
+    const own = node.type === 10 && typeof node.content === "string" ? [node.content] : [];
+    const nested = [
+      ...(Array.isArray(node.components) ? node.components : []),
+      ...(Array.isArray(node.items) ? node.items : []),
+      ...(Array.isArray(node.groups) ? node.groups : []),
+      ...(node.component ? [node.component] : [])
+    ];
+    return [...own, ...collect(nested)];
   });
-  return collect(response.components[0].toJSON?.().components ?? response.components[0].components).join("\n");
+  return collect(root.components ?? []).join("\n");
 }
 
 test("RPS is free to play and rewards wins without wagers", async () => {
