@@ -27,7 +27,7 @@ export const helpCommand = Object.freeze({
       type: T.CONTAINER,
       accent_color: 0x8b7cff,
       components: [
-        text("-# AVERO / QUICK GUIDE\n# Avero commands\nFind a feature below. Expand a section to see its commands."),
+        text("-# AVERO / QUICK GUIDE\n# Avero commands\nFind a feature below: /collections, free games, profiles, pets, reminders, server tools and Avero AI. Expand a section to see its commands."),
         { type: T.COLLAPSIBLE, items: helpItems },
         {
           type: T.ACTION_ROW,
