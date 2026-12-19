@@ -66,7 +66,7 @@ function runFfmpeg(args) {
     child.once("close", (code) => {
       clearTimeout(timer);
       if (code === 0) resolve();
-      else reject(new Error("FFmpeg exited with code " + code + (signal ? " (signal " + signal + ")" : "") + ". " + (stderr || "No FFmpeg diagnostic output was captured.")));
+      else reject(new Error("FFmpeg exited with code " + code + ". " + (stderr || "No FFmpeg diagnostic output was captured.")));
     });
   });
 }
@@ -387,10 +387,12 @@ export const convertCommand = Object.freeze({
     } catch (error) {
       // Keep the actionable Discord response concise, but never swallow the
       // underlying decoder/FFmpeg/network failure from the server logs.
-      console.error("[Avero convert] Failed during " + stage + " (action=" + action +
+      const expectedInputError = error instanceof TypeError || error instanceof RangeError;
+      const log = expectedInputError ? console.warn : console.error;
+      log("[Avero convert] " + (expectedInputError ? "Rejected input during " : "Failed during ") + stage + " (action=" + action +
         ", attachment=" + (attachment?.name ?? "unknown") +
         ", contentType=" + (attachment?.contentType ?? "unknown") +
-        ", size=" + (attachment?.size ?? "unknown") + "):", error?.stack ?? error);
+        ", size=" + (attachment?.size ?? "unknown") + "):", expectedInputError ? error.message : (error?.stack ?? error));
       const message = error instanceof TypeError || error instanceof RangeError
         ? error.message
         : "Avero couldn't process that file. The error was logged; please try again or ask an admin to check the bot logs.";
