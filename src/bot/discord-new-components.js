@@ -64,7 +64,7 @@ export function readRawModalValue(interaction, customId) {
   const visit = (nodes) => {
     if (!Array.isArray(nodes)) return undefined;
     for (const node of nodes) {
-      if (node?.custom_id === customId && Object.hasOwn(node, "value")) return node.value;
+      if ((node?.custom_id ?? node?.customId) === customId && Object.hasOwn(node, "value")) return node.value;
       const nested = visit(node?.components);
       if (nested !== undefined) return nested;
       const child = visit(node?.component ? [node.component] : []);
