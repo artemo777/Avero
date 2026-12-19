@@ -337,19 +337,18 @@ export async function handleProfileBioModal(interaction, prisma, settings = {}) 
   return true;
 }
 
-export async function showProfileAccentModal(interaction, prisma) {
+export async function showProfileAccentModal(interaction) {
   const [, ownerId] = interaction.customId.split("|");
   if (ownerId !== interaction.user.id) {
     await interaction.reply({ content: "That profile editor belongs to another member.", flags: MessageFlags.Ephemeral });
     return true;
   }
-  const profile = await getMemberProfile(prisma, interaction.guildId, interaction.user.id);
   await showRawColorPickerModal(interaction, {
     customId: "avero-profile-accent|" + interaction.user.id,
     title: "Choose profile accent",
     label: "Profile accent",
     description: "Pick any solid RGB color for your profile card.",
-    color: profile?.profileAccentColor ?? PROFILE_ACCENTS[0]
+    color: PROFILE_ACCENTS[0]
   });
   return true;
 }
