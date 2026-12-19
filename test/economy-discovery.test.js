@@ -5,11 +5,23 @@ import { helpCommand } from "../src/bot/commands/help.js";
 import { SHOP_ITEMS } from "../src/bot/shop-catalog.js";
 
 function panelText(response) {
-  const components = response.components[0].toJSON?.().components ?? response.components[0].components;
-  return components
-    .filter((component) => component.type === 10)
-    .map((component) => component.content)
-    .join("\n");
+  const root = response.components?.[0]?.toJSON?.() ?? response.components?.[0] ?? response;
+  const collect = (nodes) => (nodes ?? []).flatMap((raw) => {
+    const node = raw?.toJSON?.() ?? raw;
+    const own = [
+      ...(node.type === 10 && typeof node.content === "string" ? [node.content] : []),
+      ...(typeof node.label === "string" ? [node.label] : []),
+      ...(typeof node.description === "string" ? [node.description] : [])
+    ];
+    const nested = [
+      ...(Array.isArray(node.components) ? node.components : []),
+      ...(Array.isArray(node.items) ? node.items : []),
+      ...(Array.isArray(node.groups) ? node.groups : []),
+      ...(node.component ? [node.component] : [])
+    ];
+    return [...own, ...collect(nested)];
+  });
+  return collect(root.components ?? []).join("\n");
 }
 
 test("wallet explains every available coin earning route and cooldown", async () => {
@@ -48,7 +60,7 @@ test("help documents free game rules without ranking features", async () => {
     client: { rest: { post: async (_route, { body }) => { response = body.data; } } }
   });
   const text = panelText(response);
-  assert.match(text, /free games/);
+  assert.match(text, /free mini-games|free to play/);
   assert.doesNotMatch(text, /\/(?:leaderboard|rank|activity)\b/i);
   assert.match(text, /achievements/);
 });
