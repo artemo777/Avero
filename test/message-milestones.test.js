@@ -43,6 +43,7 @@ function fakePrisma({ count, config = null }) {
       }
     }),
     memberMessageMilestoneAward: {
+      findMany: async () => award?.status === "pending" ? [award] : [],
       updateMany: async ({ data }) => {
         if (!award || award.status === "sent" || award.status === "sending") return { count: 0 };
         Object.assign(award, data);
