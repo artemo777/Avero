@@ -23,8 +23,15 @@ test("every adoptable species has a renderer profile and produces a PNG", async 
 });
 
 test("pet animation targets smooth GIF playback within the format limit", () => {
-  assert.equal(PET_ANIMATION_FPS, 50);
-  assert.equal(PET_ANIMATION_FRAMES, 50);
+  assert.equal(PET_ANIMATION_FPS, 24);
+  assert.equal(PET_ANIMATION_FRAMES, 24);
+});
+
+test("animated pet rendering yields so the event loop can acknowledge Discord interactions", async () => {
+  let eventLoopYielded = false;
+  setImmediate(() => { eventLoopYielded = true; });
+  await renderAnimatedPetCard(sample("dog"), { frames: 4 });
+  assert.equal(eventLoopYielded, true);
 });
 
 test("animated pet preview produces a valid high-resolution GIF", async () => {

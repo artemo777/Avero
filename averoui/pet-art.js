@@ -7,8 +7,8 @@ const GIFEncoder=gifencModule.GIFEncoder??gif.GIFEncoder;
 const quantize=gifencModule.quantize??gif.quantize;
 const applyPalette=gifencModule.applyPalette??gif.applyPalette;
 
-export const PET_ANIMATION_FPS=50;
-export const PET_ANIMATION_FRAMES=50;
+export const PET_ANIMATION_FPS=24;
+export const PET_ANIMATION_FRAMES=24;
 export const PET_ART_SPECIES=Object.freeze({
  dog:{name:"Dog",fur:"#c98f62",light:"#f5d6aa",dark:"#80543b",kind:"floppy"},
  cat:{name:"Cat",fur:"#8e99b1",light:"#e1e6f2",dark:"#59647b",kind:"point"},
@@ -287,6 +287,7 @@ export async function renderPetCard(pet,options={}){
  return renderPetCanvas(pet,options).toBuffer("image/png");
 }
 export async function renderAnimatedPetCard(pet,{frames=PET_ANIMATION_FRAMES,action="idle",fps=PET_ANIMATION_FPS}={}){
+ const yieldToEventLoop=()=>new Promise(resolve=>setImmediate(resolve));
  const profiles=[
   {width:640,height:400,colors:192,maxBytes:7.5*1024*1024},
   {width:480,height:300,colors:128,maxBytes:7.5*1024*1024},
@@ -309,6 +310,8 @@ export async function renderAnimatedPetCard(pet,{frames=PET_ANIMATION_FRAMES,act
     c.beginPath();c.arc(x,y,1.5+(j%3)*.45,0,Math.PI*2);c.fill();c.restore();
    }
    rgbaFrames.push(new Uint8Array(c.getImageData(0,0,profile.width,profile.height).data));
+   // Canvas drawing is synchronous; yield so Discord can acknowledge incoming interactions.
+   await yieldToEventLoop();
   }
   // One shared palette keeps fur and background colours stable between frames.
   const palette=quantize(rgbaFrames[0],profile.colors);
@@ -317,6 +320,7 @@ export async function renderAnimatedPetCard(pet,{frames=PET_ANIMATION_FRAMES,act
    encoder.writeFrame(applyPalette(rgbaFrames[i],palette),profile.width,profile.height,{
     palette,delay,repeat:0,transparent:false
    });
+   await yieldToEventLoop();
   }
   encoder.finish();
   const output=Buffer.from(encoder.bytes());
