@@ -1,7 +1,7 @@
 import { encryptCreatorToken, decryptCreatorToken } from "./creator-token-crypto.js";
 
 export async function getCreatorDashboard(prisma, guildId, userId) {
-  const [application, videoCount, videosByPlatform, inviteCount, grants, milestones, metrics] = await Promise.all([
+  const [application, videoCount, videosByPlatform, inviteCountRaw, grants, milestones, metrics] = await Promise.all([
     prisma.creatorApplication.findFirst({ where: { guildId, userId, status: "approved" }, orderBy: { reviewedAt: "desc" } }),
     prisma.creatorVideo.count({ where: { guildId, userId } }),
     prisma.creatorVideo.groupBy({ by: ["platform"], where: { guildId, userId }, _count: { _all: true } }),
@@ -17,7 +17,7 @@ export async function getCreatorDashboard(prisma, guildId, userId) {
   return {
     approved: Boolean(application), approvedAt: application?.reviewedAt ?? null,
     videoCount, videosByPlatform: Object.fromEntries(videosByPlatform.map((row) => [row.platform, row._count._all])),
-    inviteCount, views: metrics._sum.viewCount ?? 0n, likes: metrics._sum.likeCount ?? 0, comments: metrics._sum.commentCount ?? 0, shares: metrics._sum.shareCount ?? 0,
+    inviteCount: application?.inviteTrackingOptOut ? 0 : inviteCountRaw, inviteTrackingOptOut: application?.inviteTrackingOptOut ?? false, views: metrics._sum.viewCount ?? 0n, likes: metrics._sum.likeCount ?? 0, comments: metrics._sum.commentCount ?? 0, shares: metrics._sum.shareCount ?? 0,
     rewards: grants, milestones: progress
   };
 }
@@ -29,9 +29,15 @@ export async function getCreatorLeaderboard(prisma, guildId, metric = "videos", 
     const rows = await prisma.creatorVideo.groupBy({ by: ["userId"], where: { guildId, ...(since ? { createdAt: { gte: since } } : {}) }, _sum: { viewCount: true }, orderBy: [{ _sum: { viewCount: "desc" } }, { userId: "asc" }], take });
     return rows.map((row) => ({ userId: row.userId, score: String(row._sum.viewCount ?? 0n) }));
   }
-  const rows = metric === "videos"
-    ? await prisma.creatorVideo.groupBy({ by: ["userId"], where: { guildId, ...(since ? { createdAt: { gte: since } } : {}) }, _count: { _all: true }, orderBy: [{ _count: { userId: "desc" } }, { userId: "asc" }], take })
-    : await prisma.creatorInviteAttribution.groupBy({ by: ["inviterId"], where: { guildId, ...(since ? { joinedAt: { gte: since } } : {}) }, _count: { _all: true }, orderBy: [{ _count: { inviterId: "desc" } }, { inviterId: "asc" }], take });
+  let rows;
+  if (metric === "videos") {
+    rows = await prisma.creatorVideo.groupBy({ by: ["userId"], where: { guildId, ...(since ? { createdAt: { gte: since } } : {}) }, _count: { _all: true }, orderBy: [{ _count: { userId: "desc" } }, { userId: "asc" }], take });
+  } else {
+    const eligible = await prisma.creatorApplication.findMany({ where: { guildId, status: "approved", inviteTrackingOptOut: false }, select: { userId: true } });
+    const creatorIds = eligible.map((row) => row.userId);
+    if (!creatorIds.length) return [];
+    rows = await prisma.creatorInviteAttribution.groupBy({ by: ["inviterId"], where: { guildId, inviterId: { in: creatorIds }, ...(since ? { joinedAt: { gte: since } } : {}) }, _count: { _all: true }, orderBy: [{ _count: { inviterId: "desc" } }, { inviterId: "asc" }], take });
+  }
   return rows.map((row) => ({ userId: metric === "videos" ? row.userId : row.inviterId, score: row._count._all }));
 }
 
@@ -148,5 +154,18 @@ export async function getPendingCreatorRewardRoles(prisma, guildId, userId) {
   return prisma.creatorRewardGrant.findMany({
     where: { guildId, userId, roleGranted: false, roleId: { not: null } },
     orderBy: { grantedAt: "asc" }
+  });
+}
+
+export async function setCreatorInviteTrackingOptOut(prisma, guildId, userId, optOut) {
+  if (typeof optOut !== "boolean") throw new TypeError("Invite tracking preference must be true or false.");
+  return prisma.$transaction(async (tx) => {
+    const application = await tx.creatorApplication.findFirst({ where: { guildId, userId, status: "approved" } });
+    if (!application) return { updated: false, reason: "not_approved" };
+    await tx.creatorApplication.update({ where: { id: application.id }, data: { inviteTrackingOptOut: optOut } });
+    if (optOut) {
+      await tx.creatorInviteAttribution.deleteMany({ where: { guildId, inviterId: userId } });
+    }
+    return { updated: true, inviteTrackingOptOut: optOut };
   });
 }
