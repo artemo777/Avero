@@ -94,3 +94,45 @@ test("OAuth states are single-use and expire safely", async () => {
   assert.equal(consumed.id, "state-1");
   assert.equal(await consumeCreatorOAuthState(prisma, "random-state", new Date("2029-01-01T00:00:00Z")), null);
 });
+
+import { handleCreatorMemberJoin, warmCreatorInviteCache } from "../src/bot/creator-invites.js";
+
+test("invite attribution only records a unique invite usage increase", async () => {
+  let uses = 2;
+  const guild = {
+    id: "guild-invite-test",
+    invites: { fetch: async () => new Map([["code-a", { code: "code-a", uses, inviter: { id: "creator-a" } }]]) }
+  };
+  await warmCreatorInviteCache({ guilds: { cache: new Map([[guild.id, guild]]) } }, { warn() {} });
+  uses = 3;
+  let saved;
+  const result = await handleCreatorMemberJoin({
+    guild, id: "joined-member", user: { bot: false }, joinedAt: new Date()
+  }, {
+    creatorInviteAttribution: { create: async ({ data }) => { saved = data; return data; } }
+  }, { warn() {} });
+  assert.equal(result.attributed, true);
+  assert.equal(saved.inviterId, "creator-a");
+  assert.equal(saved.inviteCode, "code-a");
+});
+
+test("ambiguous invite deltas are not attributed", async () => {
+  let usesA = 4, usesB = 7;
+  const guild = {
+    id: "guild-invite-ambiguous",
+    invites: { fetch: async () => new Map([
+      ["code-a", { code: "code-a", uses: usesA, inviter: { id: "creator-a" } }],
+      ["code-b", { code: "code-b", uses: usesB, inviter: { id: "creator-b" } }]
+    ]) }
+  };
+  await warmCreatorInviteCache({ guilds: { cache: new Map([[guild.id, guild]]) } }, { warn() {} });
+  usesA++;
+  usesB++;
+  let writes = 0;
+  const result = await handleCreatorMemberJoin({
+    guild, id: "joined-member-2", user: { bot: false }
+  }, { creatorInviteAttribution: { create: async () => { writes++; } } }, { warn() {} });
+  assert.equal(result.attributed, false);
+  assert.equal(result.reason, "ambiguous");
+  assert.equal(writes, 0);
+});
