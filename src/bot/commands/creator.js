@@ -4,6 +4,8 @@ import {
   recordCreatorVideo, setCreatorApplicationMessage
 } from "../../db/creator-repository.js";
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
+import { getCreatorDashboard, getCreatorLeaderboard, listCreatorRewardMilestones, saveCreatorRewardMilestone } from "../../db/creator-complete-repository.js";
+import { processCreatorMilestoneRewards } from "../creator-rewards.js";
 
 const PLATFORM_HOSTS = Object.freeze({
   youtube: new Set(["youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"]),
@@ -111,6 +113,24 @@ export const creatorCommand = Object.freeze({
         { type: 3, name: "video_url", description: "Public link to your video.", required: true, max_length: 500 },
         { type: 3, name: "title", description: "Short title for the announcement.", required: true, max_length: 150 },
         { type: 7, name: "showcase_channel", description: "Optional override for the configured creator showcase channel.", required: false, channel_types: [0, 5] }
+      ] },
+      { type: 1, name: "dashboard", description: "View your Creator Boost stats and milestone progress." },
+      { type: 1, name: "leaderboard", description: "Rank creators by submissions or attributed invites.", options: [
+        { type: 3, name: "metric", description: "Choose the leaderboard metric.", required: true, choices: [
+          { name: "Video submissions", value: "videos" }, { name: "Attributed invites", value: "invites" }
+        ] }
+      ] },
+      { type: 1, name: "overview", description: "View Creator Boost statistics for this server." },
+      { type: 1, name: "milestones", description: "List this server's Creator Boost reward milestones." },
+      { type: 1, name: "set-milestone", description: "Create or update a Creator Boost reward milestone.", options: [
+        { type: 3, name: "key", description: "Stable key, e.g. first-10-videos.", required: true, min_length: 2, max_length: 40 },
+        { type: 3, name: "name", description: "Milestone name shown to creators.", required: true, max_length: 80 },
+        { type: 3, name: "metric", description: "What progress counts toward this milestone?", required: true, choices: [
+          { name: "Video submissions", value: "videos" }, { name: "Attributed invites", value: "invites" }
+        ] },
+        { type: 4, name: "threshold", description: "Required number of videos or attributed joins.", required: true, min_value: 1, max_value: 1000000 },
+        { type: 8, name: "role", description: "Optional role to grant when reached.", required: false },
+        { type: 4, name: "coins", description: "Optional Avero coin reward.", required: false, min_value: 0, max_value: 100000 }
       ] }
     ]
   }),
@@ -125,6 +145,69 @@ export const creatorCommand = Object.freeze({
     const creatorSettings = guildSettings.creatorBoostSettings ?? {};
     if (creatorSettings.enabled === false) { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
     const action = interaction.options.getSubcommand();
+    if (action === "dashboard") {
+      await processCreatorMilestoneRewards(interaction.guild, prisma, interaction.user.id);
+      const stats = await getCreatorDashboard(prisma, interaction.guildId, interaction.user.id);
+      const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + count + "**").join(" · ") || "No videos yet";
+      const progress = stats.milestones.map((item) => (item.reached ? "✓ " : "• ") + item.name + " — " + item.current + "/" + item.threshold + " " + item.metric).join("\n") || "No milestones configured by this server.";
+      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "`" + item.milestoneId + "` · " + (item.coins ? item.coins + " coins" : "role reward")).join("\n") : "No rewards earned yet.";
+      const embed = new EmbedBuilder().setColor(0x8b7cff).setTitle("Your Creator Boost dashboard")
+        .setDescription(stats.approved ? "Creator status: **Approved**" : "Creator status: **Not approved yet**")
+        .addFields(
+          { name: "Video submissions", value: "**" + stats.videoCount + "**\n" + platformCounts, inline: true },
+          { name: "Attributed invites", value: "**" + stats.inviteCount + "**", inline: true },
+          { name: "Milestone progress", value: progress.slice(0, 1024) },
+          { name: "Rewards", value: rewardText.slice(0, 1024) }
+        );
+      await interaction.editReply({ embeds: [embed] });
+      return;
+    }
+    if (action === "leaderboard") {
+      const metric = interaction.options.getString("metric");
+      const rows = await getCreatorLeaderboard(prisma, interaction.guildId, metric, 10);
+      const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** <@" + row.userId + "> — " + row.score + (metric === "videos" ? " videos" : " invites")).join("\n") : "No Creator Boost activity has been recorded yet.";
+      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle(metric === "videos" ? "Creator video leaderboard" : "Creator invite leaderboard").setDescription(description)] });
+      return;
+    }
+    if (action === "overview") {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) { await interaction.editReply({ content: "Manage Server is required to view the Creator Boost staff overview." }); return; }
+      const [approved, pending, videos, invites, connections, milestones] = await Promise.all([
+        prisma.creatorApplication.count({ where: { guildId: interaction.guildId, status: "approved" } }),
+        prisma.creatorApplication.count({ where: { guildId: interaction.guildId, status: "pending" } }),
+        prisma.creatorVideo.count({ where: { guildId: interaction.guildId } }),
+        prisma.creatorInviteAttribution.count({ where: { guildId: interaction.guildId } }),
+        prisma.creatorPlatformConnection.count({ where: { guildId: interaction.guildId, enabled: true } }),
+        prisma.creatorRewardMilestone.count({ where: { guildId: interaction.guildId, enabled: true } })
+      ]);
+      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle("Creator Boost · server overview").addFields(
+        { name: "Creators", value: "**" + approved + "** approved\n**" + pending + "** pending", inline: true },
+        { name: "Activity", value: "**" + videos + "** videos\n**" + invites + "** attributed invites", inline: true },
+        { name: "Automation", value: "**" + connections + "** connected accounts\n**" + milestones + "** active milestones", inline: true }
+      )] });
+      return;
+    }
+    if (action === "milestones") {
+      const milestones = await listCreatorRewardMilestones(prisma, interaction.guildId);
+      const description = milestones.length ? milestones.map((item) => "**" + item.name + "** · " + item.threshold + " " + item.metric + " · " + (item.enabled ? "Enabled" : "Paused") + " · " + (item.roleId ? "<@&" + item.roleId + ">" : "") + (item.coins ? " · " + item.coins + " coins" : "")).join("\n") : "No milestones configured. A server manager can create one with /creator set-milestone.";
+      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle("Creator Boost milestones").setDescription(description.slice(0, 4000))] });
+      return;
+    }
+    if (action === "set-milestone") {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) { await interaction.editReply({ content: "Manage Server is required to configure Creator Boost rewards." }); return; }
+      const role = interaction.options.getRole("role");
+      const coins = interaction.options.getInteger("coins") ?? 0;
+      if (!role && coins < 1) { await interaction.editReply({ content: "Choose a reward role, a coin amount, or both." }); return; }
+      if (role && (role.managed || role.id === interaction.guildId || role.position >= interaction.guild.members.me.roles.highest.position)) { await interaction.editReply({ content: "Avero must be able to manage the selected reward role. Move it below Avero's highest role and try again." }); return; }
+      const saved = await saveCreatorRewardMilestone(prisma, interaction.guildId, {
+        key: interaction.options.getString("key").trim().toLowerCase(),
+        name: interaction.options.getString("name").trim(),
+        metric: interaction.options.getString("metric"),
+        threshold: interaction.options.getInteger("threshold"),
+        roleId: role?.id ?? null, coins, enabled: true
+      });
+      await interaction.editReply({ content: "Saved milestone **" + saved.name + "**. It will be awarded once a creator reaches " + saved.threshold + " " + saved.metric + "." });
+      return;
+    }
     const platform = interaction.options.getString("platform");
     if (action === "apply") {
       const profileUrl = interaction.options.getString("profile_url")?.trim();
