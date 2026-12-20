@@ -127,8 +127,14 @@ function drawSpeciesDetails(c,p,a,cx,cy){
  }
 }
 function drawPet(c,p,cx,cy,phase=0,action="idle"){
+ const eq=Array.isArray(p.equippedItems)?p.equippedItems:[];
+ const owned=eq.map(e=>PET_ITEMS.find(i=>i.id===e?.itemId)).filter(Boolean);
  const artwork=getPetArtwork(p.species);
- if(artwork){
+ // The bundled character PNGs are standalone illustrations, not outfit layers.
+ // Use the Canvas character renderer whenever clothing is equipped so every
+ // accessory is drawn in the same coordinate space as the pet body. This keeps
+ // collars, bows, scarves, hoodies, capes and crowns attached across all species.
+ if(artwork&&owned.length===0){
   const jumpLift=action==="jump"?Math.max(0,Math.sin(phase))*76:0;
   const bob=Math.sin(phase)*3.5;
   const breath=1+.012*Math.sin(phase*2);
@@ -141,8 +147,6 @@ function drawPet(c,p,cx,cy,phase=0,action="idle"){
   c.drawImage(artwork,-size/2,-size/2,size,size);
   c.restore();
   // Lightweight accessory overlays preserve the existing outfit controls.
-  const eq=Array.isArray(p.equippedItems)?p.equippedItems:[];
-  const owned=eq.map(e=>PET_ITEMS.find(i=>i.id===e?.itemId)).filter(Boolean);
   const head=owned.find(i=>i.slot==="head");
   const neck=owned.find(i=>i.slot==="neck"||i.slot==="collar");
   if(neck){
