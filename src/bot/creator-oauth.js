@@ -8,7 +8,11 @@ function required(name) {
 }
 
 export function creatorOAuthRedirectUri() {
-  return required("CREATOR_OAUTH_REDIRECT_URI");
+  const value = required("CREATOR_OAUTH_REDIRECT_URI");
+  const url = new URL(value);
+  if (url.protocol !== "https:" && url.hostname !== "localhost") throw new Error("CREATOR_OAUTH_REDIRECT_URI must use HTTPS.");
+  if (url.pathname !== "/creator/oauth/callback") throw new Error("CREATOR_OAUTH_REDIRECT_URI must end with /creator/oauth/callback.");
+  return url.toString();
 }
 
 export function creatorAuthorizationUrl(platform, state) {
@@ -18,6 +22,7 @@ export function creatorAuthorizationUrl(platform, state) {
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     url.search = new URLSearchParams({
       client_id: required("YOUTUBE_CLIENT_ID"),
+      client_secret: required("YOUTUBE_CLIENT_SECRET"),
       redirect_uri: redirectUri,
       response_type: "code",
       scope: "https://www.googleapis.com/auth/youtube.readonly",
@@ -32,6 +37,7 @@ export function creatorAuthorizationUrl(platform, state) {
     const url = new URL("https://www.tiktok.com/v2/auth/authorize/");
     url.search = new URLSearchParams({
       client_key: required("TIKTOK_CLIENT_KEY"),
+      client_secret: required("TIKTOK_CLIENT_SECRET"),
       redirect_uri: redirectUri,
       response_type: "code",
       scope: "user.info.basic,video.list",
