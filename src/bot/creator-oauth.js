@@ -1,4 +1,5 @@
 import { consumeCreatorOAuthState, saveCreatorPlatformConnection } from "../db/creator-complete-repository.js";
+import { assertCreatorTokenEncryptionReady } from "../db/creator-token-crypto.js";
 
 function required(name) {
   const value = process.env[name]?.trim();
@@ -11,6 +12,7 @@ export function creatorOAuthRedirectUri() {
 }
 
 export function creatorAuthorizationUrl(platform, state) {
+  assertCreatorTokenEncryptionReady();
   const redirectUri = creatorOAuthRedirectUri();
   if (platform === "youtube") {
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
