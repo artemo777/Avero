@@ -120,7 +120,7 @@ export const creatorCommand = Object.freeze({
       { type: 1, name: "dashboard", description: "View your Creator Boost stats and milestone progress." },
       { type: 1, name: "leaderboard", description: "Rank creators by submissions or attributed invites.", options: [
         { type: 3, name: "metric", description: "Choose the leaderboard metric.", required: true, choices: [
-          { name: "Video submissions", value: "videos" }, { name: "Attributed invites", value: "invites" }
+          { name: "Video submissions", value: "videos" }, { name: "Attributed invites", value: "invites" }, { name: "Platform views", value: "views" }
         ] }
       ] },
       { type: 1, name: "overview", description: "View Creator Boost statistics for this server." },
@@ -169,6 +169,7 @@ export const creatorCommand = Object.freeze({
         .addFields(
           { name: "Video submissions", value: "**" + stats.videoCount + "**\n" + platformCounts, inline: true },
           { name: "Attributed invites", value: "**" + stats.inviteCount + "**", inline: true },
+          { name: "Platform views", value: "**" + stats.views.toString() + "** views\n" + stats.likes + " likes · " + stats.comments + " comments", inline: true },
           { name: "Milestone progress", value: progress.slice(0, 1024) },
           { name: "Rewards", value: rewardText.slice(0, 1024) }
         );
@@ -178,8 +179,8 @@ export const creatorCommand = Object.freeze({
     if (action === "leaderboard") {
       const metric = interaction.options.getString("metric");
       const rows = await getCreatorLeaderboard(prisma, interaction.guildId, metric, 10);
-      const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** <@" + row.userId + "> — " + row.score + (metric === "videos" ? " videos" : " invites")).join("\n") : "No Creator Boost activity has been recorded yet.";
-      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle(metric === "videos" ? "Creator video leaderboard" : "Creator invite leaderboard").setDescription(description)] });
+      const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** <@" + row.userId + "> — " + row.score + (metric === "videos" ? " videos" : metric === "invites" ? " invites" : " views")).join("\n") : "No Creator Boost activity has been recorded yet.";
+      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle(metric === "videos" ? "Creator video leaderboard" : metric === "invites" ? "Creator invite leaderboard" : "Creator views leaderboard").setDescription(description)] });
       return;
     }
     if (action === "overview") {
