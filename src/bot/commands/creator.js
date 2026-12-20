@@ -1,4 +1,4 @@
-import { EmbedBuilder, MessageFlags } from "discord.js";
+import { EmbedBuilder, MessageFlags, PermissionFlagsBits } from "discord.js";
 
 const PLATFORM_HOSTS = Object.freeze({
   youtube: new Set(["youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"]),
@@ -70,6 +70,10 @@ export const creatorCommand = Object.freeze({
         return;
       }
       const channel = interaction.options.getChannel("applications_channel");
+      if (channel?.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel)) {
+        await interaction.editReply({ content: "Choose a private staff applications channel so your application is not posted publicly." });
+        return;
+      }
       const about = interaction.options.getString("about").trim();
       const embed = creatorEmbed(
         interaction,
