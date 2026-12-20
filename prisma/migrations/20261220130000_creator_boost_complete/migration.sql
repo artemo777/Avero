@@ -53,6 +53,7 @@ CREATE TABLE "CreatorPlatformConnection" (
   "platform" TEXT NOT NULL,
   "externalUserId" TEXT NOT NULL,
   "username" TEXT NOT NULL,
+  "externalPlaylistId" TEXT,
   "accessTokenCiphertext" TEXT NOT NULL,
   "refreshTokenCiphertext" TEXT,
   "tokenExpiresAt" TIMESTAMP(3),
