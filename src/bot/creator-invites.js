@@ -62,6 +62,16 @@ export async function handleCreatorMemberJoin(member, prisma, logger = console) 
     const result = await recordCreatorInviteAttribution(prisma, {
       guildId, userId: member.id, inviterId: match.inviterId, inviteCode: match.code, joinedAt: member.joinedAt ?? new Date()
     });
+    if (result.created) {
+      const latestCreatorState = await prisma.creatorApplication.findFirst({
+        where: { guildId, userId: match.inviterId, status: "approved" },
+        select: { inviteTrackingOptOut: true }
+      });
+      if (!latestCreatorState || latestCreatorState.inviteTrackingOptOut) {
+        await prisma.creatorInviteAttribution.deleteMany({ where: { guildId, userId: member.id, inviterId: match.inviterId } });
+        return { attributed: false, reason: "creator_opted_out" };
+      }
+    }
     return { attributed: result.created, reason: result.reason ?? "matched", inviterId: match.inviterId };
   } finally {
     resolveQueue();
