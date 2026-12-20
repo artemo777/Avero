@@ -107,7 +107,6 @@ export const creatorCommand = Object.freeze({
         ] },
         { type: 3, name: "profile_url", description: "Link to your public creator profile.", required: true, max_length: 500 },
         { type: 3, name: "about", description: "What kind of content do you make?", required: true, max_length: 300 },
-        { type: 7, name: "applications_channel", description: "Optional override for the configured staff application channel.", required: false, channel_types: [0, 5] }
       ] },
       { type: 1, name: "submit", description: "Post a new video in the creator showcase.", options: [
         { type: 3, name: "platform", description: "Where was the video published?", required: true, choices: [
@@ -115,7 +114,6 @@ export const creatorCommand = Object.freeze({
         ] },
         { type: 3, name: "video_url", description: "Public link to your video.", required: true, max_length: 500 },
         { type: 3, name: "title", description: "Short title for the announcement.", required: true, max_length: 150 },
-        { type: 7, name: "showcase_channel", description: "Optional override for the configured creator showcase channel.", required: false, channel_types: [0, 5] }
       ] },
       { type: 1, name: "dashboard", description: "View your Creator Boost stats and milestone progress." },
       { type: 1, name: "leaderboard", description: "Rank creators by submissions or attributed invites.", options: [
@@ -225,8 +223,8 @@ export const creatorCommand = Object.freeze({
         await interaction.editReply({ content: "That profile link doesn't match the selected platform. Use a public HTTPS YouTube or TikTok profile link." });
         return;
       }
-      const channel = interaction.options.getChannel("applications_channel") ?? (creatorSettings.applicationChannelId ? await interaction.guild.channels.fetch(creatorSettings.applicationChannelId).catch(() => null) : null);
-      if (!channel) { await interaction.editReply({ content: "No application channel is configured. Set one in /config → Creator Boost settings, or choose a channel in /creator apply." }); return; }
+      const channel = creatorSettings.applicationChannelId ? await interaction.guild.channels.fetch(creatorSettings.applicationChannelId).catch(() => null) : null;
+      if (!channel) { await interaction.editReply({ content: "No application channel is configured. Ask server staff to set one in /config → Creator Boost." }); return; }
       if (!channel || channel.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) !== false) {
         await interaction.editReply({ content: "Choose a private staff applications channel so your application is not posted publicly." });
         return;
@@ -280,8 +278,8 @@ export const creatorCommand = Object.freeze({
         return;
       }
       const title = interaction.options.getString("title").trim();
-      const channel = interaction.options.getChannel("showcase_channel") ?? (creatorSettings.showcaseChannelId ? await interaction.guild.channels.fetch(creatorSettings.showcaseChannelId).catch(() => null) : null);
-      if (!channel) { await interaction.editReply({ content: "No showcase channel is configured. Set one in /config → Creator Boost settings, or choose a channel in /creator submit." }); return; }
+      const channel = creatorSettings.showcaseChannelId ? await interaction.guild.channels.fetch(creatorSettings.showcaseChannelId).catch(() => null) : null;
+      if (!channel) { await interaction.editReply({ content: "No showcase channel is configured. Ask server staff to set one in /config → Creator Boost." }); return; }
       const embed = creatorEmbed(
         interaction,
         title,
