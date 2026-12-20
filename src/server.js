@@ -15,6 +15,7 @@ try {
 }
 
 const server = createApp({
+  prisma: getPrismaClient(),
   readinessCheck: async () => {
     const prisma = getPrismaClient();
     await prisma.$queryRaw`SELECT 1`;

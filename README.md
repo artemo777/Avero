@@ -17,6 +17,10 @@ Avero brings a virtual economy, interactive games, profile customisation and use
 
 Use slash commands or the `avero` message prefix. Run `/help` in Discord to see what's available.
 
+## Creator Boost
+
+Creator applications, video submissions, creator analytics, leaderboards, invite attribution, configurable milestone rewards, and official YouTube/TikTok upload monitoring. See [Creator Boost setup](docs/creator-boost.md) for permissions, OAuth credentials and deployment requirements.
+
 ## Tech stack
 
 - Node.js 22+

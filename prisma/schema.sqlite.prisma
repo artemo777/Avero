@@ -481,6 +481,7 @@ model CreatorApplication {
   reviewedById         String?
   reviewedAt           DateTime?
   reviewReason         String?
+  inviteTrackingOptOut Boolean  @default(false)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
@@ -497,8 +498,100 @@ model CreatorVideo {
   title     String
   channelId String
   messageId String
+  externalVideoId String?
+  autoDetected Boolean @default(false)
+  viewCount BigInt?
+  likeCount Int?
+  commentCount Int?
+  shareCount Int?
+  metricsUpdatedAt DateTime?
   createdAt DateTime @default(now())
 
   @@unique([guildId, videoUrl])
+  @@unique([guildId, platform, externalVideoId])
   @@index([guildId, userId, createdAt])
 }
+
+model CreatorInviteAttribution {
+  id        String   @id @default(cuid())
+  guildId   String
+  userId    String
+  inviterId String
+  inviteCode String?
+  joinedAt  DateTime @default(now())
+
+  @@unique([guildId, userId])
+  @@index([guildId, inviterId, joinedAt])
+}
+
+model CreatorRewardMilestone {
+  id        String   @id @default(cuid())
+  guildId   String
+  key       String
+  name      String
+  metric    String
+  threshold Int
+  roleId    String?
+  coins     Int      @default(0)
+  enabled   Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([guildId, key])
+  @@index([guildId, enabled])
+}
+
+model CreatorRewardGrant {
+  id          String   @id @default(cuid())
+  guildId     String
+  userId      String
+  milestoneId String
+  metricValue Int
+  roleId      String?
+  coins       Int      @default(0)
+  roleGranted Boolean  @default(false)
+  roleRevoked Boolean  @default(false)
+  coinsReversed Int     @default(0)
+  revokedAt DateTime?
+  revokedById String?
+  grantedAt   DateTime @default(now())
+
+  @@unique([guildId, userId, milestoneId])
+  @@index([guildId, userId, grantedAt])
+}
+
+model CreatorPlatformConnection {
+  id                       String   @id @default(cuid())
+  guildId                  String
+  userId                   String
+  platform                 String
+  externalUserId           String
+  username                 String
+  externalPlaylistId       String?
+  accessTokenCiphertext    String
+  refreshTokenCiphertext   String?
+  tokenExpiresAt           DateTime?
+  scopes                   String?
+  enabled                  Boolean  @default(true)
+  connectedAt              DateTime @default(now())
+  lastCheckedAt            DateTime?
+  lastExternalVideoId      String?
+
+  @@unique([guildId, userId, platform])
+  @@unique([guildId, platform, externalUserId])
+  @@index([guildId, enabled, lastCheckedAt])
+}
+
+model CreatorOAuthState {
+  id        String   @id @default(cuid())
+  state     String   @unique
+  guildId   String
+  userId    String
+  platform  String
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
+

@@ -22,6 +22,9 @@ import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
 import { handlePetComponent } from "./bot/pet-ui.js";
 import { handleCreatorReviewButton } from "./bot/commands/creator.js";
+import { handleCreatorMemberJoin, warmCreatorInviteCache } from "./bot/creator-invites.js";
+import { processCreatorMilestoneRewards } from "./bot/creator-rewards.js";
+import { startCreatorUploadMonitoring } from "./bot/creator-monitor.js";
 import { startCommandReminders } from "./bot/reminders.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
 
@@ -55,6 +58,7 @@ try {
 let serverEmojiRefresh = Promise.resolve();
 let stopLiveLeaderboards = null;
 let stopCommandReminders = null;
+let stopCreatorUploadMonitoring = null;
 let guildSettingsWarmup = Promise.resolve();
 const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
 const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks", "pet"]);
@@ -72,7 +76,7 @@ async function refreshAveroServerEmojis(client) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates, ...(process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true" ? [GatewayIntentBits.GuildMembers] : [])]
 });
 
 client.once(Events.ClientReady, async (readyClient) => {
@@ -91,10 +95,12 @@ client.once(Events.ClientReady, async (readyClient) => {
   guildSettingsWarmup = warmGuildSettingsCache(getPrismaClient(), readyClient.guilds.cache.keys())
     .catch((error) => console.error("Guild settings warm-up failed:", error));
   serverEmojiRefresh = refreshAveroServerEmojis(readyClient);
+  if (process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true") await warmCreatorInviteCache(readyClient, log);
   // Recover persisted voice sessions before attaching live listeners. This
   // prevents startup cleanup from racing a just-joined member's voice event.
   stopLiveLeaderboards = await startLiveLeaderboards(readyClient, getPrismaClient(), log);
   stopCommandReminders = startCommandReminders(readyClient, getPrismaClient(), log);
+  stopCreatorUploadMonitoring = startCreatorUploadMonitoring(readyClient, getPrismaClient(), log);
   registerLiveLeaderboardEvents(readyClient, getPrismaClient(), log);
   await Promise.all([serverEmojiRefresh, guildSettingsWarmup]);
 });
@@ -523,7 +529,18 @@ client.on(Events.InteractionCreate, async (interaction) => {
   }
 });
 
-client.on(Events.GuildCreate, () => { serverEmojiRefresh = refreshAveroServerEmojis(client); });
+client.on(Events.GuildMemberAdd, async (member) => {
+  try {
+    const attribution = await handleCreatorMemberJoin(member, getPrismaClient(), log);
+    if (attribution.attributed) await processCreatorMilestoneRewards(member.guild, getPrismaClient(), attribution.inviterId);
+  } catch (error) {
+    console.error("Creator invite attribution failed:", error);
+  }
+});
+client.on(Events.GuildCreate, () => {
+  serverEmojiRefresh = refreshAveroServerEmojis(client);
+  if (process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true") void warmCreatorInviteCache(client, log);
+});
 client.on(Events.GuildDelete, () => { serverEmojiRefresh = refreshAveroServerEmojis(client); });
 client.on(Events.GuildEmojisUpdate, () => { serverEmojiRefresh = refreshAveroServerEmojis(client); });
 
@@ -536,6 +553,10 @@ const shutdown = async (signal) => {
   if (stopCommandReminders) {
     stopCommandReminders();
     stopCommandReminders = null;
+  }
+  if (stopCreatorUploadMonitoring) {
+    stopCreatorUploadMonitoring();
+    stopCreatorUploadMonitoring = null;
   }
   if (stopLiveLeaderboards) {
     await stopLiveLeaderboards().catch((error) => console.error("Live leaderboard shutdown flush failed:", error));
