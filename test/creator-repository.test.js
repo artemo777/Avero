@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  createCreatorApplication, decideCreatorApplication, isApprovedCreator,
+  createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, isApprovedCreator,
   recordCreatorVideo, setCreatorApplicationMessage
 } from "../src/db/creator-repository.js";
 
@@ -38,6 +38,17 @@ test("existing pending creator applications are returned without creating duplic
   assert.equal(result.created, false);
   assert.equal(result.application, existing);
   assert.equal(created, false);
+});
+
+test("failed creator application delivery removes only pending applications", async () => {
+  let deleteArgs;
+  const prisma = {
+    creatorApplication: {
+      deleteMany: async (args) => { deleteArgs = args; return { count: 1 }; }
+    }
+  };
+  await deletePendingCreatorApplication(prisma, "application-1");
+  assert.deepEqual(deleteArgs.where, { id: "application-1", status: "pending" });
 });
 
 test("creator review changes only pending applications and records the reviewer", async () => {
