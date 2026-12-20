@@ -10,7 +10,7 @@ Creator Boost is server-scoped. The application and manual submission workflow r
 - Keep the private application channel hidden from `@everyone`.
 - Put Avero's highest role above every role configured as a Creator Boost milestone reward.
 
-Invite attribution is deliberately conservative: Avero attributes a join only when exactly one invite's use count increased. If multiple invite counts change, invite access is unavailable, or the invite cannot identify an inviter, the join is left unattributed rather than guessed. Vanity invite joins are not attributed.
+Invite tracking is opt-in at the bot deployment level and can be disabled by each creator with `/creator privacy`. Invite attribution is deliberately conservative: Avero attributes a join only when exactly one invite's use count increased. If multiple invite counts change, invite access is unavailable, or the invite cannot identify an inviter, the join is left unattributed rather than guessed. Vanity invite joins are not attributed.
 
 ## Creator analytics, leaderboard and rewards
 
