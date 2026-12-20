@@ -121,6 +121,9 @@ export const creatorCommand = Object.freeze({
       { type: 1, name: "leaderboard", description: "Rank creators by submissions or attributed invites.", options: [
         { type: 3, name: "metric", description: "Choose the leaderboard metric.", required: true, choices: [
           { name: "Video submissions", value: "videos" }, { name: "Attributed invites", value: "invites" }, { name: "Platform views", value: "views" }
+        ] },
+        { type: 3, name: "period", description: "Choose the time range.", required: false, choices: [
+          { name: "All time", value: "all_time" }, { name: "Last 30 days", value: "30_days" }, { name: "Last 7 days", value: "7_days" }
         ] }
       ] },
       { type: 1, name: "overview", description: "View Creator Boost statistics for this server." },
@@ -164,7 +167,7 @@ export const creatorCommand = Object.freeze({
       const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + count + "**").join(" · ") || "No videos yet";
       const progress = stats.milestones.map((item) => (item.reached ? "✓ " : "• ") + item.name + " — " + item.current + "/" + item.threshold + " " + item.metric).join("\n") || "No milestones configured by this server.";
       const rewardText = stats.rewards.length ? stats.rewards.map((item) => "`" + item.milestoneId + "` · " + (item.coins ? item.coins + " coins" : "role reward")).join("\n") : "No rewards earned yet.";
-      const embed = new EmbedBuilder().setColor(0x8b7cff).setTitle("Your Creator Boost dashboard")
+      const embed = new EmbedBuilder().setColor(0x8b7cff).setTitle("Your Creator Boost dashboard · all time")
         .setDescription(stats.approved ? "Creator status: **Approved**" : "Creator status: **Not approved yet**")
         .addFields(
           { name: "Video submissions", value: "**" + stats.videoCount + "**\n" + platformCounts, inline: true },
@@ -178,9 +181,12 @@ export const creatorCommand = Object.freeze({
     }
     if (action === "leaderboard") {
       const metric = interaction.options.getString("metric");
-      const rows = await getCreatorLeaderboard(prisma, interaction.guildId, metric, 10);
+      const period = interaction.options.getString("period") ?? "all_time";
+      const days = period === "7_days" ? 7 : period === "30_days" ? 30 : null;
+      const since = days ? new Date(Date.now() - days * 24 * 60 * 60 * 1000) : null;
+      const rows = await getCreatorLeaderboard(prisma, interaction.guildId, metric, 10, since);
       const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** <@" + row.userId + "> — " + row.score + (metric === "videos" ? " videos" : metric === "invites" ? " invites" : " views")).join("\n") : "No Creator Boost activity has been recorded yet.";
-      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle(metric === "videos" ? "Creator video leaderboard" : metric === "invites" ? "Creator invite leaderboard" : "Creator views leaderboard").setDescription(description)] });
+      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle(metric === "videos" ? "Creator video leaderboard" : metric === "invites" ? "Creator invite leaderboard" : "Creator views leaderboard").setDescription("Period: **" + (period === "7_days" ? "Last 7 days" : period === "30_days" ? "Last 30 days" : "All time") + "**\\n" + description)] });
       return;
     }
     if (action === "overview") {
