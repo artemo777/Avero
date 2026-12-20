@@ -99,7 +99,7 @@ export async function grantCreatorMilestone(prisma, { guildId, userId, milestone
 }
 
 export async function markCreatorRewardRoleGranted(prisma, guildId, grantId) {
-  return prisma.creatorRewardGrant.updateMany({ where: { id: grantId, guildId, roleGranted: false }, data: { roleGranted: true } });
+  return prisma.creatorRewardGrant.updateMany({ where: { id: grantId, guildId, roleGranted: false, revokedAt: null }, data: { roleGranted: true } });
 }
 
 export async function createCreatorOAuthState(prisma, { state, guildId, userId, platform, expiresAt }) {
@@ -153,7 +153,7 @@ export async function updateCreatorPlatformPoll(prisma, connectionId, { checkedA
 
 export async function getPendingCreatorRewardRoles(prisma, guildId, userId) {
   return prisma.creatorRewardGrant.findMany({
-    where: { guildId, userId, roleGranted: false, roleId: { not: null } },
+    where: { guildId, userId, roleGranted: false, roleId: { not: null }, revokedAt: null },
     orderBy: { grantedAt: "asc" }
   });
 }
@@ -168,5 +168,55 @@ export async function setCreatorInviteTrackingOptOut(prisma, guildId, userId, op
       await tx.creatorInviteAttribution.deleteMany({ where: { guildId, inviterId: userId } });
     }
     return { updated: true, inviteTrackingOptOut: optOut };
+  });
+}
+
+export async function revokeCreatorMilestone(prisma, { guildId, userId, milestoneKey, reviewerId }) {
+  return prisma.$transaction(async (tx) => {
+    const milestone = await tx.creatorRewardMilestone.findUnique({ where: { guildId_key: { guildId, key: milestoneKey } } });
+    if (!milestone) return { revoked: false, reason: "missing_milestone" };
+    const grant = await tx.creatorRewardGrant.findUnique({
+      where: { guildId_userId_milestoneId: { guildId, userId, milestoneId: milestone.id } }
+    });
+    if (!grant) return { revoked: false, reason: "missing_grant" };
+    if (grant.revokedAt) return { revoked: false, reason: "already_revoked", grant };
+    const claimed = await tx.creatorRewardGrant.updateMany({
+      where: { id: grant.id, revokedAt: null },
+      data: { revokedAt: new Date(), revokedById: reviewerId, roleRevoked: !grant.roleId }
+    });
+    if (!claimed.count) return { revoked: false, reason: "already_revoked" };
+    let coinsReversed = 0;
+    if (grant.coins > 0) {
+      const account = await tx.currencyAccount.findUnique({ where: { guildId_userId: { guildId, userId } } });
+      coinsReversed = Math.min(account?.balance ?? 0, grant.coins);
+      if (coinsReversed > 0) {
+        await tx.currencyAccount.update({
+          where: { guildId_userId: { guildId, userId } },
+          data: { balance: { decrement: coinsReversed } }
+        });
+        await tx.currencyTransaction.create({
+          data: { guildId, userId, amount: -coinsReversed, currency: "coins", type: "creator_milestone_reversal" }
+        });
+      }
+    }
+    const updated = await tx.creatorRewardGrant.update({
+      where: { id: grant.id },
+      data: { coinsReversed }
+    });
+    return { revoked: true, grant: updated, coinsReversed, coinsNotRecovered: grant.coins - coinsReversed };
+  });
+}
+
+export async function getPendingCreatorRewardRoleRevocations(prisma, guildId, userId) {
+  return prisma.creatorRewardGrant.findMany({
+    where: { guildId, userId, revokedAt: { not: null }, roleId: { not: null }, roleRevoked: false },
+    orderBy: { revokedAt: "asc" }
+  });
+}
+
+export async function markCreatorRewardRoleRevoked(prisma, guildId, grantId) {
+  return prisma.creatorRewardGrant.updateMany({
+    where: { id: grantId, guildId, revokedAt: { not: null }, roleRevoked: false },
+    data: { roleRevoked: true }
   });
 }
