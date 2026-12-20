@@ -498,6 +498,11 @@ model CreatorVideo {
   messageId String
   externalVideoId String?
   autoDetected Boolean @default(false)
+  viewCount BigInt?
+  likeCount Int?
+  commentCount Int?
+  shareCount Int?
+  metricsUpdatedAt DateTime?
   createdAt DateTime @default(now())
 
   @@unique([guildId, videoUrl])
