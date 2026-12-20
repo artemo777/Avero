@@ -109,6 +109,7 @@ test("invite attribution only records a unique invite usage increase", async () 
   const result = await handleCreatorMemberJoin({
     guild, id: "joined-member", user: { bot: false }, joinedAt: new Date()
   }, {
+    creatorApplication: { findFirst: async () => ({ id: "approved-application" }) },
     creatorInviteAttribution: { create: async ({ data }) => { saved = data; return data; } }
   }, { warn() {} });
   assert.equal(result.attributed, true);
