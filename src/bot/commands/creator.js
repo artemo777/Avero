@@ -70,7 +70,7 @@ export const creatorCommand = Object.freeze({
         return;
       }
       const channel = interaction.options.getChannel("applications_channel");
-      if (channel?.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel)) {
+      if (!channel || channel.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) !== false) {
         await interaction.editReply({ content: "Choose a private staff applications channel so your application is not posted publicly." });
         return;
       }
