@@ -556,6 +556,7 @@ model CreatorPlatformConnection {
   platform                 String
   externalUserId           String
   username                 String
+  externalPlaylistId       String?
   accessTokenCiphertext    String
   refreshTokenCiphertext   String?
   tokenExpiresAt           DateTime?
