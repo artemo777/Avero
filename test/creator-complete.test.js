@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { encryptCreatorToken, decryptCreatorToken } from "../src/db/creator-token-crypto.js";
 import {
   createCreatorOAuthState, consumeCreatorOAuthState, grantCreatorMilestone,
-  recordCreatorInviteAttribution, saveCreatorRewardMilestone
+  recordCreatorInviteAttribution, saveCreatorRewardMilestone, setCreatorInviteTrackingOptOut
 } from "../src/db/creator-complete-repository.js";
 
 test("creator platform tokens are authenticated and encrypted at rest", () => {
@@ -136,4 +136,25 @@ test("ambiguous invite deltas are not attributed", async () => {
   assert.equal(result.attributed, false);
   assert.equal(result.reason, "ambiguous");
   assert.equal(writes, 0);
+});
+
+test("creator invite opt-out deletes stored attributions and updates the approved application", async () => {
+  const calls = [];
+  const application = { id: "application-1", inviteTrackingOptOut: false };
+  const prisma = {
+    $transaction: async (callback) => callback({
+      creatorApplication: {
+        findFirst: async () => application,
+        update: async ({ data }) => { calls.push(["application", data]); Object.assign(application, data); }
+      },
+      creatorInviteAttribution: {
+        deleteMany: async ({ where }) => { calls.push(["attributions", where]); return { count: 2 }; }
+      }
+    })
+  };
+  const result = await setCreatorInviteTrackingOptOut(prisma, "guild-1", "creator-1", true);
+  assert.equal(result.updated, true);
+  assert.equal(result.inviteTrackingOptOut, true);
+  assert.deepEqual(calls[0], ["application", { inviteTrackingOptOut: true }]);
+  assert.deepEqual(calls[1], ["attributions", { guildId: "guild-1", inviterId: "creator-1" }]);
 });
