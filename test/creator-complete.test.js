@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { encryptCreatorToken, decryptCreatorToken } from "../src/db/creator-token-crypto.js";
 import {
   createCreatorOAuthState, consumeCreatorOAuthState, grantCreatorMilestone,
-  recordCreatorInviteAttribution, saveCreatorRewardMilestone, setCreatorInviteTrackingOptOut
+  recordCreatorInviteAttribution, saveCreatorRewardMilestone, setCreatorInviteTrackingOptOut, revokeCreatorMilestone
 } from "../src/db/creator-complete-repository.js";
 
 test("creator platform tokens are authenticated and encrypted at rest", () => {
@@ -157,4 +157,34 @@ test("creator invite opt-out deletes stored attributions and updates the approve
   assert.equal(result.inviteTrackingOptOut, true);
   assert.deepEqual(calls[0], ["application", { inviteTrackingOptOut: true }]);
   assert.deepEqual(calls[1], ["attributions", { guildId: "guild-1", inviterId: "creator-1" }]);
+});
+
+test("reward revocation is idempotent and only reverses unspent coins", async () => {
+  const grant = { id: "grant-1", coins: 100, roleId: "12345678901234567", roleGranted: true, revokedAt: null };
+  let balance = 40;
+  const calls = [];
+  const prisma = {
+    $transaction: async (callback) => callback({
+      creatorRewardMilestone: { findUnique: async () => ({ id: "milestone-1" }) },
+      creatorRewardGrant: {
+        findUnique: async () => grant,
+        updateMany: async ({ data }) => { Object.assign(grant, data); return { count: 1 }; },
+        update: async ({ data }) => { Object.assign(grant, data); return grant; }
+      },
+      currencyAccount: {
+        findUnique: async () => ({ balance }),
+        update: async ({ data }) => { balance -= data.balance.decrement; calls.push(["balance", balance]); }
+      },
+      currencyTransaction: { create: async ({ data }) => calls.push(["ledger", data.amount]) }
+    })
+  };
+  const result = await revokeCreatorMilestone(prisma, {
+    guildId: "guild-1", userId: "creator-1", milestoneKey: "first-10-videos", reviewerId: "staff-1"
+  });
+  assert.equal(result.revoked, true);
+  assert.equal(result.coinsReversed, 40);
+  assert.equal(result.coinsNotRecovered, 60);
+  assert.equal(balance, 0);
+  assert.equal(grant.roleRevoked, false);
+  assert.deepEqual(calls, [["balance", 0], ["ledger", -40]]);
 });
