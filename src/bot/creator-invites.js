@@ -28,12 +28,13 @@ export async function warmCreatorInviteCache(client, logger = console) {
 export async function handleCreatorMemberJoin(member, prisma, logger = console) {
   if (!member?.guild || member.user?.bot) return { attributed: false, reason: "ignored" };
   const guildId = member.guild.id;
-  const previous = inviteSnapshots.get(guildId);
   const prior = guildQueues.get(guildId) ?? Promise.resolve();
   let resolveQueue;
   const queued = new Promise((resolve) => { resolveQueue = resolve; });
-  guildQueues.set(guildId, prior.then(() => queued));
+  const chain = prior.then(() => queued);
+  guildQueues.set(guildId, chain);
   await prior.catch(() => {});
+  const previous = inviteSnapshots.get(guildId);
   try {
     let current;
     try {
@@ -59,6 +60,6 @@ export async function handleCreatorMemberJoin(member, prisma, logger = console) 
     return { attributed: result.created, reason: result.reason ?? "matched", inviterId: match.inviterId };
   } finally {
     resolveQueue();
-    if (guildQueues.get(guildId) === queued) guildQueues.delete(guildId);
+    if (guildQueues.get(guildId) === chain) guildQueues.delete(guildId);
   }
 }
