@@ -7,7 +7,7 @@ import {
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
 import { getCreatorDashboard, getCreatorLeaderboard, listCreatorRewardMilestones, saveCreatorRewardMilestone } from "../../db/creator-complete-repository.js";
 import { processCreatorMilestoneRewards } from "../creator-rewards.js";
-import { createCreatorOAuthState, setCreatorInviteTrackingOptOut } from "../../db/creator-complete-repository.js";
+import { createCreatorOAuthState, setCreatorInviteTrackingOptOut, revokeCreatorMilestone } from "../../db/creator-complete-repository.js";
 import { creatorAuthorizationUrl, revokeCreatorPlatformConnection } from "../creator-oauth.js";
 
 const PLATFORM_HOSTS = Object.freeze({
@@ -128,6 +128,10 @@ export const creatorCommand = Object.freeze({
       ] },
       { type: 1, name: "overview", description: "View Creator Boost statistics for this server." },
       { type: 1, name: "milestones", description: "List this server's Creator Boost reward milestones." },
+      { type: 1, name: "revoke-reward", description: "Revoke a Creator Boost milestone reward from a member.", options: [
+        { type: 6, name: "member", description: "Member whose reward should be revoked.", required: true },
+        { type: 3, name: "milestone_key", description: "The milestone key configured by staff.", required: true, min_length: 2, max_length: 40 }
+      ] },
       { type: 1, name: "privacy", description: "Choose whether Creator Boost may attribute server invites to you.", options: [
         { type: 5, name: "track_invites", description: "Allow invite attribution for your Creator Boost stats and rewards.", required: true }
       ] },
@@ -213,6 +217,27 @@ export const creatorCommand = Object.freeze({
       const milestones = await listCreatorRewardMilestones(prisma, interaction.guildId);
       const description = milestones.length ? milestones.map((item) => "**" + item.name + "** · " + item.threshold + " " + item.metric + " · " + (item.enabled ? "Enabled" : "Paused") + " · " + (item.roleId ? "<@&" + item.roleId + ">" : "") + (item.coins ? " · " + item.coins + " coins" : "")).join("\n") : "No milestones configured. A server manager can create one with /creator set-milestone.";
       await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle("Creator Boost milestones").setDescription(description.slice(0, 4000))] });
+      return;
+    }
+    if (action === "revoke-reward") {
+      if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
+        await interaction.editReply({ content: "Manage Server is required to revoke Creator Boost rewards." });
+        return;
+      }
+      const target = interaction.options.getUser("member");
+      const milestoneKey = interaction.options.getString("milestone_key").trim().toLowerCase();
+      const result = await revokeCreatorMilestone(prisma, {
+        guildId: interaction.guildId, userId: target.id, milestoneKey, reviewerId: interaction.user.id
+      });
+      if (!result.revoked) {
+        const message = result.reason === "missing_milestone" ? "That milestone key does not exist."
+          : result.reason === "missing_grant" ? "That member has not earned this milestone."
+          : "That reward was already revoked.";
+        await interaction.editReply({ content: message });
+        return;
+      }
+      await processCreatorMilestoneRewards(interaction.guild, prisma, target.id);
+      await interaction.editReply({ content: "Revoked **" + milestoneKey + "** from <@" + target.id + ">. " + result.coinsReversed + " unspent coins were reversed." + (result.coinsNotRecovered ? " " + result.coinsNotRecovered + " coins could not be recovered because they were already spent." : "") });
       return;
     }
     if (action === "privacy") {
