@@ -1,3 +1,4 @@
+ALTER TABLE "CreatorApplication" ADD COLUMN "inviteTrackingOptOut" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "CreatorVideo" ADD COLUMN "externalVideoId" TEXT;
 ALTER TABLE "CreatorVideo" ADD COLUMN "autoDetected" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "CreatorVideo" ADD COLUMN "viewCount" BIGINT;
