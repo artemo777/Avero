@@ -543,6 +543,7 @@ model CreatorRewardGrant {
   metricValue Int
   roleId      String?
   coins       Int      @default(0)
+  roleGranted Boolean  @default(false)
   grantedAt   DateTime @default(now())
 
   @@unique([guildId, userId, milestoneId])
