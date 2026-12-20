@@ -7,11 +7,11 @@ export async function getCreatorDashboard(prisma, guildId, userId) {
     prisma.creatorVideo.groupBy({ by: ["platform"], where: { guildId, userId }, _count: { _all: true } }),
     prisma.creatorInviteAttribution.count({ where: { guildId, inviterId: userId } }),
     prisma.creatorRewardGrant.findMany({ where: { guildId, userId }, orderBy: { grantedAt: "desc" } }),
-    prisma.creatorRewardMilestone.findMany({ where: { guildId, enabled: true }, orderBy: [{ metric: "asc" }, { threshold: "asc" }] }),
+    prisma.creatorRewardMilestone.findMany({ where: { guildId }, orderBy: [{ metric: "asc" }, { threshold: "asc" }] }),
     prisma.creatorVideo.aggregate({ where: { guildId, userId }, _sum: { viewCount: true, likeCount: true, commentCount: true, shareCount: true } })
   ]);
   const inviteCount = application?.inviteTrackingOptOut ? 0 : inviteCountRaw;
-  const progress = milestones.map((milestone) => {
+  const progress = milestones.filter((milestone) => milestone.enabled).map((milestone) => {
     const current = milestone.metric === "videos" ? videoCount : milestone.metric === "invites" ? inviteCount : 0;
     return { key: milestone.key, name: milestone.name, metric: milestone.metric, threshold: milestone.threshold, current, reached: current >= milestone.threshold };
   });
@@ -19,7 +19,7 @@ export async function getCreatorDashboard(prisma, guildId, userId) {
     approved: Boolean(application), approvedAt: application?.reviewedAt ?? null,
     videoCount, videosByPlatform: Object.fromEntries(videosByPlatform.map((row) => [row.platform, row._count._all])),
     inviteCount, inviteTrackingOptOut: application?.inviteTrackingOptOut ?? false, views: metrics._sum.viewCount ?? 0n, likes: metrics._sum.likeCount ?? 0, comments: metrics._sum.commentCount ?? 0, shares: metrics._sum.shareCount ?? 0,
-    rewards: grants, milestones: progress
+    rewards: grants.map((grant) => ({ ...grant, milestoneName: milestones.find((milestone) => milestone.id === grant.milestoneId)?.name ?? grant.milestoneId })), milestones: progress
   };
 }
 
