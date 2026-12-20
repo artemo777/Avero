@@ -857,7 +857,9 @@ export async function handleConfigSelect(interaction, prisma) {
       await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, [key]: channel.id } });
     }
     const next = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.update(buildCreatorBoostConfigPanel(next, interaction.guild.name));
+    const response = buildCreatorBoostConfigPanel(next, interaction.guild.name);
+    if (interaction.deferred) await interaction.editReply(response);
+    else await interaction.update(response);
     return true;
   }
   if (action === "live-reward-board") {
