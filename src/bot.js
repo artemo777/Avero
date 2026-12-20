@@ -24,6 +24,7 @@ import { handlePetComponent } from "./bot/pet-ui.js";
 import { handleCreatorReviewButton } from "./bot/commands/creator.js";
 import { handleCreatorMemberJoin, warmCreatorInviteCache } from "./bot/creator-invites.js";
 import { processCreatorMilestoneRewards } from "./bot/creator-rewards.js";
+import { startCreatorUploadMonitoring } from "./bot/creator-monitor.js";
 import { startCommandReminders } from "./bot/reminders.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
 
@@ -57,6 +58,7 @@ try {
 let serverEmojiRefresh = Promise.resolve();
 let stopLiveLeaderboards = null;
 let stopCommandReminders = null;
+let stopCreatorUploadMonitoring = null;
 let guildSettingsWarmup = Promise.resolve();
 const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
 const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks", "pet"]);
@@ -98,6 +100,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   // prevents startup cleanup from racing a just-joined member's voice event.
   stopLiveLeaderboards = await startLiveLeaderboards(readyClient, getPrismaClient(), log);
   stopCommandReminders = startCommandReminders(readyClient, getPrismaClient(), log);
+  stopCreatorUploadMonitoring = startCreatorUploadMonitoring(readyClient, getPrismaClient(), log);
   registerLiveLeaderboardEvents(readyClient, getPrismaClient(), log);
   await Promise.all([serverEmojiRefresh, guildSettingsWarmup]);
 });
@@ -550,6 +553,10 @@ const shutdown = async (signal) => {
   if (stopCommandReminders) {
     stopCommandReminders();
     stopCommandReminders = null;
+  }
+  if (stopCreatorUploadMonitoring) {
+    stopCreatorUploadMonitoring();
+    stopCreatorUploadMonitoring = null;
   }
   if (stopLiveLeaderboards) {
     await stopLiveLeaderboards().catch((error) => console.error("Live leaderboard shutdown flush failed:", error));
