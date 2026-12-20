@@ -1,0 +1,38 @@
+import {
+  grantCreatorMilestone, getPendingCreatorRewardRoles, listCreatorRewardMilestones,
+  markCreatorRewardRoleGranted
+} from "../db/creator-complete-repository.js";
+
+export async function processCreatorMilestoneRewards(guild, prisma, userId) {
+  if (!guild || !userId) return { grants: 0, rolesApplied: 0 };
+  const [videoCount, inviteCount, milestones] = await Promise.all([
+    prisma.creatorVideo.count({ where: { guildId: guild.id, userId } }),
+    prisma.creatorInviteAttribution.count({ where: { guildId: guild.id, inviterId: userId } }),
+    listCreatorRewardMilestones(prisma, guild.id)
+  ]);
+  let grants = 0;
+  for (const milestone of milestones) {
+    if (!milestone.enabled) continue;
+    const metricValue = milestone.metric === "videos" ? videoCount : milestone.metric === "invites" ? inviteCount : 0;
+    if (metricValue < milestone.threshold) continue;
+    const result = await grantCreatorMilestone(prisma, { guildId: guild.id, userId, milestone, metricValue });
+    if (result.granted) grants++;
+  }
+  const pending = await getPendingCreatorRewardRoles(prisma, guild.id, userId);
+  let rolesApplied = 0;
+  if (!pending.length) return { grants, rolesApplied };
+  const member = await guild.members.fetch(userId).catch(() => null);
+  if (!member) return { grants, rolesApplied };
+  for (const grant of pending) {
+    const role = await guild.roles.fetch(grant.roleId).catch(() => null);
+    if (!role || role.managed || role.position >= guild.members.me.roles.highest.position) continue;
+    try {
+      if (!member.roles.cache.has(role.id)) await member.roles.add(role, "Avero Creator Boost milestone: " + grant.milestoneId);
+      await markCreatorRewardRoleGranted(prisma, guild.id, grant.id);
+      rolesApplied++;
+    } catch {
+      // Keep the grant pending so a later dashboard or creator event can retry.
+    }
+  }
+  return { grants, rolesApplied };
+}
