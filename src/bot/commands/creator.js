@@ -281,15 +281,20 @@ export const creatorCommand = Object.freeze({
     if (action === "set-milestone") {
       if (!interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) { await interaction.editReply({ content: "Manage Server is required to configure Creator Boost rewards." }); return; }
       const role = interaction.options.getRole("role");
-      const coins = interaction.options.getInteger("coins") ?? 0;
-      if (!role && coins < 1) { await interaction.editReply({ content: "Choose a reward role, a coin amount, or both." }); return; }
+      const coinsOption = interaction.options.getInteger("coins");
+      const enabled = interaction.options.getBoolean("enabled") ?? true;
+      const key = interaction.options.getString("key").trim().toLowerCase();
+      const existing = await prisma.creatorRewardMilestone.findUnique({ where: { guildId_key: { guildId: interaction.guildId, key } } });
+      const roleId = role?.id ?? (!enabled ? existing?.roleId ?? null : null);
+      const coins = coinsOption ?? (!enabled ? existing?.coins ?? 0 : 0);
+      if (!roleId && coins < 1) { await interaction.editReply({ content: "Choose a reward role, a coin amount, or disable an existing milestone." }); return; }
       if (role && (role.managed || role.id === interaction.guildId || role.position >= interaction.guild.members.me.roles.highest.position)) { await interaction.editReply({ content: "Avero must be able to manage the selected reward role. Move it below Avero's highest role and try again." }); return; }
       const saved = await saveCreatorRewardMilestone(prisma, interaction.guildId, {
-        key: interaction.options.getString("key").trim().toLowerCase(),
+        key,
         name: interaction.options.getString("name").trim(),
         metric: interaction.options.getString("metric"),
         threshold: interaction.options.getInteger("threshold"),
-        roleId: role?.id ?? null, coins, enabled: interaction.options.getBoolean("enabled") ?? true
+        roleId, coins, enabled
       });
       await interaction.editReply({ content: "Saved milestone **" + saved.name + "**. It will be awarded once a creator reaches " + saved.threshold + " " + saved.metric + "." });
       return;
