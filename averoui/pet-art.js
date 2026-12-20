@@ -81,7 +81,7 @@ function drawFurTexture(c,x,y,rx,ry,seed=0){
  c.restore();
 }
 function drawFabricWeave(c,x,y,w,h,base="#f4c18c"){
- c.save();rr(c,x,y,w,h,12);c.clip();
+ c.save();c.beginPath();c.moveTo(x,y);c.lineTo(x+w,y);c.lineTo(x+w-9,y+h-15);c.lineTo(x+w*.62,y+h);c.lineTo(x+w*.35,y+h-22);c.closePath();c.clip();
  for(let i=0;i<Math.ceil(w/8);i++){
   c.strokeStyle=i%2?"rgba(255,255,255,.16)":"rgba(62,37,25,.13)";
   c.lineWidth=1.5;c.beginPath();c.moveTo(x+i*8,y);c.lineTo(x+i*8,y+h);c.stroke();
@@ -267,7 +267,7 @@ function drawPet(c,p,cx,cy,phase=0,action="idle"){
   rr(c,cx-63,cy-9,126,34,14);c.fillStyle=style.color;c.fill();c.strokeStyle=style.trim;c.lineWidth=5;c.stroke();
   if(neck.id==="cozy_scarf"){
    poly(c,[[cx-48,cy+10],[cx+43,cy+10],[cx+34,cy+93],[cx+8,cy+108],[cx-16,cy+84]],style.color,"#75452f");
-   drawFabricWeave(c,cx-43,cy+18,75,82,style.trim);
+   drawFabricWeave(c,cx-48,cy+10,91,98,style.trim);
    poly(c,[[cx-40,cy+19],[cx+35,cy+19],[cx+31,cy+30],[cx-36,cy+30]],style.trim);
    for(let i=0;i<4;i++){c.strokeStyle="rgba(255,238,214,.8)";c.lineWidth=3;c.beginPath();c.moveTo(cx-28+i*17,cy+43);c.lineTo(cx-25+i*17,cy+76);c.stroke();}
    c.fillStyle=style.trim;for(let i=0;i<4;i++)c.fillRect(cx-10+i*7,cy+98,3,13);
