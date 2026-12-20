@@ -104,18 +104,18 @@ export async function consumeCreatorOAuthState(prisma, state, now = new Date()) 
 }
 
 export async function saveCreatorPlatformConnection(prisma, input) {
-  const { guildId, userId, platform, externalUserId, username, accessToken, refreshToken = null, tokenExpiresAt = null, scopes = null } = input;
+  const { guildId, userId, platform, externalUserId, username, externalPlaylistId = null, accessToken, refreshToken = null, tokenExpiresAt = null, scopes = null } = input;
   if (!["youtube", "tiktok"].includes(platform) || !guildId || !userId || !externalUserId || !username) throw new TypeError("Creator platform connection details are incomplete.");
   return prisma.creatorPlatformConnection.upsert({
     where: { guildId_userId_platform: { guildId, userId, platform } },
     create: {
-      guildId, userId, platform, externalUserId, username,
+      guildId, userId, platform, externalUserId, username, externalPlaylistId,
       accessTokenCiphertext: encryptCreatorToken(accessToken),
       refreshTokenCiphertext: refreshToken ? encryptCreatorToken(refreshToken) : null,
       tokenExpiresAt, scopes
     },
     update: {
-      externalUserId, username, accessTokenCiphertext: encryptCreatorToken(accessToken),
+      externalUserId, username, externalPlaylistId, accessTokenCiphertext: encryptCreatorToken(accessToken),
       refreshTokenCiphertext: refreshToken ? encryptCreatorToken(refreshToken) : null,
       tokenExpiresAt, scopes, enabled: true
     }
