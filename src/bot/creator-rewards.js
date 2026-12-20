@@ -31,7 +31,12 @@ export async function processCreatorMilestoneRewards(guild, prisma, userId) {
   if (!member || !botMember) return { grants, rolesApplied, rolesRevoked };
   for (const grant of revocations) {
     const role = await guild.roles.fetch(grant.roleId).catch(() => null);
-    if (!role || role.managed || role.position >= botMember.roles.highest.position) continue;
+    if (!role) {
+      await markCreatorRewardRoleRevoked(prisma, guild.id, grant.id);
+      rolesRevoked++;
+      continue;
+    }
+    if (role.managed || role.position >= botMember.roles.highest.position) continue;
     try {
       if (member.roles.cache.has(role.id)) await member.roles.remove(role, "Avero Creator Boost reward revoked: " + grant.milestoneId);
       await markCreatorRewardRoleRevoked(prisma, guild.id, grant.id);
