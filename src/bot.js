@@ -21,6 +21,7 @@ import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
 import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
 import { handlePetComponent } from "./bot/pet-ui.js";
+import { handleCreatorReviewButton } from "./bot/commands/creator.js";
 import { startCommandReminders } from "./bot/reminders.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
 
@@ -169,6 +170,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } catch (error) {
       console.error("Reputation component failed:", error);
       const payload = { content: "Avero couldn't process that reputation action. Please try again.", flags: MessageFlags.Ephemeral };
+      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      else await interaction.reply(payload).catch(() => {});
+    }
+    return;
+  }
+  if (interaction.isButton() && interaction.customId.startsWith("avero-creator|")) {
+    try {
+      await handleCreatorReviewButton(interaction, getPrismaClient());
+    } catch (error) {
+      console.error("Creator Boost review failed:", error);
+      const payload = { content: "Avero couldn't process that creator review. Please try again.", flags: MessageFlags.Ephemeral };
       if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
