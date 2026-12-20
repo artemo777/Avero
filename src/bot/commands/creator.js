@@ -40,15 +40,23 @@ async function sendToChannel(channel, payload) {
   return channel.send({ ...payload, allowedMentions: { parse: [] } });
 }
 
+export function canReviewCreatorApplication(member, reviewerRoleIds = [], memberPermissions) {
+  const configuredRoles = Array.isArray(reviewerRoleIds) ? reviewerRoleIds : [];
+  const memberRoleIds = member?.roles?.cache
+    ? [...member.roles.cache.keys()]
+    : Array.isArray(member?.roles) ? member.roles : [];
+  const hasReviewerRole = configuredRoles.some((roleId) => memberRoleIds.includes(roleId));
+  const isServerManager = memberPermissions?.has(PermissionFlagsBits.ManageGuild) ?? false;
+  return configuredRoles.length ? hasReviewerRole || isServerManager : isServerManager;
+}
+
 export async function handleCreatorReviewButton(interaction, prisma) {
   const [, action, applicationId] = interaction.customId.split("|");
   if (!["approve", "reject"].includes(action) || !applicationId) return false;
   if (!interaction.guildId) { await interaction.reply({ content: "Creator Boost reviews are only available inside a server.", flags: MessageFlags.Ephemeral }); return true; }
   const settings = await getGuildSettings(prisma, interaction.guildId);
   const reviewerRoleIds = settings.creatorBoostSettings?.reviewerRoleIds ?? [];
-  const hasReviewerRole = reviewerRoleIds.some((roleId) => interaction.member?.roles?.cache?.has(roleId));
-  const isServerManager = interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild);
-  if (!(reviewerRoleIds.length ? hasReviewerRole || isServerManager : isServerManager)) {
+  if (!canReviewCreatorApplication(interaction.member, reviewerRoleIds, interaction.memberPermissions)) {
     await interaction.reply({ content: reviewerRoleIds.length ? "You need one of the configured Creator Boost reviewer roles to review applications." : "Only members with Manage Server can review Creator Boost applications until reviewer roles are configured.", flags: MessageFlags.Ephemeral }); return true;
   }
   await interaction.deferUpdate();
