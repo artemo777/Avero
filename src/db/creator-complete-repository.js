@@ -10,6 +10,7 @@ export async function getCreatorDashboard(prisma, guildId, userId) {
     prisma.creatorRewardMilestone.findMany({ where: { guildId, enabled: true }, orderBy: [{ metric: "asc" }, { threshold: "asc" }] }),
     prisma.creatorVideo.aggregate({ where: { guildId, userId }, _sum: { viewCount: true, likeCount: true, commentCount: true, shareCount: true } })
   ]);
+  const inviteCount = application?.inviteTrackingOptOut ? 0 : inviteCountRaw;
   const progress = milestones.map((milestone) => {
     const current = milestone.metric === "videos" ? videoCount : milestone.metric === "invites" ? inviteCount : 0;
     return { key: milestone.key, name: milestone.name, metric: milestone.metric, threshold: milestone.threshold, current, reached: current >= milestone.threshold };
@@ -17,7 +18,7 @@ export async function getCreatorDashboard(prisma, guildId, userId) {
   return {
     approved: Boolean(application), approvedAt: application?.reviewedAt ?? null,
     videoCount, videosByPlatform: Object.fromEntries(videosByPlatform.map((row) => [row.platform, row._count._all])),
-    inviteCount: application?.inviteTrackingOptOut ? 0 : inviteCountRaw, inviteTrackingOptOut: application?.inviteTrackingOptOut ?? false, views: metrics._sum.viewCount ?? 0n, likes: metrics._sum.likeCount ?? 0, comments: metrics._sum.commentCount ?? 0, shares: metrics._sum.shareCount ?? 0,
+    inviteCount, inviteTrackingOptOut: application?.inviteTrackingOptOut ?? false, views: metrics._sum.viewCount ?? 0n, likes: metrics._sum.likeCount ?? 0, comments: metrics._sum.commentCount ?? 0, shares: metrics._sum.shareCount ?? 0,
     rewards: grants, milestones: progress
   };
 }
