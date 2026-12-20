@@ -174,7 +174,7 @@ export const creatorCommand = Object.freeze({
         .setDescription(stats.approved ? "Creator status: **Approved**" : "Creator status: **Not approved yet**")
         .addFields(
           { name: "Video submissions", value: "**" + stats.videoCount + "**\n" + platformCounts, inline: true },
-          { name: "Attributed invites", value: "**" + stats.inviteCount + "**\\nTracking: " + (stats.inviteTrackingOptOut ? "Off" : "On"), inline: true },
+          { name: "Attributed invites", value: "**" + stats.inviteCount + "**\nTracking: " + (stats.inviteTrackingOptOut ? "Off" : "On"), inline: true },
           { name: "Platform views", value: "**" + stats.views.toString() + "** views\n" + stats.likes + " likes · " + stats.comments + " comments", inline: true },
           { name: "Milestone progress", value: progress.slice(0, 1024) },
           { name: "Rewards", value: rewardText.slice(0, 1024) }
