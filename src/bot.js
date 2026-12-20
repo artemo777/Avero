@@ -76,7 +76,7 @@ async function refreshAveroServerEmojis(client) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates, GatewayIntentBits.GuildMembers]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates, ...(process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true" ? [GatewayIntentBits.GuildMembers] : [])]
 });
 
 client.once(Events.ClientReady, async (readyClient) => {
@@ -95,7 +95,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   guildSettingsWarmup = warmGuildSettingsCache(getPrismaClient(), readyClient.guilds.cache.keys())
     .catch((error) => console.error("Guild settings warm-up failed:", error));
   serverEmojiRefresh = refreshAveroServerEmojis(readyClient);
-  await warmCreatorInviteCache(readyClient, log);
+  if (process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true") await warmCreatorInviteCache(readyClient, log);
   // Recover persisted voice sessions before attaching live listeners. This
   // prevents startup cleanup from racing a just-joined member's voice event.
   stopLiveLeaderboards = await startLiveLeaderboards(readyClient, getPrismaClient(), log);
@@ -539,7 +539,7 @@ client.on(Events.GuildMemberAdd, async (member) => {
 });
 client.on(Events.GuildCreate, () => {
   serverEmojiRefresh = refreshAveroServerEmojis(client);
-  void warmCreatorInviteCache(client, log);
+  if (process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true") void warmCreatorInviteCache(client, log);
 });
 client.on(Events.GuildDelete, () => { serverEmojiRefresh = refreshAveroServerEmojis(client); });
 client.on(Events.GuildEmojisUpdate, () => { serverEmojiRefresh = refreshAveroServerEmojis(client); });
