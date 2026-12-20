@@ -51,15 +51,45 @@ function drawSphere(c,x,y,rx,ry,base,light,shadow,stroke=null){
 }
 function drawEye(c,x,y,blink=false){
  if(blink){c.strokeStyle="#344052";c.lineWidth=5;c.lineCap="round";c.beginPath();c.moveTo(x-10,y);c.quadraticCurveTo(x,y+5,x+10,y);c.stroke();return;}
- const eye=c.createRadialGradient(x-3,y-5,1,x,y,15);
- eye.addColorStop(0,"#536176");eye.addColorStop(.3,"#172337");eye.addColorStop(1,"#070d17");
- ell(c,x,y,10,14,eye);
- ell(c,x-3,y-5,3.2,4.2,"rgba(255,255,255,.96)");
- ell(c,x+4,y+4,1.8,2.2,"rgba(255,255,255,.58)");
+ const socket=c.createRadialGradient(x,y-1,2,x,y,18);
+ socket.addColorStop(0,"rgba(20,25,34,.04)");socket.addColorStop(1,"rgba(20,25,34,.34)");
+ ell(c,x,y,15,19,socket);
+ const iris=c.createRadialGradient(x-3,y-6,1,x,y,13);
+ iris.addColorStop(0,"#b58a5b");iris.addColorStop(.34,"#765337");iris.addColorStop(.72,"#30251f");iris.addColorStop(1,"#090d15");
+ ell(c,x,y,10.5,13.5,iris,"rgba(20,18,18,.65)");
+ ell(c,x,y+1,4.2,8.2,"#080d16");
+ ell(c,x-3.1,y-5.3,3.2,4.3,"rgba(255,255,255,.98)");
+ ell(c,x+4,y+4,1.8,2.2,"rgba(255,255,255,.62)");
 }
 function drawFurStrokes(c,x,y,side,color){
  c.save();c.strokeStyle=color;c.globalAlpha=.2;c.lineWidth=2.2;c.lineCap="round";
  for(let i=0;i<4;i++){const yy=y+i*9;c.beginPath();c.moveTo(x+side*72,yy);c.quadraticCurveTo(x+side*88,yy+3,x+side*94,yy-5);c.stroke();}
+ c.restore();
+}
+function drawFurTexture(c,x,y,rx,ry,seed=0){
+ c.save();
+ c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.clip();
+ for(let i=0;i<132;i++){
+  const t=i*2.399963+seed;
+  const r=.18+.78*((i*37%101)/101);
+  const px=x+Math.cos(t)*rx*r,py=y+Math.sin(t)*ry*r;
+  const len=4+(i*13%9),tilt=Math.sin(t+seed)*4;
+  c.beginPath();c.moveTo(px,py);c.quadraticCurveTo(px+tilt-2,py+len*.48,px+tilt,py+len);
+  c.strokeStyle=i%3===0?"rgba(255,245,226,.17)":"rgba(38,27,22,.105)";
+  c.lineWidth=i%5===0?2.1:1.15;c.lineCap="round";c.stroke();
+ }
+ c.restore();
+}
+function drawFabricWeave(c,x,y,w,h,base="#f4c18c"){
+ c.save();rr(c,x,y,w,h,12);c.clip();
+ for(let i=0;i<Math.ceil(w/8);i++){
+  c.strokeStyle=i%2?"rgba(255,255,255,.16)":"rgba(62,37,25,.13)";
+  c.lineWidth=1.5;c.beginPath();c.moveTo(x+i*8,y);c.lineTo(x+i*8,y+h);c.stroke();
+ }
+ for(let i=0;i<Math.ceil(h/7);i++){
+  c.strokeStyle="rgba(255,255,255,.09)";c.lineWidth=1;
+  c.beginPath();c.moveTo(x,y+i*7);c.lineTo(x+w,y+i*7);c.stroke();
+ }
  c.restore();
 }
 function drawSpeciesDetails(c,p,a,cx,cy){
@@ -180,7 +210,9 @@ function drawPet(c,p,cx,cy,phase=0,action="idle"){
  // Body and paws
  const g=c.createRadialGradient(cx-38,cy+20,10,cx,cy+80,160);g.addColorStop(0,a.light);g.addColorStop(1,a.fur);
  drawSphere(c,cx,cy+72,112,112,a.fur,a.light,a.dark,"rgba(35,42,55,.2)");
+ drawFurTexture(c,cx,cy+72,108,108,1.4);
  drawSphere(c,cx-3,cy+90,65,75,a.light,"#fff4df",a.fur);
+ drawFurTexture(c,cx-3,cy+90,62,72,2.1);
  for(const dx of [-66,48]){
   const leg=c.createLinearGradient(cx+dx,cy+105,cx+dx+48,cy+180);leg.addColorStop(0,a.light);leg.addColorStop(.42,a.fur);leg.addColorStop(1,a.dark);
   rr(c,cx+dx,cy+105,48,76,20);c.fillStyle=leg;c.fill();c.strokeStyle="rgba(25,32,43,.22)";c.lineWidth=3;c.stroke();
@@ -199,6 +231,7 @@ function drawPet(c,p,cx,cy,phase=0,action="idle"){
  }
  // Head, face and distinctive markings
  drawSphere(c,cx,cy-112,106,100,a.fur,a.light,a.dark,"rgba(32,38,51,.24)");
+ drawFurTexture(c,cx,cy-112,102,96,3.2);
  // Soft cheek and forehead volume gives the face a rounded, sculpted finish.
  drawSphere(c,cx-48,cy-72,34,25,a.light,a.light,a.fur);
  drawSpeciesDetails(c,p,a,cx,cy);
@@ -234,6 +267,7 @@ function drawPet(c,p,cx,cy,phase=0,action="idle"){
   rr(c,cx-63,cy-9,126,34,14);c.fillStyle=style.color;c.fill();c.strokeStyle=style.trim;c.lineWidth=5;c.stroke();
   if(neck.id==="cozy_scarf"){
    poly(c,[[cx-48,cy+10],[cx+43,cy+10],[cx+34,cy+93],[cx+8,cy+108],[cx-16,cy+84]],style.color,"#75452f");
+   drawFabricWeave(c,cx-43,cy+18,75,82,style.trim);
    poly(c,[[cx-40,cy+19],[cx+35,cy+19],[cx+31,cy+30],[cx-36,cy+30]],style.trim);
    for(let i=0;i<4;i++){c.strokeStyle="rgba(255,238,214,.8)";c.lineWidth=3;c.beginPath();c.moveTo(cx-28+i*17,cy+43);c.lineTo(cx-25+i*17,cy+76);c.stroke();}
    c.fillStyle=style.trim;for(let i=0;i<4;i++)c.fillRect(cx-10+i*7,cy+98,3,13);
