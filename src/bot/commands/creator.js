@@ -186,7 +186,7 @@ export const creatorCommand = Object.freeze({
       const since = days ? new Date(Date.now() - days * 24 * 60 * 60 * 1000) : null;
       const rows = await getCreatorLeaderboard(prisma, interaction.guildId, metric, 10, since);
       const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** <@" + row.userId + "> — " + row.score + (metric === "videos" ? " videos" : metric === "invites" ? " invites" : " views")).join("\n") : "No Creator Boost activity has been recorded yet.";
-      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle(metric === "videos" ? "Creator video leaderboard" : metric === "invites" ? "Creator invite leaderboard" : "Creator views leaderboard").setDescription("Period: **" + (period === "7_days" ? "Last 7 days" : period === "30_days" ? "Last 30 days" : "All time") + "**\\n" + description)] });
+      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle(metric === "videos" ? "Creator video leaderboard" : metric === "invites" ? "Creator invite leaderboard" : "Creator views leaderboard").setDescription("Period: **" + (period === "7_days" ? "Last 7 days" : period === "30_days" ? "Last 30 days" : "All time") + "**\n" + description)] });
       return;
     }
     if (action === "overview") {
