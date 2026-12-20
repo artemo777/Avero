@@ -159,8 +159,7 @@ function drawPet(c,p,cx,cy,phase=0,action="idle"){
   }
   return;
  }
- const a=PET_ART_SPECIES[p.species]??PET_ART_SPECIES.dog, eq=Array.isArray(p.equippedItems)?p.equippedItems:[];
- const owned=eq.map(e=>PET_ITEMS.find(i=>i.id===e?.itemId)).filter(Boolean);
+ const a=PET_ART_SPECIES[p.species]??PET_ART_SPECIES.dog;
  const get=s=>owned.find(i=>i.slot===s), neck=get("neck")??get("collar"), body=get("body"), head=get("head");
  const jumpLift=action==="jump"?Math.max(0,Math.sin(phase))*76:0;
  const bob=Math.sin(phase)*3.5;
