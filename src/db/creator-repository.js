@@ -14,6 +14,12 @@ export async function createCreatorApplication(prisma, { guildId, userId, platfo
   return { application, created: true };
 }
 
+export async function deletePendingCreatorApplication(prisma, applicationId) {
+  return prisma.creatorApplication.deleteMany({
+    where: { id: applicationId, status: "pending" }
+  });
+}
+
 export async function setCreatorApplicationMessage(prisma, applicationId, channelId, messageId) {
   return prisma.creatorApplication.update({
     where: { id: applicationId },
