@@ -1,8 +1,4 @@
 ALTER TABLE "CreatorApplication" ADD COLUMN "inviteTrackingOptOut" BOOLEAN NOT NULL DEFAULT false;
-ALTER TABLE "CreatorRewardGrant" ADD COLUMN "roleRevoked" BOOLEAN NOT NULL DEFAULT false;
-ALTER TABLE "CreatorRewardGrant" ADD COLUMN "coinsReversed" INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE "CreatorRewardGrant" ADD COLUMN "revokedAt" TIMESTAMP(3);
-ALTER TABLE "CreatorRewardGrant" ADD COLUMN "revokedById" TEXT;
 ALTER TABLE "CreatorVideo" ADD COLUMN "externalVideoId" TEXT;
 ALTER TABLE "CreatorVideo" ADD COLUMN "autoDetected" BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE "CreatorVideo" ADD COLUMN "viewCount" BIGINT;
@@ -50,6 +46,10 @@ CREATE TABLE "CreatorRewardGrant" (
   "roleId" TEXT,
   "coins" INTEGER NOT NULL DEFAULT 0,
   "roleGranted" BOOLEAN NOT NULL DEFAULT false,
+  "roleRevoked" BOOLEAN NOT NULL DEFAULT false,
+  "coinsReversed" INTEGER NOT NULL DEFAULT 0,
+  "revokedAt" TIMESTAMP(3),
+  "revokedById" TEXT,
   "grantedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "CreatorRewardGrant_pkey" PRIMARY KEY ("id")
 );
