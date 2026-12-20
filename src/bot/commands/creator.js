@@ -173,13 +173,14 @@ export const creatorCommand = Object.freeze({
       await processCreatorMilestoneRewards(interaction.guild, prisma, interaction.user.id);
       const stats = await getCreatorDashboard(prisma, interaction.guildId, interaction.user.id);
       const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + count + "**").join(" · ") || "No videos yet";
+      const inviteTrackingLabel = process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED !== "true" ? "Server disabled" : !stats.approved ? "Not active" : stats.inviteTrackingOptOut ? "Off" : "On";
       const progress = stats.milestones.map((item) => (item.reached ? "✓ " : "• ") + item.name + " — " + item.current + "/" + item.threshold + " " + item.metric).join("\n") || "No milestones configured by this server.";
       const rewardText = stats.rewards.length ? stats.rewards.map((item) => "**" + item.milestoneName + "** · " + (item.revokedAt ? "Revoked" : "Earned") + (item.coins ? " · " + item.coins + " coins" : " · role reward")).join("\n") : "No rewards earned yet.";
       const embed = new EmbedBuilder().setColor(0x8b7cff).setTitle("Your Creator Boost dashboard · all time")
         .setDescription(stats.approved ? "Creator status: **Approved**" : "Creator status: **Not approved yet**")
         .addFields(
           { name: "Video submissions", value: "**" + stats.videoCount + "**\n" + platformCounts, inline: true },
-          { name: "Attributed invites", value: "**" + stats.inviteCount + "**\nTracking: " + (stats.inviteTrackingOptOut ? "Off" : "On"), inline: true },
+          { name: "Attributed invites", value: "**" + stats.inviteCount + "**\nTracking: " + inviteTrackingLabel, inline: true },
           { name: "Platform views", value: "**" + stats.views.toString() + "** views\n" + stats.likes + " likes · " + stats.comments + " comments", inline: true },
           { name: "Milestone progress", value: progress.slice(0, 1024) },
           { name: "Rewards", value: rewardText.slice(0, 1024) }
