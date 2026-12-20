@@ -7,7 +7,7 @@ import {
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
 import { getCreatorDashboard, getCreatorLeaderboard, listCreatorRewardMilestones, saveCreatorRewardMilestone } from "../../db/creator-complete-repository.js";
 import { processCreatorMilestoneRewards } from "../creator-rewards.js";
-import { createCreatorOAuthState } from "../../db/creator-complete-repository.js";
+import { createCreatorOAuthState, setCreatorInviteTrackingOptOut } from "../../db/creator-complete-repository.js";
 import { creatorAuthorizationUrl, revokeCreatorPlatformConnection } from "../creator-oauth.js";
 
 const PLATFORM_HOSTS = Object.freeze({
@@ -128,6 +128,9 @@ export const creatorCommand = Object.freeze({
       ] },
       { type: 1, name: "overview", description: "View Creator Boost statistics for this server." },
       { type: 1, name: "milestones", description: "List this server's Creator Boost reward milestones." },
+      { type: 1, name: "privacy", description: "Choose whether Creator Boost may attribute server invites to you.", options: [
+        { type: 5, name: "track_invites", description: "Allow invite attribution for your Creator Boost stats and rewards.", required: true }
+      ] },
       { type: 1, name: "connect", description: "Connect your YouTube or TikTok account for automatic upload monitoring.", options: [
         { type: 3, name: "platform", description: "Choose an account to connect.", required: true, choices: [
           { name: "YouTube", value: "youtube" }, { name: "TikTok", value: "tiktok" }
@@ -160,7 +163,7 @@ export const creatorCommand = Object.freeze({
     const guildSettings = await getGuildSettings(prisma, interaction.guildId);
     const creatorSettings = guildSettings.creatorBoostSettings ?? {};
     const action = interaction.options.getSubcommand();
-    if (creatorSettings.enabled === false && action !== "disconnect" && action !== "dashboard" && action !== "leaderboard" && action !== "milestones" && action !== "overview") { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
+    if (creatorSettings.enabled === false && action !== "disconnect" && action !== "privacy" && action !== "dashboard" && action !== "leaderboard" && action !== "milestones" && action !== "overview") { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
     if (action === "dashboard") {
       await processCreatorMilestoneRewards(interaction.guild, prisma, interaction.user.id);
       const stats = await getCreatorDashboard(prisma, interaction.guildId, interaction.user.id);
@@ -171,7 +174,7 @@ export const creatorCommand = Object.freeze({
         .setDescription(stats.approved ? "Creator status: **Approved**" : "Creator status: **Not approved yet**")
         .addFields(
           { name: "Video submissions", value: "**" + stats.videoCount + "**\n" + platformCounts, inline: true },
-          { name: "Attributed invites", value: "**" + stats.inviteCount + "**", inline: true },
+          { name: "Attributed invites", value: "**" + stats.inviteCount + "**\\nTracking: " + (stats.inviteTrackingOptOut ? "Off" : "On"), inline: true },
           { name: "Platform views", value: "**" + stats.views.toString() + "** views\n" + stats.likes + " likes · " + stats.comments + " comments", inline: true },
           { name: "Milestone progress", value: progress.slice(0, 1024) },
           { name: "Rewards", value: rewardText.slice(0, 1024) }
@@ -210,6 +213,18 @@ export const creatorCommand = Object.freeze({
       const milestones = await listCreatorRewardMilestones(prisma, interaction.guildId);
       const description = milestones.length ? milestones.map((item) => "**" + item.name + "** · " + item.threshold + " " + item.metric + " · " + (item.enabled ? "Enabled" : "Paused") + " · " + (item.roleId ? "<@&" + item.roleId + ">" : "") + (item.coins ? " · " + item.coins + " coins" : "")).join("\n") : "No milestones configured. A server manager can create one with /creator set-milestone.";
       await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle("Creator Boost milestones").setDescription(description.slice(0, 4000))] });
+      return;
+    }
+    if (action === "privacy") {
+      const trackInvites = interaction.options.getBoolean("track_invites");
+      const result = await setCreatorInviteTrackingOptOut(prisma, interaction.guildId, interaction.user.id, !trackInvites);
+      if (!result.updated) {
+        await interaction.editReply({ content: "Invite tracking preferences are available after your Creator Boost application is approved." });
+      } else {
+        await interaction.editReply({ content: trackInvites
+          ? "Invite attribution is enabled. New qualifying joins can count toward your Creator Boost stats and milestones."
+          : "Invite attribution is disabled. Avero deleted your previously stored invite-attribution records; video submissions and platform metrics are unchanged." });
+      }
       return;
     }
     if (action === "connect") {
