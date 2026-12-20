@@ -477,6 +477,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
     await command.execute(commandInteraction, { prisma, settings, commands });
     log.info("/" + interaction.commandName, ((Date.now() - commandStartedAt) + "ms"), "guild:" + interaction.guildId);
   } catch (error) {
+    if (error?.code === 10062) {
+      log.warn("Discord interaction expired before acknowledgement (" + interaction.commandName + "); user must retry.");
+      return;
+    }
     console.error("Command execution failed (" + interaction.commandName + "):", error);
     const payload = {
       embeds: [
