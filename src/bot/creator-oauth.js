@@ -123,18 +123,26 @@ export async function revokeCreatorPlatformConnection(prisma, guildId, userId, p
   const row = await prisma.creatorPlatformConnection.findUnique({
     where: { guildId_userId_platform: { guildId, userId, platform } }
   });
-  if (!row) return false;
-  const { decryptCreatorToken } = await import("../db/creator-token-crypto.js");
-  const accessToken = decryptCreatorToken(row.accessTokenCiphertext);
+  if (!row) return null;
+  let accessToken;
   try {
+    const { decryptCreatorToken } = await import("../db/creator-token-crypto.js");
+    accessToken = decryptCreatorToken(row.accessTokenCiphertext);
+  } catch {
+    await prisma.creatorPlatformConnection.delete({ where: { id: row.id } });
+    return { removed: true, revoked: false };
+  }
+  let revoked = false;
+  try {
+    let response;
     if (platform === "youtube") {
-      await fetch("https://oauth2.googleapis.com/revoke", {
+      response = await fetch("https://oauth2.googleapis.com/revoke", {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({ token: accessToken })
       });
     } else if (platform === "tiktok") {
-      await fetch("https://open.tiktokapis.com/v2/oauth/revoke/", {
+      response = await fetch("https://open.tiktokapis.com/v2/oauth/revoke/", {
         method: "POST",
         headers: { "content-type": "application/x-www-form-urlencoded" },
         body: new URLSearchParams({
@@ -144,8 +152,10 @@ export async function revokeCreatorPlatformConnection(prisma, guildId, userId, p
         })
       });
     }
-  } finally {
-    await prisma.creatorPlatformConnection.delete({ where: { id: row.id } });
+    revoked = Boolean(response?.ok);
+  } catch {
+    revoked = false;
   }
-  return true;
+  await prisma.creatorPlatformConnection.delete({ where: { id: row.id } });
+  return { removed: true, revoked };
 }
