@@ -295,6 +295,7 @@ export const creatorCommand = Object.freeze({
         }
         throw error;
       }
+      await processCreatorMilestoneRewards(interaction.guild, prisma, interaction.user.id);
       await interaction.editReply({ content: "Your video was shared in " + channel.toString() + " and added to your Creator Boost submission history." });
       return;
     }
