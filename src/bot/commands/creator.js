@@ -174,7 +174,7 @@ export const creatorCommand = Object.freeze({
       const stats = await getCreatorDashboard(prisma, interaction.guildId, interaction.user.id);
       const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + count + "**").join(" · ") || "No videos yet";
       const progress = stats.milestones.map((item) => (item.reached ? "✓ " : "• ") + item.name + " — " + item.current + "/" + item.threshold + " " + item.metric).join("\n") || "No milestones configured by this server.";
-      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "`" + item.milestoneId + "` · " + (item.coins ? item.coins + " coins" : "role reward")).join("\n") : "No rewards earned yet.";
+      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "**" + item.milestoneName + "** · " + (item.revokedAt ? "Revoked" : "Earned") + (item.coins ? " · " + item.coins + " coins" : " · role reward")).join("\n") : "No rewards earned yet.";
       const embed = new EmbedBuilder().setColor(0x8b7cff).setTitle("Your Creator Boost dashboard · all time")
         .setDescription(stats.approved ? "Creator status: **Approved**" : "Creator status: **Not approved yet**")
         .addFields(
@@ -249,7 +249,7 @@ export const creatorCommand = Object.freeze({
       } else {
         await interaction.editReply({ content: trackInvites
           ? "Invite attribution is enabled. New qualifying joins can count toward your Creator Boost stats and milestones."
-          : "Invite attribution is disabled. Avero deleted your previously stored invite-attribution records; video submissions and platform metrics are unchanged." });
+          : "Invite attribution is disabled. Avero deleted your previously stored invite-attribution records. Previously earned rewards remain unless staff revoke them; video submissions and platform metrics are unchanged." });
       }
       return;
     }
