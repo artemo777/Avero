@@ -2,7 +2,7 @@ const DEFAULTS = Object.freeze({
   gamesEnabled: true, currencyEnabled: true, dailyReward: 100,
   workMinReward: 60, workMaxReward: 120,
   boosterRoleId: null, funderRoleId: null, voterRoleId: null, roleBonusRules: [], commandRolePermissions: [],
-  profileName: null, profileBio: null, profileTheme: "violet"
+  profileName: null, profileBio: null, profileTheme: "violet", creatorBoostSettings: { enabled: true, applicationChannelId: null, showcaseChannelId: null, reviewerRoleIds: [] }
 });
 const ROLE_FIELDS = new Set(["boosterRoleId", "funderRoleId", "voterRoleId"]);
 const BOOLEAN_FIELDS = new Set(["gamesEnabled", "currencyEnabled"]);
@@ -68,6 +68,13 @@ function validateSettings(input) {
         if (commands.some((name) => typeof name !== "string" || !/^[a-z0-9-]{1,32}$/.test(name))) throw new TypeError("Command permission names are invalid.");
         return { roleId: entry.roleId, commands };
       });
+    } else if (field === "creatorBoostSettings") {
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("creatorBoostSettings must be an object.");
+      const reviewerRoleIds = [...new Set(value.reviewerRoleIds ?? [])];
+      if (reviewerRoleIds.length > 25 || reviewerRoleIds.some((id) => typeof id !== "string" || !/^\d{17,20}$/.test(id))) throw new TypeError("Creator Boost reviewer roles must be valid Discord role IDs (up to 25).");
+      for (const id of [value.applicationChannelId, value.showcaseChannelId]) if (id != null && (typeof id !== "string" || !/^\d{17,20}$/.test(id))) throw new TypeError("Creator Boost channel IDs must be valid Discord IDs.");
+      if (typeof (value.enabled ?? true) !== "boolean") throw new TypeError("Creator Boost enabled must be true or false.");
+      data[field] = { enabled: value.enabled ?? true, applicationChannelId: value.applicationChannelId ?? null, showcaseChannelId: value.showcaseChannelId ?? null, reviewerRoleIds };
     } else if (field === "profileTheme") {
       if (!THEMES.has(value)) throw new TypeError("Choose a supported Avero profile theme.");
       data[field] = value;

@@ -359,6 +359,29 @@ async function buildLiveLeaderboardPanel(prisma, guildId) {
   }));
 }
 
+export function buildCreatorBoostConfigPanel(settings, guildName) {
+  const creator = settings.creatorBoostSettings ?? {};
+  const roles = creator.reviewerRoleIds ?? [];
+  return gamePayload(createGamePanel({
+    title: "Creator Boost settings", eyebrow: "AVERO / CONFIG / CREATOR BOOST",
+    description: "Customize Creator Boost for **" + guildName + "**. All settings are saved per server.",
+    sections: [
+      "**STATUS** · " + (creator.enabled === false ? "Paused" : "Enabled"),
+      "**APPLICATION CHANNEL** · " + (creator.applicationChannelId ? "<#" + creator.applicationChannelId + ">" : "Not configured"),
+      "**SHOWCASE CHANNEL** · " + (creator.showcaseChannelId ? "<#" + creator.showcaseChannelId + ">" : "Not configured"),
+      "**REVIEWER ROLES** · " + (roles.length ? roles.map((id) => "<@&" + id + ">").join(", ") : "No roles selected · Manage Server required")
+    ],
+    buttons: [
+      { customId: "avero-config|creator-boost-toggle", label: creator.enabled === false ? "Enable Creator Boost" : "Pause Creator Boost" },
+      { customId: "avero-config|creator-boost-reviewers", label: "Choose reviewer roles", style: ButtonStyle.Primary },
+      { customId: "avero-config|creator-boost-application-channel", label: "Set application channel" },
+      { customId: "avero-config|creator-boost-showcase-channel", label: "Set showcase channel" },
+      { customId: "avero-config|creator-boost-back", label: "Back to config" }
+    ],
+    footer: "SERVER-SCOPED • REVIEW PERMISSIONS CHECKED ON EVERY DECISION", separators: true
+  }));
+}
+
 export function buildConfigPanel(settings, guildName) {
   const themeLabel = THEME_LABELS[settings.profileTheme] || "Mono";
   const profileName = settings.profileName || "Avero";
@@ -378,6 +401,7 @@ export function buildConfigPanel(settings, guildName) {
       "**DAILY ECONOMY**\nDaily base: " + settings.dailyReward.toLocaleString("en-US") + " coins · Work range: " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US") + " coins",
       "**ROLE REWARD BONUSES & VOTE LIMITS**\n" + roleBonusCount + " custom reward and vote rule" + (roleBonusCount === 1 ? "" : "s") + " configured. Set daily rewards and higher reputation limits for roles or individual users.",
       "**ROLES & PERMISSIONS**\n" + (Array.isArray(settings.commandRolePermissions) ? settings.commandRolePermissions.length : 0) + " role access rule(s). Choose which Avero commands each server role can use.",
+      "**CREATOR BOOST**\n" + (settings.creatorBoostSettings?.enabled === false ? "Paused" : "Enabled") + " · " + (settings.creatorBoostSettings?.reviewerRoleIds?.length ?? 0) + " reviewer role(s)",
       "**SERVER IDENTITY & APPEARANCE**\nName: " + profileName + " · Theme: **" + themeLabel + "**\n" + profileBio
     ],
     sectionButtons: [
@@ -395,6 +419,7 @@ export function buildConfigPanel(settings, guildName) {
     ],
     buttons: [
       { customId: "avero-config|permissions-open", label: "Roles & permissions", style: ButtonStyle.Secondary },
+      { customId: "avero-config|creator-boost", label: "Creator Boost settings", style: ButtonStyle.Secondary },
       { customId: "avero-config|profile", label: "Edit server identity" },
       { customId: "avero-config|diagnostics", label: "Diagnostics" }
     ],
@@ -464,6 +489,36 @@ export async function handleConfigButton(interaction, prisma) {
   const action = parts[1];
   const value = parts[2];
   if (action?.startsWith("permissions-")) return handleCommandPermissionsButton(interaction, prisma);
+  if (action === "creator-boost") {
+    await interaction.deferUpdate();
+    const settings = await getGuildSettings(prisma, interaction.guildId);
+    await interaction.editReply(buildCreatorBoostConfigPanel(settings, interaction.guild.name));
+    return true;
+  }
+  if (action === "creator-boost-toggle") {
+    await interaction.deferUpdate();
+    const settings = await getGuildSettings(prisma, interaction.guildId);
+    const current = settings.creatorBoostSettings ?? {};
+    await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, enabled: current.enabled === false } });
+    const next = await getGuildSettings(prisma, interaction.guildId);
+    await interaction.editReply(buildCreatorBoostConfigPanel(next, interaction.guild.name));
+    return true;
+  }
+  if (action === "creator-boost-reviewers") {
+    await interaction.reply({ content: "Choose all roles that may approve or reject applications. If no roles are selected, Manage Server is required.", components: [new ActionRowBuilder().addComponents(new RoleSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-reviewers").setPlaceholder("Choose reviewer roles").setMinValues(0).setMaxValues(25))], flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (action === "creator-boost-application-channel" || action === "creator-boost-showcase-channel") {
+    const key = action.endsWith("application-channel") ? "applicationChannelId" : "showcaseChannelId";
+    await interaction.reply({ content: "Choose the " + (key === "applicationChannelId" ? "private staff application" : "creator showcase") + " channel.", components: [new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-channel|" + key).setPlaceholder("Choose a text channel").setMinValues(1).setMaxValues(1).setChannelTypes([ChannelType.GuildText, ChannelType.GuildAnnouncement]))], flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (action === "creator-boost-back") {
+    await interaction.deferUpdate();
+    const settings = await getGuildSettings(prisma, interaction.guildId);
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    return true;
+  }
   if (action === "live-boards" || action === "live-back") {
     await interaction.deferUpdate();
     if (action === "live-back") { const settings = await getGuildSettings(prisma, interaction.guildId); await interaction.editReply(buildConfigPanel(settings, interaction.guild.name)); }
@@ -782,6 +837,31 @@ export async function handleConfigSelect(interaction, prisma) {
   const parts = interaction.customId.split("|");
   const [, action, extra, metric, positionRaw] = parts;
   if (action?.startsWith("permissions-")) return handleCommandPermissionsSelect(interaction, prisma);
+  if (action === "creator-boost-reviewers" || action === "creator-boost-channel") {
+    const settings = await getGuildSettings(prisma, interaction.guildId);
+    const current = settings.creatorBoostSettings ?? { enabled: true, reviewerRoleIds: [] };
+    if (action === "creator-boost-reviewers") {
+      const roleIds = interaction.values ?? [];
+      for (const roleId of roleIds) {
+        const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
+        if (!role || role.managed || role.id === interaction.guildId) throw new Error("Choose regular roles from this server.");
+      }
+      await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, reviewerRoleIds: roleIds } });
+    } else {
+      const key = extra, channelId = interaction.values?.[0];
+      if (!["applicationChannelId", "showcaseChannelId"].includes(key)) throw new Error("That channel selection expired.");
+      const channel = await interaction.guild.channels.fetch(channelId).catch(() => null);
+      if (!channel?.isTextBased?.() || !channel.messages) throw new Error("Choose a standard text or announcement channel.");
+      if (key === "applicationChannelId" && interaction.guild.roles.everyone.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel)) throw new Error("The application channel must be private.");
+      if (!channel.permissionsFor(interaction.client.user)?.has(["ViewChannel", "SendMessages", "EmbedLinks"])) throw new Error("Avero needs View Channel, Send Messages and Embed Links in that channel.");
+      await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, [key]: channel.id } });
+    }
+    const next = await getGuildSettings(prisma, interaction.guildId);
+    const response = buildCreatorBoostConfigPanel(next, interaction.guild.name);
+    if (interaction.deferred) await interaction.editReply(response);
+    else await interaction.update(response);
+    return true;
+  }
   if (action === "live-reward-board") {
     const periodType = interaction.values?.[0];
     if (!["daily", "weekly"].includes(periodType)) {
