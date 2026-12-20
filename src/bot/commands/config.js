@@ -604,6 +604,18 @@ export async function handleConfigButton(interaction, prisma) {
     await interaction.reply({ content: "Choose the member whose Creator Boost reward should be revoked.", components: [userSelectRow("avero-config-select|creator-boost-revoke-user", "Choose a server member")], flags: MessageFlags.Ephemeral });
     return true;
   }
+
+  if (action === "creator-boost-role-clear") {
+    const key = value;
+    const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
+    if (!item) { await interaction.reply({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral }); return true; }
+    await saveCreatorRewardMilestone(prisma, interaction.guildId, {
+      key, name: item.name, metric: item.metric, threshold: item.threshold,
+      roleId: null, coins: item.coins, enabled: item.enabled
+    });
+    await interaction.reply({ content: "Removed the role reward from **" + item.name + "**.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
   if (action === "creator-boost-milestone-toggle") {
     const key = value;
     const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
@@ -973,6 +985,7 @@ export async function handleConfigSelect(interaction, prisma) {
       content: "**" + item.name + "** · " + item.threshold + " " + item.metric + "\nStatus: " + (item.enabled ? "Enabled" : "Paused") + ".",
       components: [new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId("avero-config|creator-boost-milestone-toggle|" + key).setLabel(item.enabled ? "Pause milestone" : "Enable milestone").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId("avero-config|creator-boost-role-clear|" + key).setLabel("Remove role reward").setStyle(ButtonStyle.Danger),
         new ButtonBuilder().setCustomId("avero-config|creator-boost-milestones").setLabel("Back to milestones")
       )],
       flags: MessageFlags.Ephemeral
