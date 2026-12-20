@@ -153,7 +153,8 @@ export const creatorCommand = Object.freeze({
         ] },
         { type: 4, name: "threshold", description: "Required number of videos or attributed joins.", required: true, min_value: 1, max_value: 1000000 },
         { type: 8, name: "role", description: "Optional role to grant when reached.", required: false },
-        { type: 4, name: "coins", description: "Optional Avero coin reward.", required: false, min_value: 0, max_value: 100000 }
+        { type: 4, name: "coins", description: "Optional Avero coin reward.", required: false, min_value: 0, max_value: 100000 },
+        { type: 5, name: "enabled", description: "Whether this milestone should award new rewards.", required: false }
       ] }
     ]
   }),
@@ -288,7 +289,7 @@ export const creatorCommand = Object.freeze({
         name: interaction.options.getString("name").trim(),
         metric: interaction.options.getString("metric"),
         threshold: interaction.options.getInteger("threshold"),
-        roleId: role?.id ?? null, coins, enabled: true
+        roleId: role?.id ?? null, coins, enabled: interaction.options.getBoolean("enabled") ?? true
       });
       await interaction.editReply({ content: "Saved milestone **" + saved.name + "**. It will be awarded once a creator reaches " + saved.threshold + " " + saved.metric + "." });
       return;
