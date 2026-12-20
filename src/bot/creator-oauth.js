@@ -19,10 +19,10 @@ export function creatorAuthorizationUrl(platform, state) {
   assertCreatorTokenEncryptionReady();
   const redirectUri = creatorOAuthRedirectUri();
   if (platform === "youtube") {
+    required("YOUTUBE_CLIENT_SECRET");
     const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
     url.search = new URLSearchParams({
       client_id: required("YOUTUBE_CLIENT_ID"),
-      client_secret: required("YOUTUBE_CLIENT_SECRET"),
       redirect_uri: redirectUri,
       response_type: "code",
       scope: "https://www.googleapis.com/auth/youtube.readonly",
@@ -34,10 +34,10 @@ export function creatorAuthorizationUrl(platform, state) {
     return url.toString();
   }
   if (platform === "tiktok") {
+    required("TIKTOK_CLIENT_SECRET");
     const url = new URL("https://www.tiktok.com/v2/auth/authorize/");
     url.search = new URLSearchParams({
       client_key: required("TIKTOK_CLIENT_KEY"),
-      client_secret: required("TIKTOK_CLIENT_SECRET"),
       redirect_uri: redirectUri,
       response_type: "code",
       scope: "user.info.basic,video.list",
