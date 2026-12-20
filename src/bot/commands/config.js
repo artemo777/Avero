@@ -14,6 +14,8 @@ import {
 import { normalizeReactionEmoji, resolveSharedCustomEmoji } from "../auto-reactions.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { handleCommandPermissionsButton, handleCommandPermissionsSelect } from "../command-permissions.js";
+import { listCreatorRewardMilestones, saveCreatorRewardMilestone, revokeCreatorMilestone } from "../../db/creator-complete-repository.js";
+import { processCreatorMilestoneRewards } from "../creator-rewards.js";
 
 const SUPPORT_URL = "https://discord.com/channels/1434292419788017766/1434554043581337601";
 const ROLE_ID_PATTERN = /^\d{17,20}$/;
@@ -359,6 +361,54 @@ async function buildLiveLeaderboardPanel(prisma, guildId) {
   }));
 }
 
+
+async function creatorBoostStaffOverview(prisma, guildId) {
+  const [approved, pending, videos, invites, connections, milestones] = await Promise.all([
+    prisma.creatorApplication.count({ where: { guildId, status: "approved" } }),
+    prisma.creatorApplication.count({ where: { guildId, status: "pending" } }),
+    prisma.creatorVideo.count({ where: { guildId } }),
+    prisma.creatorInviteAttribution.count({ where: { guildId } }),
+    prisma.creatorPlatformConnection.count({ where: { guildId, enabled: true } }),
+    prisma.creatorRewardMilestone.count({ where: { guildId, enabled: true } })
+  ]);
+  return gamePayload(createGamePanel({
+    title: "Creator Boost · staff overview", eyebrow: "AVERO / CONFIG / CREATOR BOOST",
+    sections: [
+      "**CREATORS** · " + approved + " approved · " + pending + " pending",
+      "**ACTIVITY** · " + videos + " videos · " + invites + " attributed invites",
+      "**AUTOMATION** · " + connections + " connected accounts · " + milestones + " active milestones"
+    ],
+    buttons: [{ customId: "avero-config|creator-boost", label: "Back to Creator Boost" }],
+    footer: "STAFF ONLY · SERVER-SCOPED", separators: true
+  }));
+}
+async function creatorBoostMilestonesPanel(prisma, guildId) {
+  const milestones = await listCreatorRewardMilestones(prisma, guildId);
+  const sections = milestones.length ? milestones.map((m) =>
+    "**" + m.name + "** · `" + m.key + "` · " + m.threshold + " " + m.metric + " · " +
+    (m.enabled ? "Enabled" : "Paused") + (m.roleId ? " · <@&" + m.roleId + ">" : "") +
+    (m.coins ? " · " + m.coins + " coins" : "")
+  ) : ["No milestones configured yet."];
+  const options = milestones.slice(0, 25).map((m) => ({
+    label: m.name.slice(0, 100), value: m.key,
+    description: (m.threshold + " " + m.metric + " · " + (m.enabled ? "Enabled" : "Paused")).slice(0, 100)
+  }));
+  const selectMenus = options.length ? [new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-milestone")
+      .setPlaceholder("Choose a milestone").addOptions(options)
+  )] : [];
+  return gamePayload(createGamePanel({
+    title: "Creator Boost · milestones", eyebrow: "AVERO / CONFIG / CREATOR BOOST",
+    sections, selectMenus,
+    buttons: [
+      { customId: "avero-config|creator-boost-milestone-add", label: "Add / edit milestone", style: ButtonStyle.Primary },
+      { customId: "avero-config|creator-boost-milestone-role", label: "Set milestone role" },
+      { customId: "avero-config|creator-boost", label: "Back to Creator Boost" }
+    ],
+    footer: "STAFF ONLY · SERVER-SCOPED", separators: true
+  }));
+}
+
 export function buildCreatorBoostConfigPanel(settings, guildName) {
   const creator = settings.creatorBoostSettings ?? {};
   const roles = creator.reviewerRoleIds ?? [];
@@ -376,6 +426,9 @@ export function buildCreatorBoostConfigPanel(settings, guildName) {
       { customId: "avero-config|creator-boost-reviewers", label: "Choose reviewer roles", style: ButtonStyle.Primary },
       { customId: "avero-config|creator-boost-application-channel", label: "Set application channel" },
       { customId: "avero-config|creator-boost-showcase-channel", label: "Set showcase channel" },
+      { customId: "avero-config|creator-boost-overview", label: "Staff overview" },
+      { customId: "avero-config|creator-boost-milestones", label: "Manage milestones" },
+      { customId: "avero-config|creator-boost-revoke", label: "Revoke a reward", style: ButtonStyle.Danger },
       { customId: "avero-config|creator-boost-back", label: "Back to config" }
     ],
     footer: "SERVER-SCOPED • REVIEW PERMISSIONS CHECKED ON EVERY DECISION", separators: true
