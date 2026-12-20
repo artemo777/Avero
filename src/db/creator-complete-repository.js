@@ -22,16 +22,16 @@ export async function getCreatorDashboard(prisma, guildId, userId) {
   };
 }
 
-export async function getCreatorLeaderboard(prisma, guildId, metric = "videos", limit = 10) {
+export async function getCreatorLeaderboard(prisma, guildId, metric = "videos", limit = 10, since = null) {
   if (!["videos", "invites", "views"].includes(metric)) throw new TypeError("Creator leaderboard metric must be videos, invites or views.");
   const take = Math.max(1, Math.min(25, Number.isInteger(limit) ? limit : 10));
   if (metric === "views") {
-    const rows = await prisma.creatorVideo.groupBy({ by: ["userId"], where: { guildId }, _sum: { viewCount: true }, orderBy: { _sum: { viewCount: "desc" } }, take });
+    const rows = await prisma.creatorVideo.groupBy({ by: ["userId"], where: { guildId, ...(since ? { createdAt: { gte: since } } : {}) }, _sum: { viewCount: true }, orderBy: [{ _sum: { viewCount: "desc" } }, { userId: "asc" }], take });
     return rows.map((row) => ({ userId: row.userId, score: String(row._sum.viewCount ?? 0n) }));
   }
   const rows = metric === "videos"
-    ? await prisma.creatorVideo.groupBy({ by: ["userId"], where: { guildId }, _count: { _all: true }, orderBy: { _count: { userId: "desc" } }, take })
-    : await prisma.creatorInviteAttribution.groupBy({ by: ["inviterId"], where: { guildId }, _count: { _all: true }, orderBy: { _count: { inviterId: "desc" } }, take });
+    ? await prisma.creatorVideo.groupBy({ by: ["userId"], where: { guildId, ...(since ? { createdAt: { gte: since } } : {}) }, _count: { _all: true }, orderBy: [{ _count: { userId: "desc" } }, { userId: "asc" }], take })
+    : await prisma.creatorInviteAttribution.groupBy({ by: ["inviterId"], where: { guildId, ...(since ? { joinedAt: { gte: since } } : {}) }, _count: { _all: true }, orderBy: [{ _count: { inviterId: "desc" } }, { inviterId: "asc" }], take });
   return rows.map((row) => ({ userId: metric === "videos" ? row.userId : row.inviterId, score: row._count._all }));
 }
 
