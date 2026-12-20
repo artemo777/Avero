@@ -188,7 +188,7 @@ export async function revokeCreatorMilestone(prisma, { guildId, userId, mileston
     let coinsReversed = 0;
     if (grant.coins > 0) {
       const account = await tx.currencyAccount.findUnique({ where: { guildId_userId: { guildId, userId } } });
-      coinsReversed = Math.min(account?.balance ?? 0, grant.coins);
+      coinsReversed = Math.min(Math.max(0, account?.balance ?? 0), grant.coins);
       if (coinsReversed > 0) {
         await tx.currencyAccount.update({
           where: { guildId_userId: { guildId, userId } },
