@@ -1,13 +1,14 @@
 import { encryptCreatorToken, decryptCreatorToken } from "./creator-token-crypto.js";
 
 export async function getCreatorDashboard(prisma, guildId, userId) {
-  const [application, videoCount, videosByPlatform, inviteCount, grants, milestones] = await Promise.all([
+  const [application, videoCount, videosByPlatform, inviteCount, grants, milestones, metrics] = await Promise.all([
     prisma.creatorApplication.findFirst({ where: { guildId, userId, status: "approved" }, orderBy: { reviewedAt: "desc" } }),
     prisma.creatorVideo.count({ where: { guildId, userId } }),
     prisma.creatorVideo.groupBy({ by: ["platform"], where: { guildId, userId }, _count: { _all: true } }),
     prisma.creatorInviteAttribution.count({ where: { guildId, inviterId: userId } }),
     prisma.creatorRewardGrant.findMany({ where: { guildId, userId }, orderBy: { grantedAt: "desc" } }),
-    prisma.creatorRewardMilestone.findMany({ where: { guildId, enabled: true }, orderBy: [{ metric: "asc" }, { threshold: "asc" }] })
+    prisma.creatorRewardMilestone.findMany({ where: { guildId, enabled: true }, orderBy: [{ metric: "asc" }, { threshold: "asc" }] }),
+    prisma.creatorVideo.aggregate({ where: { guildId, userId }, _sum: { viewCount: true, likeCount: true, commentCount: true, shareCount: true } })
   ]);
   const progress = milestones.map((milestone) => {
     const current = milestone.metric === "videos" ? videoCount : milestone.metric === "invites" ? inviteCount : 0;
@@ -16,13 +17,18 @@ export async function getCreatorDashboard(prisma, guildId, userId) {
   return {
     approved: Boolean(application), approvedAt: application?.reviewedAt ?? null,
     videoCount, videosByPlatform: Object.fromEntries(videosByPlatform.map((row) => [row.platform, row._count._all])),
-    inviteCount, rewards: grants, milestones: progress
+    inviteCount, views: metrics._sum.viewCount ?? 0n, likes: metrics._sum.likeCount ?? 0, comments: metrics._sum.commentCount ?? 0, shares: metrics._sum.shareCount ?? 0,
+    rewards: grants, milestones: progress
   };
 }
 
 export async function getCreatorLeaderboard(prisma, guildId, metric = "videos", limit = 10) {
-  if (!["videos", "invites"].includes(metric)) throw new TypeError("Creator leaderboard metric must be videos or invites.");
+  if (!["videos", "invites", "views"].includes(metric)) throw new TypeError("Creator leaderboard metric must be videos, invites or views.");
   const take = Math.max(1, Math.min(25, Number.isInteger(limit) ? limit : 10));
+  if (metric === "views") {
+    const rows = await prisma.creatorVideo.groupBy({ by: ["userId"], where: { guildId }, _sum: { viewCount: true }, orderBy: { _sum: { viewCount: "desc" } }, take });
+    return rows.map((row) => ({ userId: row.userId, score: String(row._sum.viewCount ?? 0n) }));
+  }
   const rows = metric === "videos"
     ? await prisma.creatorVideo.groupBy({ by: ["userId"], where: { guildId }, _count: { _all: true }, orderBy: { _count: { userId: "desc" } }, take })
     : await prisma.creatorInviteAttribution.groupBy({ by: ["inviterId"], where: { guildId }, _count: { _all: true }, orderBy: { _count: { inviterId: "desc" } }, take });
@@ -50,7 +56,7 @@ export async function saveCreatorRewardMilestone(prisma, guildId, input) {
   if (typeof name !== "string" || !name.trim() || name.length > 80) throw new TypeError("Milestone name must be 1–80 characters.");
   if (!["videos", "invites"].includes(metric)) throw new TypeError("Milestone metric must be videos or invites.");
   if (!Number.isSafeInteger(threshold) || threshold < 1 || threshold > 1000000) throw new RangeError("Milestone threshold must be between 1 and 1,000,000.");
-  if (roleId !== null && (typeof roleId !== "string" || !/^\\d{17,20}$/.test(roleId))) throw new TypeError("Milestone role must be a valid Discord role ID.");
+  if (roleId !== null && (typeof roleId !== "string" || !/^\d{17,20}$/.test(roleId))) throw new TypeError("Milestone role must be a valid Discord role ID.");
   if (!Number.isSafeInteger(coins) || coins < 0 || coins > 100000) throw new RangeError("Milestone coins must be between 0 and 100,000.");
   if (typeof enabled !== "boolean" || (!roleId && coins === 0)) throw new TypeError("Enable a milestone and configure a role or coin reward.");
   return prisma.creatorRewardMilestone.upsert({
