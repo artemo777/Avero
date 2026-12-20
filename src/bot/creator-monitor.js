@@ -114,7 +114,11 @@ async function listTikTokUploads(connection) {
     likeCount: safeCount(item.like_count),
     commentCount: safeCount(item.comment_count),
     shareCount: safeCount(item.share_count)
-  })).filter((item) => item.id && item.url && new URL(item.url).hostname.endsWith("tiktok.com"));
+  })).filter((item) => {
+    if (!item.id || !item.url) return false;
+    try { return ["tiktok.com", "www.tiktok.com", "m.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"].includes(new URL(item.url).hostname); }
+    catch { return false; }
+  });
 }
 
 function extractExternalVideoId(platform, value) {
@@ -143,6 +147,7 @@ async function updateExistingVideo(prisma, connection, item) {
     const manualRows = await prisma.creatorVideo.findMany({
       where: { guildId: connection.guildId, userId: connection.userId, platform: connection.platform, externalVideoId: null },
       select: { id: true, videoUrl: true },
+      orderBy: { createdAt: "desc" },
       take: 200
     });
     existing = manualRows.find((row) => extractExternalVideoId(connection.platform, row.videoUrl) === item.id) ?? null;
@@ -249,6 +254,8 @@ export function startCreatorUploadMonitoring(client, prisma, logger = console, i
         catch (error) { logger.warn?.("Could not load creator connections for " + guild.id + ": " + (error?.message ?? error)); }
         for (const connection of connections) await pollConnection(client, prisma, guild, connection, logger);
       }
+    } catch (error) {
+      logger.warn?.("Creator upload monitoring cycle failed: " + (error?.message ?? error));
     } finally {
       running = false;
     }
