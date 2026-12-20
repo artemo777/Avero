@@ -3,6 +3,7 @@ import {
   createCreatorApplication, decideCreatorApplication, isApprovedCreator,
   recordCreatorVideo, setCreatorApplicationMessage
 } from "../../db/creator-repository.js";
+import { getGuildSettings } from "../../db/guild-settings-repository.js";
 
 const PLATFORM_HOSTS = Object.freeze({
   youtube: new Set(["youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"]),
@@ -42,9 +43,13 @@ async function sendToChannel(channel, payload) {
 export async function handleCreatorReviewButton(interaction, prisma) {
   const [, action, applicationId] = interaction.customId.split("|");
   if (!["approve", "reject"].includes(action) || !applicationId) return false;
-  if (!interaction.guildId || !interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild)) {
-    await interaction.reply({ content: "Only members with Manage Server can review Creator Boost applications.", flags: MessageFlags.Ephemeral });
-    return true;
+  if (!interaction.guildId) { await interaction.reply({ content: "Creator Boost reviews are only available inside a server.", flags: MessageFlags.Ephemeral }); return true; }
+  const settings = await getGuildSettings(prisma, interaction.guildId);
+  const reviewerRoleIds = settings.creatorBoostSettings?.reviewerRoleIds ?? [];
+  const hasReviewerRole = reviewerRoleIds.some((roleId) => interaction.member?.roles?.cache?.has(roleId));
+  const isServerManager = interaction.memberPermissions?.has(PermissionFlagsBits.ManageGuild);
+  if (!(reviewerRoleIds.length ? hasReviewerRole || isServerManager : isServerManager)) {
+    await interaction.reply({ content: reviewerRoleIds.length ? "You need one of the configured Creator Boost reviewer roles to review applications." : "Only members with Manage Server can review Creator Boost applications until reviewer roles are configured.", flags: MessageFlags.Ephemeral }); return true;
   }
   await interaction.deferUpdate();
   const result = await decideCreatorApplication(prisma, {
@@ -89,7 +94,7 @@ export const creatorCommand = Object.freeze({
         ] },
         { type: 3, name: "profile_url", description: "Link to your public creator profile.", required: true, max_length: 500 },
         { type: 3, name: "about", description: "What kind of content do you make?", required: true, max_length: 300 },
-        { type: 7, name: "applications_channel", description: "Staff-only channel for applications.", required: true, channel_types: [0, 5] }
+        { type: 7, name: "applications_channel", description: "Optional override for the configured staff application channel.", required: false, channel_types: [0, 5] }
       ] },
       { type: 1, name: "submit", description: "Post a new video in the creator showcase.", options: [
         { type: 3, name: "platform", description: "Where was the video published?", required: true, choices: [
@@ -97,7 +102,7 @@ export const creatorCommand = Object.freeze({
         ] },
         { type: 3, name: "video_url", description: "Public link to your video.", required: true, max_length: 500 },
         { type: 3, name: "title", description: "Short title for the announcement.", required: true, max_length: 150 },
-        { type: 7, name: "showcase_channel", description: "Channel where the video should be shared.", required: true, channel_types: [0, 5] }
+        { type: 7, name: "showcase_channel", description: "Optional override for the configured creator showcase channel.", required: false, channel_types: [0, 5] }
       ] }
     ]
   }),
@@ -108,6 +113,8 @@ export const creatorCommand = Object.freeze({
       await interaction.editReply({ content: "Creator Boost applications are available inside a server." });
       return;
     }
+    const creatorSettings = guildSettings.creatorBoostSettings ?? {};
+    if (creatorSettings.enabled === false) { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
     const action = interaction.options.getSubcommand();
     const platform = interaction.options.getString("platform");
     if (action === "apply") {
@@ -116,7 +123,8 @@ export const creatorCommand = Object.freeze({
         await interaction.editReply({ content: "That profile link doesn't match the selected platform. Use a public HTTPS YouTube or TikTok profile link." });
         return;
       }
-      const channel = interaction.options.getChannel("applications_channel");
+      const channel = interaction.options.getChannel("applications_channel") ?? (creatorSettings.applicationChannelId ? await interaction.guild.channels.fetch(creatorSettings.applicationChannelId).catch(() => null) : null);
+      if (!channel) { await interaction.editReply({ content: "No application channel is configured. Set one in /config → Creator Boost settings, or choose a channel in /creator apply." }); return; }
       if (!channel || channel.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) !== false) {
         await interaction.editReply({ content: "Choose a private staff applications channel so your application is not posted publicly." });
         return;
@@ -167,7 +175,8 @@ export const creatorCommand = Object.freeze({
         return;
       }
       const title = interaction.options.getString("title").trim();
-      const channel = interaction.options.getChannel("showcase_channel");
+      const channel = interaction.options.getChannel("showcase_channel") ?? (creatorSettings.showcaseChannelId ? await interaction.guild.channels.fetch(creatorSettings.showcaseChannelId).catch(() => null) : null);
+      if (!channel) { await interaction.editReply({ content: "No showcase channel is configured. Set one in /config → Creator Boost settings, or choose a channel in /creator submit." }); return; }
       const embed = creatorEmbed(
         interaction,
         title,
