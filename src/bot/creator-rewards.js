@@ -21,11 +21,12 @@ export async function processCreatorMilestoneRewards(guild, prisma, userId) {
   const pending = await getPendingCreatorRewardRoles(prisma, guild.id, userId);
   let rolesApplied = 0;
   if (!pending.length) return { grants, rolesApplied };
+  const botMember = guild.members.me ?? await guild.members.fetchMe().catch(() => null);
   const member = await guild.members.fetch(userId).catch(() => null);
-  if (!member) return { grants, rolesApplied };
+  if (!member || !botMember) return { grants, rolesApplied };
   for (const grant of pending) {
     const role = await guild.roles.fetch(grant.roleId).catch(() => null);
-    if (!role || role.managed || role.position >= guild.members.me.roles.highest.position) continue;
+    if (!role || role.managed || role.position >= botMember.roles.highest.position) continue;
     try {
       if (!member.roles.cache.has(role.id)) await member.roles.add(role, "Avero Creator Boost milestone: " + grant.milestoneId);
       await markCreatorRewardRoleGranted(prisma, guild.id, grant.id);
