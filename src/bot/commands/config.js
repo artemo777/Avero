@@ -115,12 +115,26 @@ async function showReactionRolePicker(interaction, mode) {
   });
 }
 
-function canManage(interaction) {
+function isAdministrator(interaction) {
   const permissions = interaction.memberPermissions ?? interaction.member?.permissions;
   return Boolean(
     permissions?.has(PermissionFlagsBits.Administrator) ||
-    permissions?.has(PermissionFlagsBits.ManageGuild)
+    interaction.guild?.ownerId === interaction.user?.id
   );
+}
+async function canManage(interaction, prisma) {
+  if (isAdministrator(interaction)) return true;
+  if (!interaction.guildId || !prisma) return false;
+  const settings = await getGuildSettings(prisma, interaction.guildId);
+  const roleIds = interaction.member?.roles?.cache?.keys
+    ? [...interaction.member.roles.cache.keys()]
+    : [];
+  return Array.isArray(settings.commandRolePermissions) &&
+    settings.commandRolePermissions.some((entry) =>
+      roleIds.includes(entry.roleId) &&
+      Array.isArray(entry.commands) &&
+      entry.commands.includes("config")
+    );
 }
 function textInput(id, label, value, { style = TextInputStyle.Short, required = false, maxLength = 1000 } = {}) {
   const input = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(required).setMaxLength(maxLength);
@@ -517,8 +531,8 @@ export const configCommand = Object.freeze({
   }),
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Config command requires a database client.");
-    if (!canManage(interaction)) {
-      await interaction.reply({ content: "You need **Manage Server** to change these settings.", flags: MessageFlags.Ephemeral });
+    if (!await canManage(interaction, prisma)) {
+      await interaction.reply({ content: "You need Administrator or a staff role granted /config access in Roles & Permissions.", flags: MessageFlags.Ephemeral });
       return;
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
@@ -534,8 +548,8 @@ export const configCommand = Object.freeze({
 });
 export async function handleConfigButton(interaction, prisma) {
   if (!interaction.customId?.startsWith("avero-config|")) return false;
-  if (!interaction.guildId || !canManage(interaction)) {
-    await interaction.reply({ content: "You need **Manage Server** to edit these settings.", flags: MessageFlags.Ephemeral });
+  if (!interaction.guildId || !await canManage(interaction, prisma)) {
+    await interaction.reply({ content: "You need Administrator or a staff role granted /config access in Roles & Permissions.", flags: MessageFlags.Ephemeral });
     return true;
   }
   const parts = interaction.customId.split("|");
@@ -795,8 +809,8 @@ export async function handleConfigButton(interaction, prisma) {
 }
 export async function handleConfigModal(interaction, prisma) {
   if (!interaction.customId?.startsWith("avero-config-modal|")) return false;
-  if (!interaction.guildId || !canManage(interaction)) {
-    await interaction.reply({ content: "You need **Manage Server** to save these settings.", flags: MessageFlags.Ephemeral });
+  if (!interaction.guildId || !await canManage(interaction, prisma)) {
+    await interaction.reply({ content: "You need Administrator or a staff role granted /config access in Roles & Permissions.", flags: MessageFlags.Ephemeral });
     return true;
   }
   const [, kind, modalRoleId] = interaction.customId.split("|");
@@ -968,8 +982,8 @@ export const AVERO_SUPPORT_URL = SUPPORT_URL;
 
 export async function handleConfigSelect(interaction, prisma) {
   if (!interaction.customId?.startsWith("avero-config-select|")) return false;
-  if (!interaction.guildId || !canManage(interaction)) {
-    await interaction.reply({ content: "You need **Manage Server** to edit these settings.", flags: MessageFlags.Ephemeral });
+  if (!interaction.guildId || !await canManage(interaction, prisma)) {
+    await interaction.reply({ content: "You need Administrator or a staff role granted /config access in Roles & Permissions.", flags: MessageFlags.Ephemeral });
     return true;
   }
 
