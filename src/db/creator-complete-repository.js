@@ -137,3 +137,10 @@ export async function updateCreatorPlatformPoll(prisma, connectionId, { checkedA
     data: { lastCheckedAt: checkedAt, ...(lastExternalVideoId ? { lastExternalVideoId } : {}), ...(typeof enabled === "boolean" ? { enabled } : {}) }
   });
 }
+
+export async function getPendingCreatorRewardRoles(prisma, guildId, userId) {
+  return prisma.creatorRewardGrant.findMany({
+    where: { guildId, userId, roleGranted: false, roleId: { not: null } },
+    orderBy: { grantedAt: "asc" }
+  });
+}
