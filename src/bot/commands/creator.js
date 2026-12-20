@@ -1,6 +1,6 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, PermissionFlagsBits } from "discord.js";
 import {
-  createCreatorApplication, decideCreatorApplication, isApprovedCreator,
+  createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, isApprovedCreator,
   recordCreatorVideo, setCreatorApplicationMessage
 } from "../../db/creator-repository.js";
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
@@ -163,12 +163,15 @@ export const creatorCommand = Object.freeze({
         new ButtonBuilder().setCustomId("avero-creator|approve|" + saved.application.id).setLabel("Approve creator").setStyle(ButtonStyle.Success),
         new ButtonBuilder().setCustomId("avero-creator|reject|" + saved.application.id).setLabel("Reject").setStyle(ButtonStyle.Danger)
       );
+      let applicationMessage;
       try {
-        const message = await sendToChannel(channel, { embeds: [embed], components: [controls] });
-        await setCreatorApplicationMessage(prisma, saved.application.id, channel.id, message.id);
-      } catch (error) {
-        await interaction.editReply({ content: "Your application was saved, but Avero couldn't post it to the staff channel. Ask a server admin to check the channel permissions and review the application ID: " + saved.application.id });
-        throw error;
+        applicationMessage = await sendToChannel(channel, { embeds: [embed], components: [controls] });
+        await setCreatorApplicationMessage(prisma, saved.application.id, channel.id, applicationMessage.id);
+      } catch {
+        if (applicationMessage) await applicationMessage.delete().catch(() => {});
+        await deletePendingCreatorApplication(prisma, saved.application.id).catch(() => {});
+        await interaction.editReply({ content: "Avero couldn't deliver your application to the staff channel, so it wasn't kept as pending. Check the channel permissions and try /creator apply again." });
+        return;
       }
       await interaction.editReply({ content: "Your application was saved and sent to the staff team in " + channel.toString() + ". You'll receive a DM when it's reviewed." });
       return;
