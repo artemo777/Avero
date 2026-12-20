@@ -2,7 +2,7 @@ import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlag
 import { randomBytes } from "node:crypto";
 import {
   createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, isApprovedCreator,
-  recordCreatorVideo, setCreatorApplicationMessage, isApprovedCreator
+  recordCreatorVideo, setCreatorApplicationMessage
 } from "../../db/creator-repository.js";
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
 import { getCreatorDashboard, getCreatorLeaderboard, listCreatorRewardMilestones, saveCreatorRewardMilestone } from "../../db/creator-complete-repository.js";
