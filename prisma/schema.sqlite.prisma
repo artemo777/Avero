@@ -102,7 +102,7 @@ model GuildSettings {
   profileName     String?
   profileBio      String?
   profileTheme    String   @default("violet")
-  creatorBoostSettings Json @default("{\"enabled\":true,\"applicationChannelId\":null,\"showcaseChannelId\":null,\"reviewerRoleIds\":[]}")
+  creatorBoostSettings Json
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
