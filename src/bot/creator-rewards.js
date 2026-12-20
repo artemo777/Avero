@@ -5,14 +5,15 @@ import {
 
 export async function processCreatorMilestoneRewards(guild, prisma, userId) {
   if (!guild || !userId) return { grants: 0, rolesApplied: 0 };
-  const [videoCount, inviteCount, milestones] = await Promise.all([
+  const [videoCount, inviteCount, milestones, guildSettings] = await Promise.all([
     prisma.creatorVideo.count({ where: { guildId: guild.id, userId } }),
     prisma.creatorInviteAttribution.count({ where: { guildId: guild.id, inviterId: userId } }),
-    listCreatorRewardMilestones(prisma, guild.id)
+    listCreatorRewardMilestones(prisma, guild.id),
+    prisma.guildSettings.findUnique({ where: { guildId: guild.id }, select: { currencyEnabled: true } })
   ]);
   let grants = 0;
   for (const milestone of milestones) {
-    if (!milestone.enabled) continue;
+    if (!milestone.enabled || (milestone.coins > 0 && guildSettings?.currencyEnabled === false)) continue;
     const metricValue = milestone.metric === "videos" ? videoCount : milestone.metric === "invites" ? inviteCount : 0;
     if (metricValue < milestone.threshold) continue;
     const result = await grantCreatorMilestone(prisma, { guildId: guild.id, userId, milestone, metricValue });
