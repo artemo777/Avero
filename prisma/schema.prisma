@@ -465,3 +465,38 @@ model CommandReminder {
   @@unique([guildId, userId, commandName])
   @@index([enabled, minuteOfDay])
 }
+
+model CreatorApplication {
+  id                   String   @id @default(cuid())
+  guildId              String
+  userId               String
+  platform             String
+  profileUrl           String
+  about                String
+  status               String   @default("pending")
+  applicationChannelId String?
+  applicationMessageId String?
+  reviewedById         String?
+  reviewedAt           DateTime?
+  reviewReason         String?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([guildId, userId, status])
+  @@index([guildId, status, createdAt])
+}
+
+model CreatorVideo {
+  id        String   @id @default(cuid())
+  guildId   String
+  userId    String
+  platform  String
+  videoUrl  String
+  title     String
+  channelId String
+  messageId String
+  createdAt DateTime @default(now())
+
+  @@unique([guildId, videoUrl])
+  @@index([guildId, userId, createdAt])
+}
