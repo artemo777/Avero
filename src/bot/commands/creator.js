@@ -151,7 +151,7 @@ export const creatorCommand = Object.freeze({
     const guildSettings = await getGuildSettings(prisma, interaction.guildId);
     const creatorSettings = guildSettings.creatorBoostSettings ?? {};
     const action = interaction.options.getSubcommand();
-    if (creatorSettings.enabled === false && action !== "disconnect" && action !== "privacy" && action !== "dashboard" && action !== "leaderboard" && action !== "milestones" && action !== "overview") { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
+    if (creatorSettings.enabled === false && !["disconnect", "privacy", "dashboard", "leaderboard"].includes(action)) { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
     if (action === "dashboard") {
       await processCreatorMilestoneRewards(interaction.guild, prisma, interaction.user.id);
       const stats = await getCreatorDashboard(prisma, interaction.guildId, interaction.user.id);
