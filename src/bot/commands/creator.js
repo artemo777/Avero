@@ -5,7 +5,7 @@ import {
   recordCreatorVideo, setCreatorApplicationMessage
 } from "../../db/creator-repository.js";
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
-import { getCreatorDashboard, getCreatorLeaderboard, listCreatorRewardMilestones, saveCreatorRewardMilestone } from "../../db/creator-complete-repository.js";
+import { getCreatorDashboard, getCreatorLeaderboard } from "../../db/creator-complete-repository.js";
 import { processCreatorMilestoneRewards } from "../creator-rewards.js";
 import { createCreatorOAuthState, setCreatorInviteTrackingOptOut } from "../../db/creator-complete-repository.js";
 import { creatorAuthorizationUrl, revokeCreatorPlatformConnection } from "../creator-oauth.js";
