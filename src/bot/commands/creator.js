@@ -113,8 +113,6 @@ export const creatorCommand = Object.freeze({
       await interaction.editReply({ content: "Creator Boost applications are available inside a server." });
       return;
     }
-    const creatorSettings = guildSettings.creatorBoostSettings ?? {};
-    if (creatorSettings.enabled === false) { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
     const guildSettings = await getGuildSettings(prisma, interaction.guildId);
     const creatorSettings = guildSettings.creatorBoostSettings ?? {};
     if (creatorSettings.enabled === false) { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
