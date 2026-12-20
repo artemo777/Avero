@@ -480,6 +480,7 @@ model CreatorApplication {
   reviewedById         String?
   reviewedAt           DateTime?
   reviewReason         String?
+  inviteTrackingOptOut Boolean  @default(false)
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
