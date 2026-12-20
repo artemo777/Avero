@@ -39,6 +39,7 @@ CREATE TABLE "CreatorRewardGrant" (
   "metricValue" INTEGER NOT NULL,
   "roleId" TEXT,
   "coins" INTEGER NOT NULL DEFAULT 0,
+  "roleGranted" BOOLEAN NOT NULL DEFAULT false,
   "grantedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "CreatorRewardGrant_pkey" PRIMARY KEY ("id")
 );
