@@ -8,6 +8,8 @@ function encryptionKey() {
   return key;
 }
 
+export function assertCreatorTokenEncryptionReady() { encryptionKey(); return true; }
+
 export function encryptCreatorToken(value) {
   if (typeof value !== "string" || !value) throw new TypeError("A non-empty platform token is required.");
   const iv = randomBytes(12);
