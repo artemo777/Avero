@@ -229,8 +229,12 @@ export const creatorCommand = Object.freeze({
     }
     if (action === "disconnect") {
       const platform = interaction.options.getString("platform");
-      const removed = await revokeCreatorPlatformConnection(prisma, interaction.guildId, interaction.user.id, platform);
-      await interaction.editReply({ content: removed ? "Your " + (platform === "youtube" ? "YouTube" : "TikTok") + " connection was disconnected and its stored credentials were deleted." : "No connected " + platform + " account was found." });
+      const result = await revokeCreatorPlatformConnection(prisma, interaction.guildId, interaction.user.id, platform);
+      await interaction.editReply({ content: !result
+        ? "No connected " + platform + " account was found."
+        : result.revoked
+          ? "Your " + (platform === "youtube" ? "YouTube" : "TikTok") + " connection was revoked and its stored credentials were deleted."
+          : "Your stored " + platform + " credentials were deleted, but Avero could not confirm remote token revocation. Remove Avero from the platform's connected-app settings as well." });
       return;
     }
     if (action === "set-milestone") {
