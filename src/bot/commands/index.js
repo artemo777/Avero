@@ -29,6 +29,7 @@ import { leaderboardCommand } from "./leaderboard.js";
 import { convertCommand } from "./convert.js";
 import { petCommand } from "./pet.js";
 import { remindersCommand } from "./reminders.js";
+import { creatorCommand } from "./creator.js";
 
 export const commands = Object.freeze([
   pingCommand,
@@ -62,5 +63,6 @@ export const commands = Object.freeze([
   leaderboardCommand,
   convertCommand,
   petCommand,
-  remindersCommand
+  remindersCommand,
+  creatorCommand
 ]);
