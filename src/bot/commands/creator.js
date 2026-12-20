@@ -1,11 +1,14 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, PermissionFlagsBits } from "discord.js";
+import { randomBytes } from "node:crypto";
 import {
   createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, isApprovedCreator,
-  recordCreatorVideo, setCreatorApplicationMessage
+  recordCreatorVideo, setCreatorApplicationMessage, isApprovedCreator
 } from "../../db/creator-repository.js";
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
 import { getCreatorDashboard, getCreatorLeaderboard, listCreatorRewardMilestones, saveCreatorRewardMilestone } from "../../db/creator-complete-repository.js";
 import { processCreatorMilestoneRewards } from "../creator-rewards.js";
+import { createCreatorOAuthState } from "../../db/creator-complete-repository.js";
+import { creatorAuthorizationUrl, revokeCreatorPlatformConnection } from "../creator-oauth.js";
 
 const PLATFORM_HOSTS = Object.freeze({
   youtube: new Set(["youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"]),
@@ -122,6 +125,16 @@ export const creatorCommand = Object.freeze({
       ] },
       { type: 1, name: "overview", description: "View Creator Boost statistics for this server." },
       { type: 1, name: "milestones", description: "List this server's Creator Boost reward milestones." },
+      { type: 1, name: "connect", description: "Connect your YouTube or TikTok account for automatic upload monitoring.", options: [
+        { type: 3, name: "platform", description: "Choose an account to connect.", required: true, choices: [
+          { name: "YouTube", value: "youtube" }, { name: "TikTok", value: "tiktok" }
+        ] }
+      ] },
+      { type: 1, name: "disconnect", description: "Disconnect an automatically monitored creator account.", options: [
+        { type: 3, name: "platform", description: "Choose an account to disconnect.", required: true, choices: [
+          { name: "YouTube", value: "youtube" }, { name: "TikTok", value: "tiktok" }
+        ] }
+      ] },
       { type: 1, name: "set-milestone", description: "Create or update a Creator Boost reward milestone.", options: [
         { type: 3, name: "key", description: "Stable key, e.g. first-10-videos.", required: true, min_length: 2, max_length: 40 },
         { type: 3, name: "name", description: "Milestone name shown to creators.", required: true, max_length: 80 },
@@ -190,6 +203,27 @@ export const creatorCommand = Object.freeze({
       const milestones = await listCreatorRewardMilestones(prisma, interaction.guildId);
       const description = milestones.length ? milestones.map((item) => "**" + item.name + "** · " + item.threshold + " " + item.metric + " · " + (item.enabled ? "Enabled" : "Paused") + " · " + (item.roleId ? "<@&" + item.roleId + ">" : "") + (item.coins ? " · " + item.coins + " coins" : "")).join("\n") : "No milestones configured. A server manager can create one with /creator set-milestone.";
       await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle("Creator Boost milestones").setDescription(description.slice(0, 4000))] });
+      return;
+    }
+    if (action === "connect") {
+      if (!await isApprovedCreator(prisma, interaction.guildId, interaction.user.id)) {
+        await interaction.editReply({ content: "Your Creator Boost application must be approved before connecting an automatic upload source." });
+        return;
+      }
+      const platform = interaction.options.getString("platform");
+      const state = randomBytes(32).toString("base64url");
+      const authorizationUrl = creatorAuthorizationUrl(platform, state);
+      await createCreatorOAuthState(prisma, {
+        state, guildId: interaction.guildId, userId: interaction.user.id, platform,
+        expiresAt: new Date(Date.now() + 10 * 60 * 1000)
+      });
+      await interaction.editReply({ content: "Connect your " + (platform === "youtube" ? "YouTube" : "TikTok") + " account using this official authorization link. The link expires in 10 minutes.\n" + authorizationUrl });
+      return;
+    }
+    if (action === "disconnect") {
+      const platform = interaction.options.getString("platform");
+      const removed = await revokeCreatorPlatformConnection(prisma, interaction.guildId, interaction.user.id, platform);
+      await interaction.editReply({ content: removed ? "Your " + (platform === "youtube" ? "YouTube" : "TikTok") + " connection was disconnected and its stored credentials were deleted." : "No connected " + platform + " account was found." });
       return;
     }
     if (action === "set-milestone") {
