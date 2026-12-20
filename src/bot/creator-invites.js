@@ -49,8 +49,7 @@ export async function handleCreatorMemberJoin(member, prisma, logger = console) 
     const increased = [];
     for (const [code, invite] of current) {
       const old = previous.get(code);
-      const oldUses = old?.uses ?? 0;
-      if (invite.uses !== null && invite.uses > oldUses && invite.inviterId) increased.push({ code, inviterId: invite.inviterId });
+      if (old && old.uses !== null && invite.uses !== null && invite.uses > old.uses && invite.inviterId) increased.push({ code, inviterId: invite.inviterId });
     }
     if (increased.length !== 1) return { attributed: false, reason: increased.length ? "ambiguous" : "no_matching_invite" };
     const match = increased[0];
