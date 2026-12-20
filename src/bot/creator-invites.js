@@ -53,6 +53,11 @@ export async function handleCreatorMemberJoin(member, prisma, logger = console) 
     }
     if (increased.length !== 1) return { attributed: false, reason: increased.length ? "ambiguous" : "no_matching_invite" };
     const match = increased[0];
+    const approvedCreator = await prisma.creatorApplication.findFirst({
+      where: { guildId, userId: match.inviterId, status: "approved" },
+      select: { id: true }
+    });
+    if (!approvedCreator) return { attributed: false, reason: "inviter_not_approved_creator" };
     const result = await recordCreatorInviteAttribution(prisma, {
       guildId, userId: member.id, inviterId: match.inviterId, inviteCode: match.code, joinedAt: member.joinedAt ?? new Date()
     });
