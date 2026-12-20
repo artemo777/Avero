@@ -117,13 +117,36 @@ async function listTikTokUploads(connection) {
   })).filter((item) => item.id && item.url && new URL(item.url).hostname.endsWith("tiktok.com"));
 }
 
+function extractExternalVideoId(platform, value) {
+  try {
+    const url = new URL(value);
+    if (platform === "youtube") {
+      if (url.hostname === "youtu.be") return url.pathname.split("/").filter(Boolean)[0] ?? null;
+      const queryId = url.searchParams.get("v");
+      if (queryId) return queryId;
+      return url.pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1] ?? null;
+    }
+    return url.pathname.match(/\/video\/(\d+)/)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function updateExistingVideo(prisma, connection, item) {
-  const existing = await prisma.creatorVideo.findFirst({
-    where: { guildId: connection.guildId, OR: [
-      { platform: connection.platform, externalVideoId: item.id },
-      { videoUrl: item.url }
-    ] }
+  let existing = await prisma.creatorVideo.findFirst({
+    where: { guildId: connection.guildId, platform: connection.platform, externalVideoId: item.id }
   });
+  if (!existing) {
+    existing = await prisma.creatorVideo.findFirst({ where: { guildId: connection.guildId, videoUrl: item.url } });
+  }
+  if (!existing) {
+    const manualRows = await prisma.creatorVideo.findMany({
+      where: { guildId: connection.guildId, userId: connection.userId, platform: connection.platform, externalVideoId: null },
+      select: { id: true, videoUrl: true },
+      take: 200
+    });
+    existing = manualRows.find((row) => extractExternalVideoId(connection.platform, row.videoUrl) === item.id) ?? null;
+  }
   if (!existing) return null;
   await prisma.creatorVideo.update({ where: { id: existing.id }, data: {
     externalVideoId: item.id, viewCount: item.viewCount, likeCount: item.likeCount,
