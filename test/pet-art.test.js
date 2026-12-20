@@ -66,3 +66,20 @@ test("optional artwork loader rejects unknown species and safely falls back when
   assert.equal(getPetArtwork("dog"), null);
   assert.equal(getPetArtwork("dog"), null);
 });
+
+
+test("each equipped clothing slot changes the rendered pet artwork", async () => {
+  const base = { ...sample("dog"), equippedItems: [] };
+  const slots = [
+    { slot: "collar", itemId: "blue_collar" },
+    { slot: "neck", itemId: "cozy_scarf" },
+    { slot: "body", itemId: "mint_hoodie" },
+    { slot: "body", itemId: "royal_cape" },
+    { slot: "head", itemId: "star_crown" }
+  ];
+  const plain = await renderPetCard(base);
+  for (const item of slots) {
+    const dressed = await renderPetCard({ ...base, equippedItems: [item] });
+    assert.notDeepEqual(dressed, plain, "expected " + item.itemId + " to render");
+  }
+});
