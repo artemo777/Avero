@@ -10,7 +10,7 @@ import { helpCommand } from "../src/bot/commands/help.js";
 import { profileCommand, profileEditCommand, handleProfileBioModal } from "../src/bot/commands/profile.js";
 import { commands } from "../src/bot/commands/index.js";
 import { createGamePanel, handleGameComponent, readComponentId, renderCollectionSets, renderGames, renderInventory, runCoinflip, runRps } from "../src/bot/game-ui.js";
-import { buildConfigPanel } from "../src/bot/commands/config.js";
+import { buildConfigPanel, buildCreatorBoostConfigPanel } from "../src/bot/commands/config.js";
 
 test("bot configuration requires a token without exposing its value", () => {
   assert.throws(() => loadBotConfig({}), /DISCORD_TOKEN is required/);
@@ -745,6 +745,26 @@ test("config dashboard groups compact monochrome controls inside its Components 
   assert.ok(buttons.some((button) => button.custom_id === "avero-config|theme|mono"));
 });
 
+
+test("Creator Boost config panel displays server-specific channels and reviewer roles", () => {
+  const payload = buildCreatorBoostConfigPanel({
+    creatorBoostSettings: {
+      enabled: false,
+      applicationChannelId: "12345678901234567",
+      showcaseChannelId: "12345678901234568",
+      reviewerRoleIds: ["12345678901234569", "12345678901234570"]
+    }
+  }, "Test Server");
+  const panel = payload.components[0].toJSON();
+  const text = JSON.stringify(panel);
+  assert.match(text, /Creator Boost settings/);
+  assert.match(text, /Paused/);
+  assert.match(text, /12345678901234567/);
+  assert.match(text, /12345678901234568/);
+  assert.match(text, /12345678901234569/);
+  assert.match(text, /12345678901234570/);
+  assert.ok(panel.components.some((component) => component.type === 1 && component.components.some((button) => button.custom_id === "avero-config|creator-boost-reviewers")));
+});
 
 test("profile bio modal cannot bypass a currency pause applied after opening the editor", async () => {
   let response;
