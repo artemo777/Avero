@@ -1,3 +1,5 @@
+ALTER TABLE "GuildSettings" ADD COLUMN "creatorBoostSettings" JSONB NOT NULL DEFAULT '{"enabled":true,"applicationChannelId":null,"showcaseChannelId":null,"reviewerRoleIds":[]}'::jsonb;
+
 CREATE TABLE "CreatorApplication" (
   "id" TEXT NOT NULL,
   "guildId" TEXT NOT NULL,
