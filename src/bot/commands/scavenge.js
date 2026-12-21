@@ -24,7 +24,7 @@ export const scavengeCommand = Object.freeze({
       await interaction.reply({ content: "Choose one of the listed expedition routes.", flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     await interaction.editReply(await runScavenge(prisma, interaction.guildId, interaction.user.id, routeId));
   }
 });

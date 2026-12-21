@@ -27,7 +27,7 @@ export const workCommand = Object.freeze({
   }),
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Work command requires a database client.");
-    await interaction.deferReply({ flags: interaction.guildId ? undefined : MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!interaction.guildId) {
       await interaction.editReply({ content: "Work is available inside a server." });
       return;
@@ -70,7 +70,9 @@ export const workCommand = Object.freeze({
           : "Next shift " + discordTimestamp(result.nextAt, "R") + " (" + discordTimestamp(result.nextAt, "f") + ").";
       await interaction.editReply(panel(result.worked ? "Shift complete" : "Work unavailable", description));
       const promotionAnnouncement = renderPromotionAnnouncement(result, interaction.user.id);
-      if (promotionAnnouncement) await interaction.followUp(promotionAnnouncement);
+      if (promotionAnnouncement && interaction.channel?.isTextBased?.() && typeof interaction.channel.send === "function") {
+        await interaction.channel.send({ ...promotionAnnouncement, allowedMentions: { parse: [] } });
+      }
       return;
     }
   }

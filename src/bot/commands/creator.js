@@ -1,4 +1,5 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags, PermissionFlagsBits } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits } from "discord.js";
+import { createPanel, escapeMarkdown, maskedLink, THEME } from "../../../averoui/index.js";
 import { randomBytes } from "node:crypto";
 import {
   createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, isApprovedCreator,
@@ -23,15 +24,12 @@ export function validateCreatorUrl(value, platform) {
   return Boolean(PLATFORM_HOSTS[platform]?.has(url.hostname.toLowerCase()));
 }
 
-function creatorEmbed(interaction, title, description, color) {
-  return new EmbedBuilder()
-    .setColor(color)
-    .setAuthor({ name: "AVERO  /  CREATOR BOOST", iconURL: interaction.client.user.displayAvatarURL() })
-    .setTitle(title)
-    .setDescription(description)
-    .addFields({ name: "Creator", value: interaction.user.toString(), inline: true })
-    .setFooter({ text: "Avero Creator Boost" })
-    .setTimestamp();
+export function creatorResponseIsEphemeral(action) {
+  return action !== "leaderboard";
+}
+
+function creatorPanel({ eyebrow = "AVERO / CREATOR BOOST", title, description, sections = [], accentColor = THEME.colors.primary, footer = "Avero Creator Boost" }) {
+  return createPanel({ eyebrow, title, description, sections, accentColor, footer });
 }
 
 async function sendToChannel(channel, payload) {
@@ -39,8 +37,8 @@ async function sendToChannel(channel, payload) {
     throw new TypeError("Choose a text channel where Avero can post messages.");
   }
   const permissions = channel.permissionsFor(channel.guild.members.me);
-  if (!permissions?.has(["ViewChannel", "SendMessages", "EmbedLinks"])) {
-    throw new RangeError("Avero needs View Channel, Send Messages and Embed Links in that channel.");
+  if (!permissions?.has(["ViewChannel", "SendMessages"])) {
+    throw new RangeError("Avero needs View Channel and Send Messages in that channel.");
   }
   return channel.send({ ...payload, allowedMentions: { parse: [] } });
 }
@@ -72,24 +70,71 @@ export async function handleCreatorReviewButton(interaction, prisma) {
     decision: action === "approve" ? "approved" : "rejected"
   });
   if (result.status === "missing") {
-    await interaction.editReply({ content: "This application could not be found.", embeds: [], components: [] });
+    await interaction.editReply({
+      content: null,
+      embeds: [],
+      flags: MessageFlags.IsComponentsV2,
+      components: [creatorPanel({
+        eyebrow: "STAFF REVIEW",
+        title: "Application unavailable",
+        description: "This application could not be found. It may have been removed or the review link may be outdated.",
+        footer: "Reopen Creator Boost in /config to review current applications"
+      })]
+    });
     return true;
   }
   if (result.status === "already_decided") {
-    await interaction.editReply({ content: "This application was already reviewed as **" + result.application.status + "**.", components: [] });
+    await interaction.editReply({
+      content: null,
+      embeds: [],
+      flags: MessageFlags.IsComponentsV2,
+      components: [creatorPanel({
+        eyebrow: "STAFF REVIEW",
+        title: "Already reviewed",
+        description: "This application was already reviewed as **" + result.application.status + "**.",
+        footer: "No further action is needed"
+      })]
+    });
     return true;
   }
   const application = result.application;
-  const embed = EmbedBuilder.from(interaction.message.embeds[0])
-    .setColor(action === "approve" ? 0x35b779 : 0xd9534f)
-    .addFields({ name: "Review", value: (action === "approve" ? "Approved" : "Not approved") + " by " + interaction.user.toString() });
-  await interaction.editReply({ embeds: [embed], components: [] });
+  const approved = action === "approve";
+  const reviewPanel = creatorPanel({
+    eyebrow: "STAFF REVIEW · COMPLETED",
+    title: approved ? "Creator approved" : "Application not approved",
+    description: approved
+      ? "<@" + application.userId + "> has been approved for Creator Boost."
+      : "<@" + application.userId + ">’s Creator Boost application was not approved.",
+    sections: [
+      "**Application** · `" + application.id + "`",
+      "**Reviewed by** · <@" + interaction.user.id + ">",
+      "**Status** · " + (approved ? "Approved" : "Not approved")
+    ],
+    accentColor: approved ? THEME.colors.success : THEME.colors.danger,
+    footer: "Staff review complete · review controls closed"
+  });
+  await interaction.editReply({
+    content: null,
+    embeds: [],
+    flags: MessageFlags.IsComponentsV2,
+    components: [reviewPanel],
+    allowedMentions: { parse: [] }
+  });
   const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
   if (applicant) {
+    const approved = action === "approve";
     await applicant.send({
-      content: action === "approve"
-        ? "Your Avero Creator Boost application was approved! You can now use /creator submit to share YouTube and TikTok videos in the server showcase."
-        : "Thanks for applying to Avero Creator Boost. Your application was not approved this time. You can contact the server staff if you'd like feedback.",
+      flags: MessageFlags.IsComponentsV2,
+      components: [creatorPanel({
+        eyebrow: "AVERO / CREATOR BOOST · APPLICATION UPDATE",
+        title: approved ? "You’re approved!" : "Application update",
+        description: approved
+          ? "Your Creator Boost application was approved. You can now share eligible YouTube and TikTok videos with **/creator submit**."
+          : "Thanks for applying. Your Creator Boost application was not approved this time. You can contact the server staff if you’d like feedback.",
+        sections: approved ? ["**Next step** · Use `/creator submit` to share a public video in the server showcase."] : [],
+        accentColor: approved ? THEME.colors.success : THEME.colors.muted,
+        footer: "Avero · Creator Boost"
+      })],
       allowedMentions: { parse: [] }
     }).catch(() => {});
   }
@@ -141,32 +186,36 @@ export const creatorCommand = Object.freeze({
   }),
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Creator Boost requires a database client.");
-    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const action = interaction.options.getSubcommand();
+    await interaction.deferReply(creatorResponseIsEphemeral(action) ? { flags: MessageFlags.Ephemeral } : {});
     if (!interaction.guildId) {
       await interaction.editReply({ content: "Creator Boost applications are available inside a server." });
       return;
     }
     const guildSettings = await getGuildSettings(prisma, interaction.guildId);
     const creatorSettings = guildSettings.creatorBoostSettings ?? {};
-    const action = interaction.options.getSubcommand();
     if (creatorSettings.enabled === false && !["disconnect", "privacy", "dashboard", "leaderboard"].includes(action)) { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
     if (action === "dashboard") {
       await processCreatorMilestoneRewards(interaction.guild, prisma, interaction.user.id);
       const stats = await getCreatorDashboard(prisma, interaction.guildId, interaction.user.id);
       const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + count + "**").join(" · ") || "No videos yet";
       const inviteTrackingLabel = process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED !== "true" ? "Server disabled" : !stats.approved ? "Not active" : stats.inviteTrackingOptOut ? "Off" : "On";
-      const progress = stats.milestones.map((item) => (item.reached ? "✓ " : "• ") + item.name + " — " + item.current + "/" + item.threshold + " " + item.metric).join("\n") || "No milestones configured by this server.";
-      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "**" + item.milestoneName + "** · " + (item.revokedAt ? "Revoked" : "Earned") + (item.coins ? " · " + item.coins + " coins" : " · role reward")).join("\n") : "No rewards earned yet.";
-      const embed = new EmbedBuilder().setColor(0x8b7cff).setTitle("Your Creator Boost dashboard · all time")
-        .setDescription(stats.approved ? "Creator status: **Approved**" : "Creator status: **Not approved yet**")
-        .addFields(
-          { name: "Video submissions", value: "**" + stats.videoCount + "**\n" + platformCounts, inline: true },
-          { name: "Attributed invites", value: "**" + stats.inviteCount + "**\nTracking: " + inviteTrackingLabel, inline: true },
-          { name: "Platform views", value: "**" + stats.views.toString() + "** views\n" + stats.likes + " likes · " + stats.comments + " comments", inline: true },
-          { name: "Milestone progress", value: progress.slice(0, 1024) },
-          { name: "Rewards", value: rewardText.slice(0, 1024) }
-        );
-      await interaction.editReply({ embeds: [embed] });
+      const progress = stats.milestones.map((item) => (item.reached ? "✓ " : "• ") + escapeMarkdown(item.name) + " — " + item.current + "/" + item.threshold + " " + item.metric).join("\n") || "No milestones configured by this server.";
+      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "**" + escapeMarkdown(item.milestoneName) + "** · " + (item.revokedAt ? "Revoked" : "Earned") + (item.coins ? " · " + item.coins + " coins" : " · role reward")).join("\n") : "No rewards earned yet.";
+      const dashboard = creatorPanel({
+        eyebrow: "PRIVATE CREATOR DASHBOARD · ALL TIME",
+        title: "Your Creator Boost overview",
+        description: stats.approved ? "Creator status: **Approved**" : "Creator status: **Not approved yet**",
+        sections: [
+          "**Video submissions** · " + stats.videoCount + "\n" + platformCounts,
+          "**Attributed invites** · " + stats.inviteCount + "\nTracking: " + inviteTrackingLabel,
+          "**Platform performance** · " + stats.views.toString() + " views\n" + stats.likes + " likes · " + stats.comments + " comments",
+          "**Milestone progress**\n" + progress.slice(0, 900),
+          "**Rewards**\n" + rewardText.slice(0, 900)
+        ],
+        footer: "Private to you · /creator privacy controls invite attribution"
+      });
+      await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [dashboard] });
       return;
     }
     if (action === "leaderboard") {
@@ -176,7 +225,14 @@ export const creatorCommand = Object.freeze({
       const since = days ? new Date(Date.now() - days * 24 * 60 * 60 * 1000) : null;
       const rows = await getCreatorLeaderboard(prisma, interaction.guildId, metric, 10, since);
       const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** <@" + row.userId + "> — " + row.score + (metric === "videos" ? " videos" : metric === "invites" ? " invites" : " views")).join("\n") : "No Creator Boost activity has been recorded yet.";
-      await interaction.editReply({ embeds: [new EmbedBuilder().setColor(0x8b7cff).setTitle(metric === "videos" ? "Creator video leaderboard" : metric === "invites" ? "Creator invite leaderboard" : "Creator views leaderboard").setDescription("Period: **" + (period === "7_days" ? "Last 7 days" : period === "30_days" ? "Last 30 days" : "All time") + "**\n" + description)] });
+      const leaderboard = creatorPanel({
+        eyebrow: "AVERO / CREATOR BOOST · PUBLIC RANKINGS",
+        title: metric === "videos" ? "Video leaderboard" : metric === "invites" ? "Invite leaderboard" : "Platform views leaderboard",
+        description: "Period: **" + (period === "7_days" ? "Last 7 days" : period === "30_days" ? "Last 30 days" : "All time") + "**",
+        sections: [description],
+        footer: "Public server leaderboard · rankings update as activity is recorded"
+      });
+      await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [leaderboard], allowedMentions: { parse: [] } });
       return;
     }
     if (action === "privacy") {
@@ -239,24 +295,30 @@ export const creatorCommand = Object.freeze({
           : "You already have a pending Creator Boost application. Staff will review it soon." });
         return;
       }
-      const embed = creatorEmbed(
-        interaction,
-        "New creator application",
-        "A member has applied to join Creator Boost. Staff can review their public profile and content before approving them.",
-        0x8b7cff
-      ).addFields(
-        { name: "Platform", value: platform === "youtube" ? "YouTube" : "TikTok", inline: true },
-        { name: "Profile", value: profileUrl },
-        { name: "About their content", value: about },
-        { name: "Application ID", value: "`" + saved.application.id + "`" }
-      );
+      const applicationPanel = creatorPanel({
+        eyebrow: "STAFF REVIEW · NEW APPLICATION",
+        title: "Creator application",
+        description: "A member has applied to join Creator Boost. Review their public profile and content before making a decision.",
+        sections: [
+          "**Applicant** · <@" + interaction.user.id + ">",
+          "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
+          "**Profile** · " + maskedLink("Open creator profile", profileUrl),
+          "**About their content**\n" + escapeMarkdown(about),
+          "**Application ID** · `" + saved.application.id + "`"
+        ],
+        footer: "Staff only · use the controls below to review"
+      });
       const controls = new ActionRowBuilder().addComponents(
         new ButtonBuilder().setCustomId("avero-creator|approve|" + saved.application.id).setLabel("Approve creator").setStyle(ButtonStyle.Success),
         new ButtonBuilder().setCustomId("avero-creator|reject|" + saved.application.id).setLabel("Reject").setStyle(ButtonStyle.Danger)
       );
       let applicationMessage;
       try {
-        applicationMessage = await sendToChannel(channel, { embeds: [embed], components: [controls] });
+        applicationPanel.addActionRowComponents(controls);
+        applicationMessage = await sendToChannel(channel, {
+          flags: MessageFlags.IsComponentsV2,
+          components: [applicationPanel]
+        });
         await setCreatorApplicationMessage(prisma, saved.application.id, channel.id, applicationMessage.id);
       } catch {
         if (applicationMessage) await applicationMessage.delete().catch(() => {});
@@ -280,16 +342,21 @@ export const creatorCommand = Object.freeze({
       const title = interaction.options.getString("title").trim();
       const channel = creatorSettings.showcaseChannelId ? await interaction.guild.channels.fetch(creatorSettings.showcaseChannelId).catch(() => null) : null;
       if (!channel) { await interaction.editReply({ content: "No showcase channel is configured. Ask server staff to set one in /config → Creator Boost." }); return; }
-      const embed = creatorEmbed(
-        interaction,
-        title,
-        "A new Creator Boost video is live. Check it out and support the creator!",
-        platform === "youtube" ? 0xff3333 : 0x111111
-      ).addFields(
-        { name: "Platform", value: platform === "youtube" ? "YouTube" : "TikTok", inline: true },
-        { name: "Watch", value: "[Open video](" + videoUrl + ")" }
-      );
-      const message = await sendToChannel(channel, { embeds: [embed] });
+      const showcasePanel = creatorPanel({
+        eyebrow: "AVERO / CREATOR BOOST · NEW VIDEO",
+        title: escapeMarkdown(title),
+        description: "A new Creator Boost video is live. Check it out and support the creator!",
+        sections: [
+          "**Creator** · <@" + interaction.user.id + ">",
+          "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
+          "**Watch** · " + maskedLink("Open video", videoUrl)
+        ],
+        footer: "Shared with the server · Creator Boost"
+      });
+      const message = await sendToChannel(channel, {
+        flags: MessageFlags.IsComponentsV2,
+        components: [showcasePanel]
+      });
       try {
         await recordCreatorVideo(prisma, {
           guildId: interaction.guildId, userId: interaction.user.id, platform,

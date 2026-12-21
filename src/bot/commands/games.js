@@ -13,7 +13,7 @@ export const gamesCommand = Object.freeze({
     }
     // Acknowledge immediately so command dispatch and future UI work cannot
     // consume Discord's short initial-response window.
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     await interaction.editReply(renderGames(interaction.user.id));
   }
 });

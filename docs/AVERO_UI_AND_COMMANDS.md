@@ -26,6 +26,36 @@ reviewed separately before changing gateway intents. Keep Message Content enable
 until the text-based features have been migrated, disabled, or intentionally retired.
 Do not assume a date-based shutdown without an official Discord policy notice.
 
+## Interaction visibility policy
+
+Choose response visibility before the first interaction acknowledgement. Discord fixes
+whether a deferred interaction is ephemeral; adding an Ephemeral flag later in
+`editReply` does not make an already-public response private.
+
+- **Private by default:** personal wallet and purchase details (`/balance`,
+  `/buy`, `/inventory`, `/daily`, `/shop`); personal progress and controls
+  (`/contracts`, `/titles`, `/pet`, `/work`, `/games`, `/guess`,
+  `/coinflip`, `/rps`, `/scavenge`, `/vault`); media conversion
+  (`/convert`); AI, reminders, perks, setup, configuration, administration,
+  autoresponder settings, and profile editing.
+- **Public when intentionally social:** member profiles (`/profile`),
+  achievements, collection showcases, general and Creator Boost leaderboards,
+  reputation lookups, and coin requests (`/ask`) so the recipient can see
+  and respond to the request. Reputation changes and modal reasons are private.
+- **Creator Boost:** application, dashboard, privacy, connect/disconnect, and
+  submission confirmations are private. Staff application cards go only to the
+  configured staff channel; video cards go to the configured public showcase.
+  The Creator Boost leaderboard is public.
+- **Separate announcements:** career promotion announcements are posted to the
+  channel independently of the private work result.
+- Public posts must set `allowedMentions` deliberately. Default to
+  `{ parse: [] }`; allow an explicit user mention only when notifying that
+  specific person is part of the feature.
+
+If a command has both personal and social actions, determine visibility from the
+selected subcommand before calling `deferReply`. Keep follow-up component controls
+on the same visibility surface as the panel that created them.
+
 ## Components V2 design rules
 
 - Use Components V2 for new rich message layouts: Containers, Text Displays,

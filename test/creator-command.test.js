@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canReviewCreatorApplication, validateCreatorUrl } from "../src/bot/commands/creator.js";
+import { canReviewCreatorApplication, creatorResponseIsEphemeral, validateCreatorUrl } from "../src/bot/commands/creator.js";
 import { PermissionFlagsBits } from "discord.js";
 
 test("creator profile and video links must use HTTPS and the selected platform", () => {
@@ -28,4 +28,12 @@ test("Creator Boost reviewer role access supports cached and raw Discord member 
   assert.equal(canReviewCreatorApplication(memberWithoutRole, [roleId], admin), true);
   assert.equal(canReviewCreatorApplication(memberWithCache, [], noAdmin), false);
   assert.equal(canReviewCreatorApplication(memberWithCache, [], admin), true);
+});
+
+
+test("Creator Boost keeps personal actions private and its leaderboard public", () => {
+  for (const action of ["apply", "submit", "dashboard", "privacy", "connect", "disconnect"]) {
+    assert.equal(creatorResponseIsEphemeral(action), true, action + " should be private");
+  }
+  assert.equal(creatorResponseIsEphemeral("leaderboard"), false);
 });

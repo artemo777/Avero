@@ -44,9 +44,13 @@ test("profile customization requires ownership of avatar decorations and showcas
   );
 });
 
-test("profile customization rejects unsupported colors, banners, and oversized bios", async () => {
-  const prisma = { $transaction: async (callback) => callback(prisma), memberProfile: { upsert: async () => ({}) } };
-  await assert.rejects(updateProfileCustomization(prisma, "g", "u", { profileAccentColor: 0x123456 }), /accent color/i);
+test("profile customization accepts any valid RGB accent and rejects out-of-range colors", async () => {
+  let saved;
+  const prisma = { $transaction: async (callback) => callback(prisma), memberProfile: { upsert: async (args) => { saved = args.update; return args.update; } } };
+  await updateProfileCustomization(prisma, "g", "u", { profileAccentColor: 0x123456 });
+  assert.equal(saved.profileAccentColor, 0x123456);
+  await assert.rejects(updateProfileCustomization(prisma, "g", "u", { profileAccentColor: -1 }), /RGB accent color/i);
+  await assert.rejects(updateProfileCustomization(prisma, "g", "u", { profileAccentColor: 0x1000000 }), /RGB accent color/i);
   await assert.rejects(updateProfileCustomization(prisma, "g", "u", { profileBanner: "unknown" }), /banner/i);
   await assert.rejects(updateProfileCustomization(prisma, "g", "u", { profileBio: "x".repeat(121) }), /120 characters/i);
 });

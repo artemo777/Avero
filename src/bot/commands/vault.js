@@ -24,7 +24,7 @@ export const vaultCommand = Object.freeze({
     }
     const guess = interaction.options.getString("code");
     if (guess === null || guess === undefined) {
-      await interaction.deferReply();
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const purchases = prisma ? await getCurrencyPurchases(prisma, interaction.guildId, interaction.user.id) : [];
       const hasNotebook = purchases.some((purchase) => purchase.itemId === "field_notebook");
       await interaction.editReply(renderVaultChallenge(createVaultChallenge(interaction.guildId, now), interaction.user.id, { hasNotebook, rewardsEnabled: settings?.currencyEnabled !== false }));
@@ -36,7 +36,7 @@ export const vaultCommand = Object.freeze({
       return;
     }
 
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const challenge = createVaultChallenge(interaction.guildId, now);
     const won = guess === challenge.code;
     const attempt = await submitDailyVaultAttempt(
@@ -49,8 +49,7 @@ export const vaultCommand = Object.freeze({
     );
     if (!attempt.submitted) {
       await interaction.editReply({
-        content: "You have already submitted today's Vault code. The next puzzle is available at 00:00 UTC.",
-        flags: MessageFlags.Ephemeral
+        content: "You have already submitted today's Vault code. The next puzzle is available at 00:00 UTC."
       });
       return;
     }

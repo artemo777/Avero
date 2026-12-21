@@ -37,7 +37,7 @@ export const buyCommand = Object.freeze({
       await interaction.reply({ content: item?.hidden ? "That legacy badge is retired and is no longer available for purchase." : "That item is not in the shop.", flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const result = await purchaseCurrencyItem(prisma, interaction.guildId, interaction.user.id, item.id, item.price, { currency: item.currency ?? "coins" });
     await interaction.editReply(renderBuy(result, item, interaction.user.id));
   }

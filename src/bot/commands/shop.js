@@ -14,7 +14,7 @@ export const shopCommand = Object.freeze({
       await interaction.reply({ content: "The Avero shop is available inside a server.", flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     await interaction.editReply(await renderShop(prisma, interaction.guildId, interaction.user.id));
   }
 });

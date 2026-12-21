@@ -125,3 +125,4 @@ test("work career board paginates at five jobs and uses the professor mascot", a
   assert.match(secondText, new RegExp(WORK_JOBS[5].name));
   assert.match(secondText, /PAGE 2 OF 4/);
 });
+
