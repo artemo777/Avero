@@ -28,7 +28,7 @@ export const autoresponderCommand = Object.freeze({
       flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
     });
     await interaction.editReply(
-      await buildAutoresponderPanel(prisma, interaction.guildId, interaction.guild.name)
+      await buildAutoresponderPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server")
     );
   }
 });
