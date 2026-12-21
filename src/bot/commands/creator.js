@@ -70,11 +70,31 @@ export async function handleCreatorReviewButton(interaction, prisma) {
     decision: action === "approve" ? "approved" : "rejected"
   });
   if (result.status === "missing") {
-    await interaction.editReply({ content: "This application could not be found.", embeds: [], components: [] });
+    await interaction.editReply({
+      content: null,
+      embeds: [],
+      flags: MessageFlags.IsComponentsV2,
+      components: [creatorPanel({
+        eyebrow: "STAFF REVIEW",
+        title: "Application unavailable",
+        description: "This application could not be found. It may have been removed or the review link may be outdated.",
+        footer: "Reopen Creator Boost in /config to review current applications"
+      })]
+    });
     return true;
   }
   if (result.status === "already_decided") {
-    await interaction.editReply({ content: "This application was already reviewed as **" + result.application.status + "**.", components: [] });
+    await interaction.editReply({
+      content: null,
+      embeds: [],
+      flags: MessageFlags.IsComponentsV2,
+      components: [creatorPanel({
+        eyebrow: "STAFF REVIEW",
+        title: "Already reviewed",
+        description: "This application was already reviewed as **" + result.application.status + "**.",
+        footer: "No further action is needed"
+      })]
+    });
     return true;
   }
   const application = result.application;
