@@ -1,3 +1,4 @@
+import { createPanel, THEME } from "../../averoui/index.js";
 const GLOBAL_SCOPE_ID = "__avero_global__";
 const REMINDER_COMMANDS = new Set(["daily", "work", "scavenge", "contracts", "games", "pet"]);
 function key(guildId, userId) {
@@ -51,7 +52,14 @@ export async function deliverDueCommandReminders(client, prisma, now = new Date(
     try {
       const user = await client.users.fetch(reminder.userId);
       await user.send({
-        content: "⏰ A little Avero reminder: time for **/" + reminder.commandName + "**. You're in control—run it whenever you're ready.",
+        flags: 32768,
+        components: [createPanel({
+          eyebrow: "AVERO / PERSONAL REMINDER",
+          title: "It’s time for /" + reminder.commandName,
+          description: "A small reminder you scheduled with Avero. Run the command whenever you’re ready.",
+          accentColor: THEME.colors.primary,
+          footer: "You control your schedule · Manage reminders with /reminders"
+        })],
         allowedMentions: { parse: [] }
       });
       delivered += 1;
