@@ -1,3 +1,4 @@
+import { MessageFlags } from "discord.js";
 import { createPanel, THEME } from "../../averoui/index.js";
 const GLOBAL_SCOPE_ID = "__avero_global__";
 const REMINDER_COMMANDS = new Set(["daily", "work", "scavenge", "contracts", "games", "pet"]);
@@ -52,7 +53,7 @@ export async function deliverDueCommandReminders(client, prisma, now = new Date(
     try {
       const user = await client.users.fetch(reminder.userId);
       await user.send({
-        flags: 32768,
+        flags: MessageFlags.IsComponentsV2,
         components: [createPanel({
           eyebrow: "AVERO / PERSONAL REMINDER",
           title: "It’s time for /" + reminder.commandName,
