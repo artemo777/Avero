@@ -24,6 +24,10 @@ Use `getFlaticonEmoji("shopping-cart", fallback)` for a specific uploaded Avero 
 
 Use icons only where their meaning fits the UI: wallet/bank/coin-hand icons for balances and currency, shopping-cart for the shop, folder/list/grid for inventory and collections, calendar/stopwatch/hourglass for daily rewards and cooldowns, key/shield/shield-check for vault and permissions, tools/checklist/document for work and contracts, target for guessing, and trophy/award/verified-badge for achievements. Use atom/lightbulb/code for AI and technical features. Use sparkle-burst/star/flame only for rewards, streaks, or celebrations. Countdown digits and music icons stay in countdown or music features; do not repurpose them as generic decoration. Do not use a merely available icon if its meaning does not fit. If no suitable uploaded icon exists, use a relevant Unicode Discord emoji as the fallback. `getFlaticonEmoji(name, fallback)` and `getServerEmoji(purpose, fallback)` must always receive a meaningful fallback so missing server uploads never create broken markup.
 
+## Relationship to the Avero project license
+
+Avero's root [MIT License](../LICENSE) applies to Avero-owned project code and original project materials. It does not relicense these third-party Flaticon GIFs or grant additional rights in them. The icon registry and integration code can be used under Avero's project license, but the GIF files themselves remain subject to Flaticon's applicable license and attribution requirements. Other third-party dependencies and assets retain their own license terms.
+
 ## Attribution gate
 
 The supplied ZIP contains numeric filenames only and no author names or per-icon source URLs. Flaticon's free licence requires attribution to each author. The collection page identifies the collection but does not identify the individual creators of these 65 files. Before a public release that includes or uses these assets, populate a private attribution register with each creator's exact name and the matching Flaticon asset page. Do not treat the generic collection URL as a substitute for creator attribution.
