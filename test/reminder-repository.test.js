@@ -1,3 +1,4 @@
+import { MessageFlags } from "discord.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -39,7 +40,13 @@ test("due reminders are sent once at the configured local minute", async () => {
   const count = await deliverDueCommandReminders(client, prisma, new Date("2026-12-15T09:30:12.000Z"));
   assert.equal(count, 1);
   assert.equal(sent.length, 1);
-  assert.match(sent[0].content, /\/daily/);
+  assert.equal(sent[0].flags, MessageFlags.IsComponentsV2);
+  assert.equal(sent[0].components.length, 1);
+  const reminderText = sent[0].components[0].toJSON().components
+    .filter((component) => component.type === 10)
+    .map((component) => component.content).join("\n");
+  assert.match(reminderText, /\/daily/);
+  assert.match(reminderText, /PERSONAL REMINDER/);
   assert.deepEqual(sent[0].allowedMentions, { parse: [] });
   assert.equal(updated[0].data.lastSentLocalDate, "2026-12-15");
 });
