@@ -31,7 +31,7 @@ export const guessCommand = Object.freeze({
       await interaction.reply({ content: "Choose a whole number from 1 to 5.", flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const answer = randomInt(MIN_GUESS, MAX_GUESS + 1);
     const won = guess === answer;
     await recordGuessResult(prisma, interaction.guildId, interaction.user.id, won);
