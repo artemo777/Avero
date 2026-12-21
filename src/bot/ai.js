@@ -49,10 +49,7 @@ const MEMORY_TOOLS = [{
   ]
 }];
 
-function buildSystemInstruction(commands, memories) {
-  const memoryText = memories.length
-    ? memories.map((entry) => "- [" + entry.id + "] (" + entry.category + ") " + entry.content).join("\n")
-    : "No saved memories yet.";
+function buildSystemInstruction(commands, memories, currentDateTime) {
   return [
     "You are Avero, an advanced, natural, general-purpose AI assistant inside Discord.",
     "Answer ordinary questions directly. You are not limited to Discord commands. For example, answer arithmetic such as 2+2 with 4; do not redirect ordinary questions to /help.",
@@ -60,6 +57,7 @@ function buildSystemInstruction(commands, memories) {
     "Automatically respond in the language of the user's latest message. Adapt immediately when they switch languages. Respect explicit saved language preferences unless they ask otherwise.",
     "Adapt detail, tone, examples, and terminology to the user's context and demonstrated knowledge. Be natural, clear, and appropriately concise.",
     "Be honest about uncertainty. Never invent facts, capabilities, commands, actions, or memories. If you cannot perform an action, explain what the user can do.",
+    "Current date and time reference (UTC): " + currentDateTime + ". Treat this as the authoritative present-time anchor for this request. For questions about today, now, current dates, or whether a date is upcoming or past, calculate from this timestamp instead of relying on training data or assumptions. Do not claim an earlier year is the current year. If the user asks for local time or a local calendar date and their timezone is unknown, ask for their timezone or clearly qualify the answer as UTC. Explicit historical or hypothetical dates supplied by the user remain valid context and must not be mistaken for the current date.",
     "The Discord command catalogue below is a factual reference for Avero's actual commands, not a limit on your general knowledge. Do not invent commands or claim you executed one. Explain the exact prefix or slash syntax only when it is relevant.",
     "Only save a memory when the user explicitly asks you to remember, save, or keep information for future conversations. Do not save ordinary conversation automatically.",
     "Use memory tools to save, list, or forget memories. Confirm a save or deletion only after its tool call succeeds. When asked what you remember, call list_memories. When asked to forget a description rather than an ID, list memories first and delete only the matching entry. If ambiguous, ask which one.",
@@ -111,7 +109,7 @@ async function runMemoryTool(prisma, userId, name, args) {
 function retrySecondsFromResponse(response, detail) {
   const header = response.headers?.get?.("retry-after");
   if (header) { const n = Number(header); if (Number.isFinite(n)) return n; const date = Date.parse(header); if (Number.isFinite(date)) return Math.max(0, (date-Date.now())/1000); }
-  try { const data = JSON.parse(detail); const delay = data?.error?.details?.find?.((item) => item?.["@type"]?.includes("RetryInfo"))?.retryDelay; const match = typeof delay === "string" && delay.match(/^([\\d.]+)s$/); if (match) return Number(match[1]); } catch {}
+  try { const data = JSON.parse(detail); const delay = data?.error?.details?.find?.((item) => item?.["@type"]?.includes("RetryInfo"))?.retryDelay; const match = typeof delay === "string" && delay.match(/^([\d.]+)s$/); if (match) return Number(match[1]); } catch {}
   return null;
 }
 function limitMessage(seconds) {
@@ -136,7 +134,7 @@ async function requestGemini({ apiKey, systemInstruction, contents, fetchImpl, p
   });
 }
 
-export async function answerAveroQuestion({ message, prompt: suppliedPrompt, userId: suppliedUserId, commands = [], env = process.env, fetchImpl = fetch, prisma: suppliedPrisma } = {}) {
+export async function answerAveroQuestion({ message, prompt: suppliedPrompt, userId: suppliedUserId, commands = [], env = process.env, fetchImpl = fetch, prisma: suppliedPrisma, clock = () => new Date() } = {}) {
   const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) return "Avero AI is not configured yet. An administrator needs to add GEMINI_API_KEY to the bot environment.";
 
@@ -179,7 +177,8 @@ export async function answerAveroQuestion({ message, prompt: suppliedPrompt, use
     ? suppliedPrompt
     : String(message?.content ?? "").replace(/^avero\s*/i, "");
   const prompt = rawPrompt.trim().slice(0, 1800) || "What can you help me with?";
-  const systemInstruction = buildSystemInstruction(commands, memories);
+  const currentDateTime = clock().toISOString();
+  const systemInstruction = buildSystemInstruction(commands, memories, currentDateTime);
   let contents = [{ role: "user", parts: [{ text: prompt }] }];
 
   try {
