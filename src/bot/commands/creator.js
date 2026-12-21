@@ -44,7 +44,7 @@ async function sendToChannel(channel, payload) {
 }
 
 export function normalizeCreatorPlatform(value) {
-  const normalized = typeof value === "string" ? value.trim().toLowerCase().replace(/\\s+/g, "") : "";
+  const normalized = typeof value === "string" ? value.trim().toLowerCase().replace(/\s+/g, "") : "";
   if (["youtube", "yt"].includes(normalized)) return "youtube";
   if (["tiktok", "tik-tok"].includes(normalized)) return "tiktok";
   return null;
@@ -146,7 +146,7 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
       "**Applicant** · <@" + interaction.user.id + ">",
       "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
       "**Profile** · " + maskedLink("Open creator profile", profileUrl),
-      "**About their content**\\n" + escapeMarkdown(about),
+      "**About their content**\n" + escapeMarkdown(about),
       "**Application ID** · `" + saved.application.id + "`"
     ],
     footer: "Staff only · use the controls below to review"
