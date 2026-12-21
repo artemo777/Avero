@@ -37,7 +37,7 @@ async function sendToChannel(channel, payload) {
     throw new TypeError("Choose a text channel where Avero can post messages.");
   }
   const permissions = channel.permissionsFor(channel.guild.members.me);
-  if (!permissions?.has(["ViewChannel", "SendMessages", "EmbedLinks"])) {
+  if (!permissions?.has(["ViewChannel", "SendMessages"])) {
     throw new RangeError("Avero needs View Channel, Send Messages and Embed Links in that channel.");
   }
   return channel.send({ ...payload, allowedMentions: { parse: [] } });
