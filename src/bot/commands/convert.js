@@ -4,7 +4,6 @@ import { mkdtemp, readFile, rm, writeFile, stat } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
-import { AttachmentBuilder } from "discord.js";
 import * as gifencModule from "gifenc";
 import { classifyMediaAttachment, buildMediaProcessingArgs } from "./media-processing.js";
 
