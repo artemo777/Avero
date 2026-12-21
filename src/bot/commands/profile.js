@@ -284,7 +284,7 @@ export const profileEditCommand = Object.freeze({
       await interaction.reply({ content: "You can only upload a banner to your own profile.", flags: MessageFlags.Ephemeral });
       return;
     }
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (bio !== null) {
       await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileBio: bio.trim().toLowerCase() === "clear" ? null : bio.trim() || null });
     }
