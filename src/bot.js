@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, ContainerBuilder, Events, GatewayIntentBits, MessageFlags, TextDisplayBuilder } from "discord.js";
-import { createEmbed, getFlaticonEmoji, ICONS, THEME, setServerEmojis, listServerEmojis } from "../averoui/index.js";
+import { createEmbed, getFlaticonEmoji, ICONS, THEME, setServerEmojis, removeServerEmojis, runWithGuildEmojiContext, listServerEmojis } from "../averoui/index.js";
 import { createCommandMap } from "./bot/command-registry.js";
 import { registerSlashCommands } from "./bot/register-slash-commands.js";
 import { commands } from "./bot/commands/index.js";
@@ -62,16 +62,21 @@ let stopCreatorUploadMonitoring = null;
 let guildSettingsWarmup = Promise.resolve();
 const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
 const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks", "pet"]);
+async function refreshGuildServerEmojis(guild) {
+  if (!guild?.id || !guild.emojis?.fetch) return 0;
+  const emojis = await guild.emojis.fetch().catch((error) => {
+    console.warn("Could not fetch custom emojis for guild " + guild.id + ":", error.message);
+    return null;
+  });
+  const count = setServerEmojis(emojis ? [...emojis.values()] : [], guild.id);
+  log.info("Guild emoji registry:", guild.id, count, "loaded");
+  return count;
+}
+
 async function refreshAveroServerEmojis(client) {
-  const results = await Promise.all([...client.guilds.cache.values()].map(async (guild) => {
-    const emojis = await guild.emojis.fetch().catch((error) => {
-      console.warn("Could not fetch custom emojis for guild " + guild.id + ":", error.message);
-      return [];
-    });
-    return [...emojis.values()];
-  }));
-  const count = setServerEmojis(results.flat());
-  log.ok("Emoji registry:", count, "loaded");
+  const counts = await Promise.all([...client.guilds.cache.values()].map(refreshGuildServerEmojis));
+  const count = counts.reduce((total, current) => total + current, 0);
+  log.ok("Emoji registries:", count, "loaded across", counts.length, "servers");
   return count;
 }
 
@@ -105,7 +110,7 @@ client.once(Events.ClientReady, async (readyClient) => {
   await Promise.all([serverEmojiRefresh, guildSettingsWarmup]);
 });
 
-client.on(Events.MessageCreate, async (message) => {
+client.on(Events.MessageCreate, async (message) => runWithGuildEmojiContext(message.guildId, async () => {
   if (!message.guildId || message.author.bot || message.webhookId) return;
 
   try {
@@ -141,9 +146,9 @@ client.on(Events.MessageCreate, async (message) => {
     }).catch((error) => console.error("Mention intro panel failed:", error));
   }
 
-});
+}));
 
-client.on(Events.MessageCreate, async (message) => {
+client.on(Events.MessageCreate, async (message) => runWithGuildEmojiContext(message.guildId, async () => {
   await serverEmojiRefresh.catch(() => {});
   try {
     if (await handleReputationPrefix(message, getPrismaClient())) return;
@@ -151,9 +156,9 @@ client.on(Events.MessageCreate, async (message) => {
   } catch (error) {
     console.error("Avero prefix router failed:", error);
   }
-});
+}));
 
-client.on(Events.InteractionCreate, async (interaction) => {
+client.on(Events.InteractionCreate, async (interaction) => runWithGuildEmojiContext(interaction.guildId, async () => {
     if (interaction.customId?.startsWith("avero-help|")) {
       const topic = interaction.customId.split("|")[1];
       const help = {
@@ -539,7 +544,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await interaction.reply({ ...payload, flags: MessageFlags.Ephemeral }).catch(() => {});
     }
   }
-});
+}));
 
 client.on(Events.GuildMemberAdd, async (member) => {
   try {
@@ -549,12 +554,16 @@ client.on(Events.GuildMemberAdd, async (member) => {
     console.error("Creator invite attribution failed:", error);
   }
 });
-client.on(Events.GuildCreate, () => {
-  serverEmojiRefresh = refreshAveroServerEmojis(client);
+client.on(Events.GuildCreate, (guild) => {
+  serverEmojiRefresh = refreshGuildServerEmojis(guild);
   if (process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true") void warmCreatorInviteCache(client, log);
 });
-client.on(Events.GuildDelete, () => { serverEmojiRefresh = refreshAveroServerEmojis(client); });
-client.on(Events.GuildEmojisUpdate, () => { serverEmojiRefresh = refreshAveroServerEmojis(client); });
+client.on(Events.GuildDelete, (guild) => {
+  removeServerEmojis(guild.id);
+});
+client.on(Events.GuildEmojisUpdate, (guild) => {
+  serverEmojiRefresh = refreshGuildServerEmojis(guild);
+});
 
 client.on(Events.Error, (error) => {
   console.error("Discord client error:", error);
