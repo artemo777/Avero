@@ -4,7 +4,7 @@ Creator Boost is server-scoped. The application and manual submission workflow r
 
 ## Discord bot requirements
 
-- Enable the **Server Members Intent** for the bot in the Discord Developer Portal, then set `CREATOR_INVITE_ATTRIBUTION_ENABLED=true` in the bot service environment. Avero subscribes to `GuildMemberAdd` to attribute joins. The intent remains off by default so an unconfigured deployment does not fail to connect.
+- Enable the **Server Members Intent** for the bot in the Discord Developer Portal, then set `CREATOR_INVITE_ATTRIBUTION_ENABLED=true` in the bot service environment. Avero subscribes to `GuildMemberAdd` to attribute joins and requests the non-privileged `GuildInvites` gateway intent so invite create/delete events keep its per-server invite snapshot current. Both intents remain off unless invite attribution is enabled.
 - Give Avero **Manage Server** if invite attribution is required. Discord only exposes the server invite list to members with the required invite-management permission.
 - Give Avero View Channel, Send Messages and Embed Links in the configured showcase channel.
 - Keep the private application channel hidden from `@everyone`.
