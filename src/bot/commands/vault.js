@@ -24,7 +24,7 @@ export const vaultCommand = Object.freeze({
     }
     const guess = interaction.options.getString("code");
     if (guess === null || guess === undefined) {
-      await interaction.deferReply();
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const purchases = prisma ? await getCurrencyPurchases(prisma, interaction.guildId, interaction.user.id) : [];
       const hasNotebook = purchases.some((purchase) => purchase.itemId === "field_notebook");
       await interaction.editReply(renderVaultChallenge(createVaultChallenge(interaction.guildId, now), interaction.user.id, { hasNotebook, rewardsEnabled: settings?.currencyEnabled !== false }));
