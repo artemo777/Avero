@@ -6,10 +6,6 @@ import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 import { bold, inlineCode, discordTimestamp } from "../../../averoui/index.js";
 import { applyForJob, getMemberJob, resignFromJob, runJobShift } from "../../db/work-repository.js";
 
-export function workResponseIsEphemeral(action, guildId) {
-  return !guildId || action !== "list";
-}
-
 function panel(title, description) {
   return gamePayload(createGamePanel({
     title: getFlaticonEmoji("tools", "🧰") + " " + title, description, eyebrow: "AVERO WORK", footer: "VIRTUAL COINS ONLY"
@@ -32,7 +28,7 @@ export const workCommand = Object.freeze({
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Work command requires a database client.");
     const action = interaction.options.getSubcommand();
-    await interaction.deferReply(workResponseIsEphemeral(action, interaction.guildId) ? { flags: MessageFlags.Ephemeral } : {});
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!interaction.guildId) {
       await interaction.editReply({ content: "Work is available inside a server." });
       return;
