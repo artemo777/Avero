@@ -169,7 +169,7 @@ export const titlesCommand = Object.freeze({
       return;
     }
 
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     await interaction.editReply(await renderTitlesPage(prisma, interaction.guildId, interaction.user, interaction.user.id));
 
   }
