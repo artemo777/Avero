@@ -40,7 +40,7 @@ whether a deferred interaction is ephemeral; adding an Ephemeral flag later in
   autoresponder settings, and profile editing.
 - **Public when intentionally social:** member profiles (`/profile`),
   achievements, collection showcases, general and Creator Boost leaderboards,
-  the public career catalogue (`/work list`), reputation lookups, and coin requests (`/ask`) so the recipient can see
+  reputation lookups, and coin requests (`/ask`) so the recipient can see
   and respond to the request. Reputation changes and modal reasons are private.
 - **Creator Boost:** application, dashboard, privacy, connect/disconnect, and
   submission confirmations are private. Staff application cards go only to the
