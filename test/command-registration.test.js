@@ -14,5 +14,8 @@ test("global command registration requires an application ID", () => {
 test("global Avero commands are limited to guild interaction contexts", () => {
   const definitions = getCommandDefinitions(commands);
   assert.ok(definitions.length > 0);
-  for (const definition of definitions) assert.deepEqual(definition.contexts, [0], "/" + definition.name);
+  for (const definition of definitions) {
+    assert.deepEqual(definition.integration_types, [0], "/" + definition.name + " installation");
+    assert.deepEqual(definition.contexts, [0], "/" + definition.name + " context");
+  }
 });
