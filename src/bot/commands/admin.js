@@ -195,7 +195,8 @@ export const adminCommand = Object.freeze({
           "**Avero emoji cleanup finished**\n" +
           "Deleted: **" + result.deleted.length + "/" + result.total + "**\n" +
           "Could not delete: **" + result.failures.length + "**\n" +
-          "Avero emojis remaining: **" + result.remaining + "**\\n" +\n          "Other server emojis left untouched: **" + result.untouched + "**" +
+          "Avero emojis remaining: **" + result.remaining + "**\n" +
+          "Other server emojis left untouched: **" + result.untouched + "**" +
           (result.failures.length ? "\nSome emojis may be integration-managed or otherwise unavailable to delete." : "")
         ));
         return;
