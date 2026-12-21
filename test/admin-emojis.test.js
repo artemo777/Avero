@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { syncFlaticonEmojis } from "../src/bot/commands/admin.js";
+import { syncFlaticonEmojis, clearServerEmojis } from "../src/bot/commands/admin.js";
 import { FLATICON_ICONS } from "../averoui/flaticon-icons.js";
 import { PROFILE_ACCENT_PRESETS } from "../averoui/profile-accent-emojis.js";
 
@@ -46,4 +46,19 @@ test("emoji sync stops safely when Discord rejects an upload", async () => {
   assert.equal(result.created.length, 0);
   assert.equal(result.remaining, 65 + PROFILE_ACCENT_PRESETS.length);
   assert.match(result.failures[0].message, /Maximum number/);
+});
+
+
+test("emoji cleanup deletes only Avero-prefixed emojis", async () => {
+  const deleted = [];
+  const emojis = new Map([
+    ["avero_coin", { name: "avero_coin", delete: async () => deleted.push("avero_coin") }],
+    ["community_star", { name: "community_star", delete: async () => deleted.push("community_star") }],
+    ["avero_accent_jade", { name: "avero_accent_jade", delete: async () => deleted.push("avero_accent_jade") }]
+  ]);
+  const result = await clearServerEmojis({ emojis: { fetch: async () => emojis } });
+  assert.deepEqual(deleted, ["avero_coin", "avero_accent_jade"]);
+  assert.equal(result.total, 2);
+  assert.equal(result.deleted.length, 2);
+  assert.equal(result.untouched, 1);
 });
