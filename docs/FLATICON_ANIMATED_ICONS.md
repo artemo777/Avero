@@ -43,3 +43,6 @@ After importing the optimized ZIP and deploying the branch, use `/admin emojis a
 
 
 Public bot safety note: the admin emoji cleanup action removes only emoji names with the avero_ prefix. It must never delete unrelated emojis belonging to a server. Global economy inspection and inventory adjustment are restricted to the Avero application owner because those records are shared across all servers.
+
+
+For public deployments, Flaticon GIF uploads are disabled by default. Keep `AVERO_FLATICON_EMOJI_UPLOAD_ENABLED=false` until the exact asset licenses expressly permit the upload and redistribution workflow. Original Avero gradient accent emojis can still be synchronized without enabling the Flaticon pack.
