@@ -29,7 +29,7 @@ export const contractsCommand = Object.freeze({
       return;
     }
 
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const selectedContract = interaction.options.getString("claim");
     let result = null;
     if (selectedContract) {
