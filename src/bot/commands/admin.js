@@ -32,13 +32,14 @@ export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffe
   if (!guild?.emojis?.fetch || !guild?.emojis?.create) throw new TypeError("A server emoji manager is required.");
   const existing = await guild.emojis.fetch();
   const byName = new Map([...existing.values()].map((emoji) => [emoji.name, emoji]));
-  const flaticonNames = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
+  const flaticonUploadEnabled = process.env.AVERO_FLATICON_EMOJI_UPLOAD_ENABLED === "true";
+  const flaticonNames = flaticonUploadEnabled ? Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_")) : [];
   const accentNames = PROFILE_ACCENT_PRESETS.map((name) => "avero_accent_" + name);
   const names = [...flaticonNames, ...accentNames];
   const alreadyPresent = names.filter((name) => byName.has(name));
   const created = [];
   const failures = [];
-  for (const iconName of Object.keys(FLATICON_ICONS)) {
+  for (const iconName of (flaticonUploadEnabled ? Object.keys(FLATICON_ICONS) : [])) {
     const emojiName = "avero_" + iconName.replaceAll("-", "_");
     if (byName.has(emojiName)) continue;
     try {
@@ -227,12 +228,12 @@ export const adminCommand = Object.freeze({
       const result = await syncFlaticonEmojis(guild);
       const failure = result.failures[0];
       await interaction.editReply(response(
-        getFlaticonEmoji("refresh", "🔄") + " **Avero animated emoji sync**\n" +
+        getFlaticonEmoji("refresh", "🔄") + " **Avero emoji sync**\n" +
         "Already installed: **" + result.existing + "**\n" +
         "Uploaded now: **" + result.created.length + "**\n" +
         "Still missing: **" + result.remaining + "**" +
         (failure ? "\nStopped at **" + failure.name + "**: " + failure.message : "") +
-        (result.remaining === 0 ? "\nAll Avero animated emojis are installed." : "\nNo existing emojis were deleted.")
+        (result.remaining === 0 ? "\nAll enabled Avero emojis are installed." : "\nNo existing emojis were deleted.") + (flaticonUploadEnabled ? "" : "\nFlaticon GIF uploads are disabled until third-party redistribution permission is confirmed.")
       ));
       return;
     }
