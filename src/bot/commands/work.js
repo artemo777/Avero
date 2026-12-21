@@ -27,12 +27,12 @@ export const workCommand = Object.freeze({
   }),
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Work command requires a database client.");
-    const action = interaction.options.getSubcommand();
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!interaction.guildId) {
       await interaction.editReply({ content: "Work is available inside a server." });
       return;
     }
+    const action = interaction.options.getSubcommand();
     if (action === "list") return interaction.editReply(await renderWorkJobsPage(interaction.user.id, 0));
     if (action === "apply") {
       const jobId = interaction.options.getString("job", true);
