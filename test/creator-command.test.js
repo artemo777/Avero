@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canReviewCreatorApplication, creatorResponseIsEphemeral, validateCreatorUrl } from "../src/bot/commands/creator.js";
+import { canReviewCreatorApplication, creatorCommand, creatorResponseIsEphemeral, normalizeCreatorPlatform, showCreatorApplicationModal, validateCreatorUrl } from "../src/bot/commands/creator.js";
 import { PermissionFlagsBits } from "discord.js";
 
 test("creator profile and video links must use HTTPS and the selected platform", () => {
@@ -36,4 +36,31 @@ test("Creator Boost keeps personal actions private and its leaderboard public", 
     assert.equal(creatorResponseIsEphemeral(action), true, action + " should be private");
   }
   assert.equal(creatorResponseIsEphemeral("leaderboard"), false);
+});
+
+test("Creator Boost application form normalizes supported platforms", () => {
+  assert.equal(normalizeCreatorPlatform(" YouTube "), "youtube");
+  assert.equal(normalizeCreatorPlatform("YT"), "youtube");
+  assert.equal(normalizeCreatorPlatform("Tik Tok"), "tiktok");
+  assert.equal(normalizeCreatorPlatform("Twitch"), null);
+  assert.equal(normalizeCreatorPlatform(""), null);
+});
+
+test("creator apply opens a private three-field Discord modal with no slash-command options", async () => {
+  let modal;
+  const interaction = {
+    user: { id: "12345678901234567" },
+    showModal: async (value) => { modal = value; return true; }
+  };
+  await showCreatorApplicationModal(interaction);
+  const payload = modal.toJSON();
+
+  assert.equal(payload.custom_id, "avero-creator-apply|12345678901234567");
+  assert.equal(payload.title, "Creator Boost application");
+  assert.equal(payload.components.length, 3);
+  assert.deepEqual(payload.components.map((row) => row.components[0].custom_id), ["platform", "profile_url", "about"]);
+
+  const apply = creatorCommand.data.options.find((option) => option.name === "apply");
+  assert.ok(apply);
+  assert.equal(apply.options, undefined);
 });
