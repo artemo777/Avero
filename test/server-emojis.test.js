@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getFlaticonEmoji, getServerEmoji, listServerEmojis, setServerEmojis } from "../averoui/server-emojis.js";
+import { getFlaticonEmoji, getServerEmoji, listServerEmojis, setServerEmojis, runWithGuildEmojiContext } from "../averoui/server-emojis.js";
 import { FLATICON_ICONS } from "../averoui/flaticon-icons.js";
 
 test("server emoji registry resolves semantic purposes and preserves animated markup", () => {
@@ -133,4 +133,18 @@ test("reputation negative icon falls back to a real Unicode thumbs-down when no 
   setServerEmojis([]);
   assert.equal(getServerEmoji("reputation-negative", "👎"), "👎");
   assert.equal(getServerEmoji("reputation-positive", "👍"), "👍");
+});
+
+
+test("guild emoji registries never leak custom emoji IDs across servers", async () => {
+  setServerEmojis([{ id: "12345678901234581", name: "avero_coin", available: true }], "guild-a");
+  setServerEmojis([{ id: "12345678901234582", name: "avero_gem", available: true }], "guild-b");
+  await runWithGuildEmojiContext("guild-a", async () => {
+    assert.equal(getServerEmoji("coin", "🪙"), "<:avero_coin:12345678901234581>");
+    assert.equal(getServerEmoji("gem", "💎"), "💎");
+  });
+  await runWithGuildEmojiContext("guild-b", async () => {
+    assert.equal(getServerEmoji("coin", "🪙"), "🪙");
+    assert.equal(getServerEmoji("gem", "💎"), "<:avero_gem:12345678901234582>");
+  });
 });
