@@ -209,7 +209,7 @@ async function buildReactionPerksPanel(prisma, guildId, guildName) {
       "**HOW IT WORKS**\nOnly messages that mention another user trigger reactions. Each matching role and individually selected member can have a different emoji. Duplicate emojis are added only once. You can pause the feature or exclude specific channels."
     ],
     buttons,
-    footer: "MANAGE SERVER REQUIRED • ONLY AFFECTS THIS SERVER",
+    footer: "ADMIN OR ASSIGNED /CONFIG STAFF • SERVER-SCOPED",
     separators: true
   }));
 }
