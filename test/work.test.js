@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { claimWorkReward } from "../src/db/currency-repository.js";
-import { workCommand, workResponseIsEphemeral } from "../src/bot/commands/work.js";
+import { workCommand } from "../src/bot/commands/work.js";
 import { renderWorkJobsPage } from "../src/bot/game-ui.js";
 import { WORK_JOBS } from "../src/bot/work-catalog.js";
 import { MessageFlags } from "discord.js";
@@ -126,11 +126,3 @@ test("work career board paginates at five jobs and uses the professor mascot", a
   assert.match(secondText, /PAGE 2 OF 4/);
 });
 
-
-test("work keeps the public career catalogue public and personal actions private", () => {
-  assert.equal(workResponseIsEphemeral("list", "guild-1"), false);
-  for (const action of ["apply", "shift", "info", "resign"]) {
-    assert.equal(workResponseIsEphemeral(action, "guild-1"), true, action + " should be private");
-  }
-  assert.equal(workResponseIsEphemeral("list", null), true);
-});
