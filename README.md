@@ -63,4 +63,12 @@ test/      Automated tests
 
 ---
 
+## License
+
+Avero's original project code, documentation and original project materials are licensed under the [MIT License](LICENSE), Copyright (c) 2026 artemo777.
+
+This license does not cover third-party assets (including Flaticon icons), external dependencies, or other materials that carry their own license terms. See [Flaticon asset licensing and attribution](docs/FLATICON_ANIMATED_ICONS.md) for the separate status of the animated icon collection. Third-party dependencies remain subject to their respective licenses.
+
+---
+
 Built for Discord communities.
