@@ -30,7 +30,7 @@ export const petCommand = Object.freeze({
       await interaction.reply({ content: "Avero pets are available inside a server.", flags: MessageFlags.Ephemeral });
       return;
     }
-    if (!interaction.deferred && !interaction.replied) await interaction.deferReply();
+    if (!interaction.deferred && !interaction.replied) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const action = interaction.options.getSubcommand();
     let payload;
     if (action === "adopt") {
