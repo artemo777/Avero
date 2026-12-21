@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { syncFlaticonEmojis, clearServerEmojis } from "../src/bot/commands/admin.js";
+import { syncFlaticonEmojis, clearServerEmojis, isApplicationOwner } from "../src/bot/commands/admin.js";
 import { FLATICON_ICONS } from "../averoui/flaticon-icons.js";
 import { PROFILE_ACCENT_PRESETS } from "../averoui/profile-accent-emojis.js";
 
@@ -61,4 +61,24 @@ test("emoji cleanup deletes only Avero-prefixed emojis", async () => {
   assert.equal(result.total, 2);
   assert.equal(result.deleted.length, 2);
   assert.equal(result.untouched, 1);
+});
+
+
+test("global economy owner guard recognizes only the application owner", async () => {
+  assert.equal(await isApplicationOwner({
+    client: { application: { owner: { id: "12345678901234567" } } },
+    user: { id: "12345678901234567" }
+  }), true);
+  assert.equal(await isApplicationOwner({
+    client: { application: { owner: { id: "12345678901234567" } } },
+    user: { id: "22345678901234567" }
+  }), false);
+  assert.equal(await isApplicationOwner({
+    client: { application: { owner: { ownerId: "12345678901234567" } } },
+    user: { id: "12345678901234567" }
+  }), true);
+  assert.equal(await isApplicationOwner({
+    client: { application: { owner: null, fetch: async () => null } },
+    user: { id: "12345678901234567" }
+  }), false);
 });
