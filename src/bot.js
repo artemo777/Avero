@@ -21,7 +21,7 @@ import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
 import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
 import { handlePetComponent } from "./bot/pet-ui.js";
-import { handleCreatorReviewButton } from "./bot/commands/creator.js";
+import { handleCreatorApplicationModal, handleCreatorReviewButton } from "./bot/commands/creator.js";
 import { handleCreatorMemberJoin, warmCreatorInviteCache } from "./bot/creator-invites.js";
 import { processCreatorMilestoneRewards } from "./bot/creator-rewards.js";
 import { startCreatorUploadMonitoring } from "./bot/creator-monitor.js";
@@ -349,6 +349,18 @@ client.on(Events.InteractionCreate, async (interaction) => {
       console.error("Game component failed:", error);
       const payload = { content: "Avero could not complete that action. Please try again.", flags: MessageFlags.Ephemeral };
       if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      else await interaction.reply(payload).catch(() => {});
+    }
+    return;
+  }
+  if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-creator-apply|")) {
+    try {
+      await handleCreatorApplicationModal(interaction, getPrismaClient());
+    } catch (error) {
+      console.error("Creator application form failed:", error);
+      const payload = { content: "Avero couldn't submit your Creator Boost application. Please try again.", flags: MessageFlags.Ephemeral };
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;
