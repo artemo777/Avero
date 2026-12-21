@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from "discord.js";
 import { createPanel, escapeMarkdown, maskedLink, THEME } from "../../../averoui/index.js";
 import { randomBytes } from "node:crypto";
 import {
@@ -41,6 +41,136 @@ async function sendToChannel(channel, payload) {
     throw new RangeError("Avero needs View Channel and Send Messages in that channel.");
   }
   return channel.send({ ...payload, allowedMentions: { parse: [] } });
+}
+
+export function normalizeCreatorPlatform(value) {
+  const normalized = typeof value === "string" ? value.trim().toLowerCase().replace(/\s+/g, "") : "";
+  if (["youtube", "yt"].includes(normalized)) return "youtube";
+  if (["tiktok", "tik-tok"].includes(normalized)) return "tiktok";
+  return null;
+}
+
+export function showCreatorApplicationModal(interaction) {
+  const platform = new TextInputBuilder()
+    .setCustomId("platform")
+    .setLabel("Platform (YouTube or TikTok)")
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true)
+    .setMaxLength(20)
+    .setPlaceholder("YouTube or TikTok");
+  const profileUrl = new TextInputBuilder()
+    .setCustomId("profile_url")
+    .setLabel("Public creator profile URL")
+    .setStyle(TextInputStyle.Short)
+    .setRequired(true)
+    .setMaxLength(500)
+    .setPlaceholder("https://www.youtube.com/@yourname");
+  const about = new TextInputBuilder()
+    .setCustomId("about")
+    .setLabel("What kind of content do you make?")
+    .setStyle(TextInputStyle.Paragraph)
+    .setRequired(true)
+    .setMaxLength(300)
+    .setPlaceholder("Tell the staff team about your videos and channel.");
+  const modal = new ModalBuilder()
+    .setCustomId("avero-creator-apply|" + interaction.user.id)
+    .setTitle("Creator Boost application")
+    .addComponents(
+      new ActionRowBuilder().addComponents(platform),
+      new ActionRowBuilder().addComponents(profileUrl),
+      new ActionRowBuilder().addComponents(about)
+    );
+  return interaction.showModal(modal);
+}
+
+export async function handleCreatorApplicationModal(interaction, prisma) {
+  const [, ownerId] = interaction.customId.split("|");
+  if (ownerId !== interaction.user.id) {
+    await interaction.reply({ content: "That Creator Boost form belongs to another member.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (!interaction.guildId) {
+    await interaction.reply({ content: "Creator Boost applications are available inside a server.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  const platform = normalizeCreatorPlatform(interaction.fields.getTextInputValue("platform"));
+  if (!platform) {
+    await interaction.reply({ content: "Choose YouTube or TikTok as your platform, then submit the form again.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  const profileUrl = interaction.fields.getTextInputValue("profile_url").trim();
+  if (!validateCreatorUrl(profileUrl, platform)) {
+    await interaction.reply({ content: "That profile link doesn't match the selected platform. Use a public HTTPS YouTube or TikTok profile link.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  const about = interaction.fields.getTextInputValue("about").trim();
+  if (!about) {
+    await interaction.reply({ content: "Please describe the content you make before submitting your application.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const guildSettings = await getGuildSettings(prisma, interaction.guildId);
+  const creatorSettings = guildSettings.creatorBoostSettings ?? {};
+  if (creatorSettings.enabled === false) {
+    await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." });
+    return true;
+  }
+  const channel = creatorSettings.applicationChannelId
+    ? await interaction.guild.channels.fetch(creatorSettings.applicationChannelId).catch(() => null)
+    : null;
+  if (!channel) {
+    await interaction.editReply({ content: "No application channel is configured. Ask server staff to set one in /config → Creator Boost." });
+    return true;
+  }
+  if (channel.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) !== false) {
+    await interaction.editReply({ content: "The configured applications channel must be private so applications are only visible to staff." });
+    return true;
+  }
+
+  const saved = await createCreatorApplication(prisma, {
+    guildId: interaction.guildId, userId: interaction.user.id, platform, profileUrl, about
+  });
+  if (!saved.created) {
+    await interaction.editReply({ content: saved.application.status === "approved"
+      ? "You're already an approved Creator Boost member. Use /creator submit to share a video."
+      : "You already have a pending Creator Boost application. Staff will review it soon." });
+    return true;
+  }
+
+  const applicationPanel = creatorPanel({
+    eyebrow: "STAFF REVIEW · NEW APPLICATION",
+    title: "Creator application",
+    description: "A member has applied to join Creator Boost. Review their public profile and content before making a decision.",
+    sections: [
+      "**Applicant** · <@" + interaction.user.id + ">",
+      "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
+      "**Profile** · " + maskedLink("Open creator profile", profileUrl),
+      "**About their content**\n" + escapeMarkdown(about),
+      "**Application ID** · `" + saved.application.id + "`"
+    ],
+    footer: "Staff only · use the controls below to review"
+  });
+  const controls = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("avero-creator|approve|" + saved.application.id).setLabel("Approve creator").setStyle(ButtonStyle.Success),
+    new ButtonBuilder().setCustomId("avero-creator|reject|" + saved.application.id).setLabel("Reject").setStyle(ButtonStyle.Danger)
+  );
+  let applicationMessage;
+  try {
+    applicationPanel.addActionRowComponents(controls);
+    applicationMessage = await sendToChannel(channel, {
+      flags: MessageFlags.IsComponentsV2,
+      components: [applicationPanel]
+    });
+    await setCreatorApplicationMessage(prisma, saved.application.id, channel.id, applicationMessage.id);
+  } catch {
+    if (applicationMessage) await applicationMessage.delete().catch(() => {});
+    await deletePendingCreatorApplication(prisma, saved.application.id).catch(() => {});
+    await interaction.editReply({ content: "Avero couldn't deliver your application to the staff channel, so it wasn't kept as pending. Check the channel permissions and try /creator apply again." });
+    return true;
+  }
+  await interaction.editReply({ content: "Your application was saved and sent to the staff team in " + channel.toString() + ". You'll receive a DM when it's reviewed." });
+  return true;
 }
 
 export function canReviewCreatorApplication(member, reviewerRoleIds = [], memberPermissions) {
@@ -146,13 +276,7 @@ export const creatorCommand = Object.freeze({
     name: "creator",
     description: "Apply for Creator Boost or share a new creator video.",
     options: [
-      { type: 1, name: "apply", description: "Send a creator application to the staff team.", options: [
-        { type: 3, name: "platform", description: "Your main creator platform.", required: true, choices: [
-          { name: "YouTube", value: "youtube" }, { name: "TikTok", value: "tiktok" }
-        ] },
-        { type: 3, name: "profile_url", description: "Link to your public creator profile.", required: true, max_length: 500 },
-        { type: 3, name: "about", description: "What kind of content do you make?", required: true, max_length: 300 },
-      ] },
+      { type: 1, name: "apply", description: "Open the Creator Boost application form." },
       { type: 1, name: "submit", description: "Post a new video in the creator showcase.", options: [
         { type: 3, name: "platform", description: "Where was the video published?", required: true, choices: [
           { name: "YouTube", value: "youtube" }, { name: "TikTok", value: "tiktok" }
@@ -187,6 +311,10 @@ export const creatorCommand = Object.freeze({
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Creator Boost requires a database client.");
     const action = interaction.options.getSubcommand();
+    if (action === "apply") {
+      await showCreatorApplicationModal(interaction);
+      return;
+    }
     await interaction.deferReply(creatorResponseIsEphemeral(action) ? { flags: MessageFlags.Ephemeral } : {});
     if (!interaction.guildId) {
       await interaction.editReply({ content: "Creator Boost applications are available inside a server." });
@@ -273,62 +401,6 @@ export const creatorCommand = Object.freeze({
       return;
     }
     const platform = interaction.options.getString("platform");
-    if (action === "apply") {
-      const profileUrl = interaction.options.getString("profile_url")?.trim();
-      if (!validateCreatorUrl(profileUrl, platform)) {
-        await interaction.editReply({ content: "That profile link doesn't match the selected platform. Use a public HTTPS YouTube or TikTok profile link." });
-        return;
-      }
-      const channel = creatorSettings.applicationChannelId ? await interaction.guild.channels.fetch(creatorSettings.applicationChannelId).catch(() => null) : null;
-      if (!channel) { await interaction.editReply({ content: "No application channel is configured. Ask server staff to set one in /config → Creator Boost." }); return; }
-      if (!channel || channel.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) !== false) {
-        await interaction.editReply({ content: "Choose a private staff applications channel so your application is not posted publicly." });
-        return;
-      }
-      const about = interaction.options.getString("about").trim();
-      const saved = await createCreatorApplication(prisma, {
-        guildId: interaction.guildId, userId: interaction.user.id, platform, profileUrl, about
-      });
-      if (!saved.created) {
-        await interaction.editReply({ content: saved.application.status === "approved"
-          ? "You're already an approved Creator Boost member. Use /creator submit to share a video."
-          : "You already have a pending Creator Boost application. Staff will review it soon." });
-        return;
-      }
-      const applicationPanel = creatorPanel({
-        eyebrow: "STAFF REVIEW · NEW APPLICATION",
-        title: "Creator application",
-        description: "A member has applied to join Creator Boost. Review their public profile and content before making a decision.",
-        sections: [
-          "**Applicant** · <@" + interaction.user.id + ">",
-          "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
-          "**Profile** · " + maskedLink("Open creator profile", profileUrl),
-          "**About their content**\n" + escapeMarkdown(about),
-          "**Application ID** · `" + saved.application.id + "`"
-        ],
-        footer: "Staff only · use the controls below to review"
-      });
-      const controls = new ActionRowBuilder().addComponents(
-        new ButtonBuilder().setCustomId("avero-creator|approve|" + saved.application.id).setLabel("Approve creator").setStyle(ButtonStyle.Success),
-        new ButtonBuilder().setCustomId("avero-creator|reject|" + saved.application.id).setLabel("Reject").setStyle(ButtonStyle.Danger)
-      );
-      let applicationMessage;
-      try {
-        applicationPanel.addActionRowComponents(controls);
-        applicationMessage = await sendToChannel(channel, {
-          flags: MessageFlags.IsComponentsV2,
-          components: [applicationPanel]
-        });
-        await setCreatorApplicationMessage(prisma, saved.application.id, channel.id, applicationMessage.id);
-      } catch {
-        if (applicationMessage) await applicationMessage.delete().catch(() => {});
-        await deletePendingCreatorApplication(prisma, saved.application.id).catch(() => {});
-        await interaction.editReply({ content: "Avero couldn't deliver your application to the staff channel, so it wasn't kept as pending. Check the channel permissions and try /creator apply again." });
-        return;
-      }
-      await interaction.editReply({ content: "Your application was saved and sent to the staff team in " + channel.toString() + ". You'll receive a DM when it's reviewed." });
-      return;
-    }
     if (action === "submit") {
       const videoUrl = interaction.options.getString("video_url")?.trim();
       if (!validateCreatorUrl(videoUrl, platform)) {
