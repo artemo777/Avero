@@ -29,7 +29,7 @@ export const setupCommand = Object.freeze({
     ];
     const sections = [
       "**" + getFlaticonEmoji("handshake", getServerEmoji("welcome", "👋")) + " Start here**\n1. Run /games to open the game hub.\n2. Run /daily to claim coins.\n3. Visit /shop and /collections to browse items.",
-      "**" + getFlaticonEmoji("shield", getServerEmoji("admin", "🔒")) + " Server admins**\nUse /config (Manage Server required) to enable or pause features, set rewards, configure role perks and customize Avero's server profile.",
+      "**" + getFlaticonEmoji("shield", getServerEmoji("admin", "🔒")) + " Server admins**\nUse /config (Administrator or assigned /config staff role required) to enable or pause features, set rewards, configure role perks and customize Avero's server profile.",
       "**Channel permissions**\n" + permissionLines.join("\n"),
       "**Feature status**\n" + featureLines.join("\n")
     ];
