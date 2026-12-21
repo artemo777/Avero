@@ -357,6 +357,7 @@ test("help command groups the real commands into a compact Components V2 panel",
   assert.doesNotMatch(text, /\/leaderboard|\/rank|\/activity/);
   assert.match(text, /achievements/);
   assert.match(text, /vault/);
+  assert.match(text, /Administrator or assigned staff role/);
 });
 
 test("profile command combines wallet and collection data", async () => {
