@@ -24,21 +24,25 @@ test("AI helper gives a setup hint when no Gemini key is configured", async () =
   assert.match(result, /GEMINI_API_KEY/);
 });
 
-test("AI answers ordinary questions without limiting itself to the command catalogue", async () => {
+test("AI answers ordinary questions with the current UTC date and time anchor", async () => {
   resetAveroAiCooldownsForTests();
   let requestBody;
   const result = await answerAveroQuestion({
     message: { author: { id: "member-math" }, content: "avero what's 2+2?" },
     commands: [{ data: { name: "balance", description: "Check balance.", options: [] } }],
     env: { GEMINI_API_KEY: "test-key" },
+    clock: () => new Date("2026-12-21T08:30:00.000Z"),
     fetchImpl: async (_url, options) => {
       requestBody = JSON.parse(options.body);
       return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "4" }] } }] }) };
     }
   });
   assert.equal(result, "4");
-  assert.match(requestBody.systemInstruction.parts[0].text, /not limited to Discord commands/i);
-  assert.doesNotMatch(requestBody.systemInstruction.parts[0].text, /Only answer questions about the command catalogue/i);
+  const instruction = requestBody.systemInstruction.parts[0].text;
+  assert.match(instruction, /not limited to Discord commands/i);
+  assert.match(instruction, /Current date and time reference \(UTC\): 2026-12-21T08:30:00\.000Z/);
+  assert.match(instruction, /Do not claim an earlier year is the current year/i);
+  assert.doesNotMatch(instruction, /Only answer questions about the command catalogue/i);
   assert.equal(requestBody.tools, undefined);
 });
 
@@ -97,4 +101,5 @@ test("AI helper accepts a slash-command prompt without a Message object", async 
   });
   assert.equal(result, "Components V2 is Discord's newer message layout system.");
   assert.equal(requestBody.contents[0].parts[0].text, "Explain Components V2 in one sentence.");
+  assert.match(requestBody.systemInstruction.parts[0].text, /Current date and time reference \(UTC\):/);
 });
