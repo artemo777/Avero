@@ -18,6 +18,16 @@ function canManageEconomy(interaction) {
   );
 }
 
+export async function isApplicationOwner(interaction) {
+  let application = interaction.client?.application;
+  if (!application?.owner && typeof application?.fetch === "function") {
+    application = await application.fetch().catch(() => null);
+  }
+  const owner = application?.owner;
+  const ownerId = owner?.id ?? owner?.ownerId;
+  return Boolean(ownerId && interaction.user?.id === ownerId);
+}
+
 export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffer, loadAccentIcon = renderProfileAccentEmoji) {
   if (!guild?.emojis?.fetch || !guild?.emojis?.create) throw new TypeError("A server emoji manager is required.");
   const existing = await guild.emojis.fetch();
@@ -83,17 +93,18 @@ export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffe
 export async function clearServerEmojis(guild) {
   if (!guild?.emojis?.fetch) throw new TypeError("A server emoji manager is required.");
   const existing = await guild.emojis.fetch();
+  const averoEmojis = [...existing.values()].filter((emoji) => emoji.name?.startsWith("avero_"));
   const deleted = [];
   const failures = [];
-  for (const emoji of existing.values()) {
+  for (const emoji of averoEmojis) {
     try {
-      await emoji.delete("Clear all custom emojis requested by a server administrator");
+      await emoji.delete("Remove Avero-prefixed emojis requested by a server administrator");
       deleted.push(emoji.name);
     } catch (error) {
       failures.push({ name: emoji.name, message: String(error?.message ?? error).slice(0, 180) });
     }
   }
-  return { total: existing.size, deleted, failures, remaining: existing.size - deleted.length };
+  return { total: averoEmojis.length, deleted, failures, remaining: averoEmojis.length - deleted.length, untouched: existing.size - averoEmojis.length };
 }
 
 function response(content) {
@@ -103,7 +114,7 @@ function response(content) {
 export const adminCommand = Object.freeze({
   data: Object.freeze({
     name: "admin",
-    description: "Admin-only Avero inventory controls.",
+    description: "Manage Avero global economy and this server emoji setup.",
     default_member_permissions: String(PermissionFlagsBits.ManageGuild),
     dm_permission: false,
     options: [
@@ -120,8 +131,8 @@ export const adminCommand = Object.freeze({
         type: 1, name: "emojis", description: "Install or inspect Avero's animated icons and gradient accent emojis.",
         options: [
           { type: 3, name: "action", description: "Inspect installed icons or upload missing ones.", required: true,
-            choices: [{ name: "Status", value: "status" }, { name: "Sync missing emojis", value: "sync" }, { name: "Clear ALL server emojis", value: "clear-all" }] },
-          { type: 3, name: "confirmation", description: "For clear-all, type DELETE ALL EMOJIS exactly.", required: false, max_length: 30 }
+            choices: [{ name: "Status", value: "status" }, { name: "Sync missing emojis", value: "sync" }, { name: "Remove Avero emojis", value: "clear-all" }] },
+          { type: 3, name: "confirmation", description: "For removal, type DELETE AVERO EMOJIS exactly.", required: false, max_length: 30 }
         ]
       },
       {
@@ -134,6 +145,10 @@ export const adminCommand = Object.freeze({
     ]
   }),
   async autocomplete(interaction) {
+    if (!await isApplicationOwner(interaction)) {
+      await interaction.respond([]);
+      return;
+    }
     const query = interaction.options.getFocused().trim().toLocaleLowerCase();
     const matches = SHOP_ITEMS.filter((item) => !item.hidden).filter((item) =>
       [item.name, item.id, item.category].join(" ").toLocaleLowerCase().includes(query)
@@ -148,11 +163,15 @@ export const adminCommand = Object.freeze({
       await interaction.reply(response("Admin economy controls require a server database context."));
       return;
     }
-    if (!canManageEconomy(interaction)) {
-      await interaction.reply(response("You need Manage Server or Administrator permission to use this command."));
+    const subcommand = interaction.options.getSubcommand();
+    if (subcommand === "emojis" && !canManageEconomy(interaction)) {
+      await interaction.reply(response("You need Manage Server or Administrator permission to manage this server's emojis."));
       return;
     }
-    const subcommand = interaction.options.getSubcommand();
+    if ((subcommand === "item" || subcommand === "inspect") && !await isApplicationOwner(interaction)) {
+      await interaction.reply(response("Global economy inspection and inventory changes are restricted to the Avero application owner."));
+      return;
+    }
     if (subcommand === "emojis") {
       const action = interaction.options.getString("action", true);
       const guild = interaction.guild;
@@ -165,18 +184,18 @@ export const adminCommand = Object.freeze({
         await interaction.reply(response("Avero needs the Manage Expressions permission to upload server emojis."));
         return;
       }
-      if (action === "clear-all" && interaction.options.getString("confirmation") !== "DELETE ALL EMOJIS") {
-        await interaction.reply(response("This deletes every custom emoji in this server, including emojis not uploaded by Avero. To proceed, select Clear ALL server emojis and set confirmation to DELETE ALL EMOJIS exactly."));
+      if (action === "clear-all" && interaction.options.getString("confirmation") !== "DELETE AVERO EMOJIS") {
+        await interaction.reply(response("This removes only custom emojis whose names start with avero_. Other server emojis are never touched. To proceed, select Remove Avero emojis and set confirmation to DELETE AVERO EMOJIS exactly."));
         return;
       }
       await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       if (action === "clear-all") {
         const result = await clearServerEmojis(guild);
         await interaction.editReply(response(
-          "**Server emoji cleanup finished**\n" +
+          "**Avero emoji cleanup finished**\n" +
           "Deleted: **" + result.deleted.length + "/" + result.total + "**\n" +
           "Could not delete: **" + result.failures.length + "**\n" +
-          "Remaining: **" + result.remaining + "**" +
+          "Avero emojis remaining: **" + result.remaining + "**\\n" +\n          "Other server emojis left untouched: **" + result.untouched + "**" +
           (result.failures.length ? "\nSome emojis may be integration-managed or otherwise unavailable to delete." : "")
         ));
         return;
