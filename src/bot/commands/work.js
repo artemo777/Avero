@@ -27,7 +27,7 @@ export const workCommand = Object.freeze({
   }),
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Work command requires a database client.");
-    await interaction.deferReply({ flags: interaction.guildId ? undefined : MessageFlags.Ephemeral });
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!interaction.guildId) {
       await interaction.editReply({ content: "Work is available inside a server." });
       return;
