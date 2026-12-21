@@ -28,6 +28,10 @@ Use icons only where their meaning fits the UI: wallet/bank/coin-hand icons for 
 
 Avero's root [MIT License](../LICENSE) applies to Avero-owned project code and original project materials. It does not relicense these third-party Flaticon GIFs or grant additional rights in them. The icon registry and integration code can be used under Avero's project license, but the GIF files themselves remain subject to Flaticon's applicable license and attribution requirements. Other third-party dependencies and assets retain their own license terms.
 
+## Usage and redistribution caution
+
+Flaticon's published free-license certificate describes the free grant as non-transferable and non-sublicensable, requires attribution to the relevant author, and says Flaticon content may not be distributed unless expressly authorized. Attribution alone should therefore not be treated as permission to redistribute the GIF files or make them available as downloadable assets. Before enabling the documented Discord custom-emoji upload workflow for a public deployment, confirm that the specific license obtained for these 65 icons permits that use and the way Discord makes the emojis available to server members. Keep the source GIFs out of the public repository unless separate redistribution permission is documented.
+
 ## Attribution gate
 
 The supplied ZIP contains numeric filenames only and no author names or per-icon source URLs. Flaticon's free licence requires attribution to each author. The collection page identifies the collection but does not identify the individual creators of these 65 files. Before a public release that includes or uses these assets, populate a private attribution register with each creator's exact name and the matching Flaticon asset page. Do not treat the generic collection URL as a substitute for creator attribution.
