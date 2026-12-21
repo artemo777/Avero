@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits } from "discord.js";
-import { createPanel, THEME } from "../../../averoui/index.js";
+import { createPanel, escapeMarkdown, maskedLink, THEME } from "../../../averoui/index.js";
 import { randomBytes } from "node:crypto";
 import {
   createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, isApprovedCreator,
@@ -200,8 +200,8 @@ export const creatorCommand = Object.freeze({
       const stats = await getCreatorDashboard(prisma, interaction.guildId, interaction.user.id);
       const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + count + "**").join(" · ") || "No videos yet";
       const inviteTrackingLabel = process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED !== "true" ? "Server disabled" : !stats.approved ? "Not active" : stats.inviteTrackingOptOut ? "Off" : "On";
-      const progress = stats.milestones.map((item) => (item.reached ? "✓ " : "• ") + item.name + " — " + item.current + "/" + item.threshold + " " + item.metric).join("\n") || "No milestones configured by this server.";
-      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "**" + item.milestoneName + "** · " + (item.revokedAt ? "Revoked" : "Earned") + (item.coins ? " · " + item.coins + " coins" : " · role reward")).join("\n") : "No rewards earned yet.";
+      const progress = stats.milestones.map((item) => (item.reached ? "✓ " : "• ") + escapeMarkdown(item.name) + " — " + item.current + "/" + item.threshold + " " + item.metric).join("\n") || "No milestones configured by this server.";
+      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "**" + escapeMarkdown(item.milestoneName) + "** · " + (item.revokedAt ? "Revoked" : "Earned") + (item.coins ? " · " + item.coins + " coins" : " · role reward")).join("\n") : "No rewards earned yet.";
       const dashboard = creatorPanel({
         eyebrow: "PRIVATE CREATOR DASHBOARD · ALL TIME",
         title: "Your Creator Boost overview",
@@ -302,8 +302,8 @@ export const creatorCommand = Object.freeze({
         sections: [
           "**Applicant** · <@" + interaction.user.id + ">",
           "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
-          "**Profile** · [Open creator profile](" + profileUrl + ")",
-          "**About their content**\n" + about,
+          "**Profile** · " + maskedLink("Open creator profile", profileUrl),
+          "**About their content**\n" + escapeMarkdown(about),
           "**Application ID** · `" + saved.application.id + "`"
         ],
         footer: "Staff only · use the controls below to review"
@@ -344,12 +344,12 @@ export const creatorCommand = Object.freeze({
       if (!channel) { await interaction.editReply({ content: "No showcase channel is configured. Ask server staff to set one in /config → Creator Boost." }); return; }
       const showcasePanel = creatorPanel({
         eyebrow: "AVERO / CREATOR BOOST · NEW VIDEO",
-        title,
+        title: escapeMarkdown(title),
         description: "A new Creator Boost video is live. Check it out and support the creator!",
         sections: [
           "**Creator** · <@" + interaction.user.id + ">",
           "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
-          "**Watch** · [Open video](" + videoUrl + ")"
+          "**Watch** · " + maskedLink("Open video", videoUrl)
         ],
         footer: "Shared with the server · Creator Boost"
       });
