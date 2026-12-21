@@ -22,7 +22,7 @@ import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
 import { handlePetComponent } from "./bot/pet-ui.js";
 import { handleCreatorApplicationModal, handleCreatorReviewButton } from "./bot/commands/creator.js";
-import { handleCreatorMemberJoin, warmCreatorInviteCache } from "./bot/creator-invites.js";
+import { handleCreatorMemberJoin, warmCreatorInviteCache, handleCreatorInviteCreate, handleCreatorInviteDelete } from "./bot/creator-invites.js";
 import { processCreatorMilestoneRewards } from "./bot/creator-rewards.js";
 import { startCreatorUploadMonitoring } from "./bot/creator-monitor.js";
 import { startCommandReminders } from "./bot/reminders.js";
@@ -81,7 +81,7 @@ async function refreshAveroServerEmojis(client) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates, ...(process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true" ? [GatewayIntentBits.GuildMembers] : [])]
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates, ...(process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true" ? [GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildInvites] : [])]
 });
 
 client.once(Events.ClientReady, async (readyClient) => {
@@ -554,6 +554,9 @@ client.on(Events.GuildMemberAdd, async (member) => {
     console.error("Creator invite attribution failed:", error);
   }
 });
+client.on(Events.InviteCreate, (invite) => { handleCreatorInviteCreate(invite); });
+client.on(Events.InviteDelete, (invite) => { handleCreatorInviteDelete(invite); });
+
 client.on(Events.GuildCreate, (guild) => {
   serverEmojiRefresh = refreshGuildServerEmojis(guild);
   if (process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true") void warmCreatorInviteCache(client, log);
