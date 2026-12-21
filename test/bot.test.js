@@ -671,7 +671,7 @@ test("setup command reports channel permissions, feature status and first steps 
   assert.match(text, /Server setup/);
   assert.ok(text.includes("/games"));
   assert.ok(text.includes("/daily"));
-  assert.match(text, /Manage Server required/);
+  assert.match(text, /Administrator or assigned \/config staff role required/);
   assert.match(text, /View Channel/);
   assert.match(text, /Send Messages/);
   assert.match(text, /Embed Links.*needed/);
