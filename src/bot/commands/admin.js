@@ -68,7 +68,7 @@ export async function syncFlaticonEmojis(guild, loadIcon = loadFlaticonIconBuffe
       }
     }
   }
-  setServerEmojis([...byName.values()]);
+  setServerEmojis([...byName.values()], guild.id);
   return {
     expected: names.length,
     existing: alreadyPresent.length,
