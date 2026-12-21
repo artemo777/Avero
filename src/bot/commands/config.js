@@ -490,7 +490,7 @@ export function buildConfigPanel(settings, guildName) {
       { customId: "avero-config|profile", label: "Edit server identity" },
       { customId: "avero-config|diagnostics", label: "Diagnostics" }
     ],
-    footer: "MANAGE SERVER REQUIRED · SAFE, SERVER-SCOPED CONTROLS",
+    footer: "ADMIN OR ASSIGNED /CONFIG STAFF • SAFE, SERVER-SCOPED CONTROLS",
     separators: true
   }));
 }
@@ -518,7 +518,7 @@ export async function buildDiagnosticsPanel(prisma, guildId, guildName) {
       "**AUTOMATION**\nEnabled autoresponder rules · " + display(activeRules)
     ],
     buttons: [{ customId: "avero-config|diagnostics-back", label: "Back to config", style: ButtonStyle.Secondary }],
-    footer: "MANAGE SERVER REQUIRED • INTERNAL SERVER HEALTH",
+    footer: "ADMIN OR ASSIGNED /CONFIG STAFF • INTERNAL SERVER HEALTH",
     separators: true
   }));
 }
