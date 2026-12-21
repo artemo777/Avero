@@ -1,3 +1,4 @@
+import { MessageFlags } from "discord.js";
 import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile, stat } from "node:fs/promises";
 import os from "node:os";
@@ -403,7 +404,7 @@ export const convertCommand = Object.freeze({
     ]
   }),
   async execute(interaction) {
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     let action = "unknown";
     let attachment;
     let stage = "reading command options";
