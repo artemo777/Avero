@@ -70,7 +70,9 @@ export const workCommand = Object.freeze({
           : "Next shift " + discordTimestamp(result.nextAt, "R") + " (" + discordTimestamp(result.nextAt, "f") + ").";
       await interaction.editReply(panel(result.worked ? "Shift complete" : "Work unavailable", description));
       const promotionAnnouncement = renderPromotionAnnouncement(result, interaction.user.id);
-      if (promotionAnnouncement) await interaction.followUp(promotionAnnouncement);
+      if (promotionAnnouncement && interaction.channel?.isTextBased?.() && typeof interaction.channel.send === "function") {
+        await interaction.channel.send({ ...promotionAnnouncement, allowedMentions: { parse: [] } });
+      }
       return;
     }
   }
