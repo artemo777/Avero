@@ -104,6 +104,8 @@ export async function clearServerEmojis(guild) {
       failures.push({ name: emoji.name, message: String(error?.message ?? error).slice(0, 180) });
     }
   }
+  const deletedNames = new Set(deleted);
+  setServerEmojis([...existing.values()].filter((emoji) => !deletedNames.has(emoji.name)), guild.id);
   return { total: averoEmojis.length, deleted, failures, remaining: averoEmojis.length - deleted.length, untouched: existing.size - averoEmojis.length };
 }
 
