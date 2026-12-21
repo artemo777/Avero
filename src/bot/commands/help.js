@@ -13,7 +13,7 @@ const helpItems = [
     "**/profile** · View your profile card\n**/profile-edit** · Update your bio or banner\n**/achievements** · View milestones\n**/titles** · Unlock and equip titles\n**/pet** · Adopt and care for a companion\n**/reminders** · Manage opt-in reminders"
   )] },
   { label: "Server tools", description: "Administration and automation", components: [text(
-    "**/setup** · Check server setup\n**/config** · Server settings (Manage Server)\n**/autoresponder** · Automatic responses and milestones\n**/ping** · Check bot latency\n**Support** · Get help with Avero"
+    "**/setup** · Check server setup\n**/config** · Server settings (Administrator or assigned staff role)\n**/autoresponder** · Automatic responses and milestones\n**/ping** · Check bot latency\n**Support** · Get help with Avero"
   )] },
   { label: "Avero AI", description: "Ask, learn and create", components: [text(
     "**/ai ask** · Ask questions, get explanations, brainstorm or write.\n-# AI replies are private to you."

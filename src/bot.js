@@ -159,7 +159,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const help = {
         profile: "**Profile help**\nUse /profile to view your card. Use /profile-edit to update your bio or upload a banner. The profile controls let you change your accent, background, frames, titles and badge showcase.",
         pet: "**Pet Club help**\nUse /pet to adopt a companion, then use Feed, Play and Rest to care for it. Wardrobe and Style shop let you equip and collect cosmetic accessories.",
-        admin: "**Server setup help**\nUse /setup to check the server, then /config to manage Avero settings. Server configuration requires Manage Server permission."
+        admin: "**Server setup help**\nUse /setup to check the server, then /config to manage Avero settings. Server configuration requires Administrator permission or a staff role explicitly granted /config access in Roles & Permissions."
       };
       await interaction.reply({ content: help[topic] ?? "Run /help to browse Avero's command guide.", flags: MessageFlags.Ephemeral });
       return;

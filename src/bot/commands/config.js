@@ -209,7 +209,7 @@ async function buildReactionPerksPanel(prisma, guildId, guildName) {
       "**HOW IT WORKS**\nOnly messages that mention another user trigger reactions. Each matching role and individually selected member can have a different emoji. Duplicate emojis are added only once. You can pause the feature or exclude specific channels."
     ],
     buttons,
-    footer: "MANAGE SERVER REQUIRED • ONLY AFFECTS THIS SERVER",
+    footer: "ADMIN OR ASSIGNED /CONFIG STAFF • SERVER-SCOPED",
     separators: true
   }));
 }
@@ -433,7 +433,7 @@ export function buildCreatorBoostConfigPanel(settings, guildName) {
       "**STATUS** · " + (creator.enabled === false ? "Paused" : "Enabled"),
       "**APPLICATION CHANNEL** · " + (creator.applicationChannelId ? "<#" + creator.applicationChannelId + ">" : "Not configured"),
       "**SHOWCASE CHANNEL** · " + (creator.showcaseChannelId ? "<#" + creator.showcaseChannelId + ">" : "Not configured"),
-      "**REVIEWER ROLES** · " + (roles.length ? roles.map((id) => "<@&" + id + ">").join(", ") : "No roles selected · Manage Server required")
+      "**REVIEWER ROLES** · " + (roles.length ? roles.map((id) => "<@&" + id + ">").join(", ") : "No roles selected · Admin or assigned /config staff")
     ],
     buttons: [
       { customId: "avero-config|creator-boost-toggle", label: creator.enabled === false ? "Enable Creator Boost" : "Pause Creator Boost" },
@@ -490,7 +490,7 @@ export function buildConfigPanel(settings, guildName) {
       { customId: "avero-config|profile", label: "Edit server identity" },
       { customId: "avero-config|diagnostics", label: "Diagnostics" }
     ],
-    footer: "MANAGE SERVER REQUIRED · SAFE, SERVER-SCOPED CONTROLS",
+    footer: "ADMIN OR ASSIGNED /CONFIG STAFF • SAFE, SERVER-SCOPED CONTROLS",
     separators: true
   }));
 }
@@ -518,7 +518,7 @@ export async function buildDiagnosticsPanel(prisma, guildId, guildName) {
       "**AUTOMATION**\nEnabled autoresponder rules · " + display(activeRules)
     ],
     buttons: [{ customId: "avero-config|diagnostics-back", label: "Back to config", style: ButtonStyle.Secondary }],
-    footer: "MANAGE SERVER REQUIRED • INTERNAL SERVER HEALTH",
+    footer: "ADMIN OR ASSIGNED /CONFIG STAFF • INTERNAL SERVER HEALTH",
     separators: true
   }));
 }
