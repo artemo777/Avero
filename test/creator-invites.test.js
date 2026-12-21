@@ -21,7 +21,7 @@ test("invite create/delete events keep a guild's attribution snapshot current", 
   ]);
   const prisma = {
     creatorApplication: { findFirst: async () => ({ id: "approved", inviteTrackingOptOut: false }) },
-    creatorInviteAttribution: { deleteMany: async () => ({ count: 0 }) }
+    creatorInviteAttribution: { create: async ({ data }) => ({ id: "attribution", ...data }), deleteMany: async () => ({ count: 0 }) }
   };
   const result = await handleCreatorMemberJoin({
     id: "62345678901234567",
