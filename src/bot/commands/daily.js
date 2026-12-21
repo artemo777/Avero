@@ -16,7 +16,7 @@ export const dailyCommand = Object.freeze({
       return;
     }
     // Acknowledge before database reads/writes so Discord's interaction token stays valid.
-    await interaction.deferReply();
+    await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const { amount, gemBonus, perk } = getDailyRewardForMember(settings.dailyReward ?? DAILY_REWARD, settings, interaction.member);
     const result = await claimDailyReward(prisma, interaction.guildId, interaction.user.id, {
       amount, gemBonus, cooldownMs: DAILY_COOLDOWN_MS
