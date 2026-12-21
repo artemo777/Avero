@@ -49,7 +49,7 @@ test("role picker starts as a Components V2 panel before its selection is edited
   const handled = await handleCommandPermissionsButton({
     customId: "avero-config|permissions-open",
     guildId: "12345678901234567",
-    memberPermissions: { has: (permission) => permission === "ManageGuild" },
+    memberPermissions: { has: (permission) => permission === "Administrator" },
     reply: async (value) => { payload = value; }
   }, {});
   assert.equal(handled, true);

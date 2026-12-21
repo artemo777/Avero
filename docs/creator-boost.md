@@ -16,10 +16,7 @@ Invite tracking is opt-in at the bot deployment level and can be disabled by eac
 
 - `/creator dashboard` shows a creator's approved status, submitted videos, platform split, attributed joins, available platform metrics, earned rewards and milestone progress.
 - `/creator leaderboard` ranks server members by submitted videos, attributed joins or platform views.
-- `/creator overview` is a Manage Server-only server summary.
-- `/creator set-milestone` creates or updates a server milestone. Select a videos or invites threshold and configure a role, Avero coin reward, or both.
-- `/creator milestones` lists the configured rewards.
-- `/creator revoke-reward` lets a Manage Server moderator revoke a member's milestone grant. Unspent coins are reversed through the currency ledger; already-spent coins cannot be recovered automatically, and role removal is retried if Discord permissions are temporarily unavailable.
+Staff manage Creator Boost from `/config` → **Creator Boost**. The panel includes a server overview, milestone creation and pause/resume controls, role rewards, and reward revocation. These controls require Manage Server. Unspent coins are reversed through the currency ledger; already-spent coins cannot be recovered automatically, and role removal is retried if Discord permissions are temporarily unavailable.
 
 Milestone grants are recorded with a unique server/member/milestone key. Coin awards are written to the Avero currency ledger in the same database transaction. Role delivery is retried when the creator next triggers a Creator Boost event or opens their dashboard if Discord permissions temporarily prevent the role assignment.
 

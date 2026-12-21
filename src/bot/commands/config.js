@@ -14,6 +14,8 @@ import {
 import { normalizeReactionEmoji, resolveSharedCustomEmoji } from "../auto-reactions.js";
 import { SHOP_ITEMS } from "../shop-catalog.js";
 import { handleCommandPermissionsButton, handleCommandPermissionsSelect } from "../command-permissions.js";
+import { listCreatorRewardMilestones, saveCreatorRewardMilestone, revokeCreatorMilestone } from "../../db/creator-complete-repository.js";
+import { processCreatorMilestoneRewards } from "../creator-rewards.js";
 
 const SUPPORT_URL = "https://discord.com/channels/1434292419788017766/1434554043581337601";
 const ROLE_ID_PATTERN = /^\d{17,20}$/;
@@ -113,12 +115,26 @@ async function showReactionRolePicker(interaction, mode) {
   });
 }
 
-function canManage(interaction) {
+function isAdministrator(interaction) {
   const permissions = interaction.memberPermissions ?? interaction.member?.permissions;
   return Boolean(
     permissions?.has(PermissionFlagsBits.Administrator) ||
-    permissions?.has(PermissionFlagsBits.ManageGuild)
+    interaction.guild?.ownerId === interaction.user?.id
   );
+}
+async function canManage(interaction, prisma) {
+  if (isAdministrator(interaction)) return true;
+  if (!interaction.guildId || !prisma) return false;
+  const settings = await getGuildSettings(prisma, interaction.guildId);
+  const roleIds = interaction.member?.roles?.cache?.keys
+    ? [...interaction.member.roles.cache.keys()]
+    : [];
+  return Array.isArray(settings.commandRolePermissions) &&
+    settings.commandRolePermissions.some((entry) =>
+      roleIds.includes(entry.roleId) &&
+      Array.isArray(entry.commands) &&
+      entry.commands.includes("config")
+    );
 }
 function textInput(id, label, value, { style = TextInputStyle.Short, required = false, maxLength = 1000 } = {}) {
   const input = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(required).setMaxLength(maxLength);
@@ -359,6 +375,54 @@ async function buildLiveLeaderboardPanel(prisma, guildId) {
   }));
 }
 
+
+async function creatorBoostStaffOverview(prisma, guildId) {
+  const [approved, pending, videos, invites, connections, milestones] = await Promise.all([
+    prisma.creatorApplication.count({ where: { guildId, status: "approved" } }),
+    prisma.creatorApplication.count({ where: { guildId, status: "pending" } }),
+    prisma.creatorVideo.count({ where: { guildId } }),
+    prisma.creatorInviteAttribution.count({ where: { guildId } }),
+    prisma.creatorPlatformConnection.count({ where: { guildId, enabled: true } }),
+    prisma.creatorRewardMilestone.count({ where: { guildId, enabled: true } })
+  ]);
+  return gamePayload(createGamePanel({
+    title: "Creator Boost · staff overview", eyebrow: "AVERO / CONFIG / CREATOR BOOST",
+    sections: [
+      "**CREATORS** · " + approved + " approved · " + pending + " pending",
+      "**ACTIVITY** · " + videos + " videos · " + invites + " attributed invites",
+      "**AUTOMATION** · " + connections + " connected accounts · " + milestones + " active milestones"
+    ],
+    buttons: [{ customId: "avero-config|creator-boost", label: "Back to Creator Boost" }],
+    footer: "STAFF ONLY · SERVER-SCOPED", separators: true
+  }));
+}
+async function creatorBoostMilestonesPanel(prisma, guildId) {
+  const milestones = await listCreatorRewardMilestones(prisma, guildId);
+  const sections = milestones.length ? milestones.map((m) =>
+    "**" + m.name + "** · `" + m.key + "` · " + m.threshold + " " + m.metric + " · " +
+    (m.enabled ? "Enabled" : "Paused") + (m.roleId ? " · <@&" + m.roleId + ">" : "") +
+    (m.coins ? " · " + m.coins + " coins" : "")
+  ) : ["No milestones configured yet."];
+  const options = milestones.slice(0, 25).map((m) => ({
+    label: m.name.slice(0, 100), value: m.key,
+    description: (m.threshold + " " + m.metric + " · " + (m.enabled ? "Enabled" : "Paused")).slice(0, 100)
+  }));
+  const selectMenus = options.length ? [new ActionRowBuilder().addComponents(
+    new StringSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-milestone")
+      .setPlaceholder("Choose a milestone").addOptions(options)
+  )] : [];
+  return gamePayload(createGamePanel({
+    title: "Creator Boost · milestones", eyebrow: "AVERO / CONFIG / CREATOR BOOST",
+    sections, selectMenus,
+    buttons: [
+      { customId: "avero-config|creator-boost-milestone-add", label: "Add / edit milestone", style: ButtonStyle.Primary },
+      { customId: "avero-config|creator-boost-milestone-role", label: "Set milestone role" },
+      { customId: "avero-config|creator-boost", label: "Back to Creator Boost" }
+    ],
+    footer: "STAFF ONLY · SERVER-SCOPED", separators: true
+  }));
+}
+
 export function buildCreatorBoostConfigPanel(settings, guildName) {
   const creator = settings.creatorBoostSettings ?? {};
   const roles = creator.reviewerRoleIds ?? [];
@@ -376,6 +440,9 @@ export function buildCreatorBoostConfigPanel(settings, guildName) {
       { customId: "avero-config|creator-boost-reviewers", label: "Choose reviewer roles", style: ButtonStyle.Primary },
       { customId: "avero-config|creator-boost-application-channel", label: "Set application channel" },
       { customId: "avero-config|creator-boost-showcase-channel", label: "Set showcase channel" },
+      { customId: "avero-config|creator-boost-overview", label: "Staff overview" },
+      { customId: "avero-config|creator-boost-milestones", label: "Manage milestones" },
+      { customId: "avero-config|creator-boost-revoke", label: "Revoke a reward", style: ButtonStyle.Danger },
       { customId: "avero-config|creator-boost-back", label: "Back to config" }
     ],
     footer: "SERVER-SCOPED • REVIEW PERMISSIONS CHECKED ON EVERY DECISION", separators: true
@@ -464,8 +531,8 @@ export const configCommand = Object.freeze({
   }),
   async execute(interaction, { prisma } = {}) {
     if (!prisma) throw new Error("Config command requires a database client.");
-    if (!canManage(interaction)) {
-      await interaction.reply({ content: "You need **Manage Server** to change these settings.", flags: MessageFlags.Ephemeral });
+    if (!await canManage(interaction, prisma)) {
+      await interaction.reply({ content: "You need Administrator or a staff role granted /config access in Roles & Permissions.", flags: MessageFlags.Ephemeral });
       return;
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
@@ -481,8 +548,8 @@ export const configCommand = Object.freeze({
 });
 export async function handleConfigButton(interaction, prisma) {
   if (!interaction.customId?.startsWith("avero-config|")) return false;
-  if (!interaction.guildId || !canManage(interaction)) {
-    await interaction.reply({ content: "You need **Manage Server** to edit these settings.", flags: MessageFlags.Ephemeral });
+  if (!interaction.guildId || !await canManage(interaction, prisma)) {
+    await interaction.reply({ content: "You need Administrator or a staff role granted /config access in Roles & Permissions.", flags: MessageFlags.Ephemeral });
     return true;
   }
   const parts = interaction.customId.split("|");
@@ -511,6 +578,71 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "creator-boost-application-channel" || action === "creator-boost-showcase-channel") {
     const key = action.endsWith("application-channel") ? "applicationChannelId" : "showcaseChannelId";
     await interaction.reply({ content: "Choose the " + (key === "applicationChannelId" ? "private staff application" : "creator showcase") + " channel.", components: [new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-channel|" + key).setPlaceholder("Choose a text channel").setMinValues(1).setMaxValues(1).setChannelTypes([ChannelType.GuildText, ChannelType.GuildAnnouncement]))], flags: MessageFlags.Ephemeral });
+    return true;
+  }
+
+  if (action === "creator-boost-overview") {
+    await interaction.deferUpdate();
+    await interaction.editReply(await creatorBoostStaffOverview(prisma, interaction.guildId));
+    return true;
+  }
+  if (action === "creator-boost-milestones") {
+    await interaction.deferUpdate();
+    await interaction.editReply(await creatorBoostMilestonesPanel(prisma, interaction.guildId));
+    return true;
+  }
+  if (action === "creator-boost-milestone-add") {
+    const modal = new ModalBuilder().setCustomId("avero-config-modal|creator-boost-milestone").setTitle("Add / edit milestone");
+    modal.addComponents(
+      textInput("key", "Key (e.g. first-10-videos)", "", { required: true, maxLength: 40 }),
+      textInput("name", "Milestone name", "", { required: true, maxLength: 80 }),
+      textInput("metric", "Metric: videos or invites", "videos", { required: true, maxLength: 10 }),
+      textInput("threshold", "Required count (1–1000000)", "10", { required: true, maxLength: 7 }),
+      textInput("coins", "Coin reward (0–100000)", "0", { required: true, maxLength: 6 })
+    );
+    await interaction.showModal(modal);
+    return true;
+  }
+  if (action === "creator-boost-milestone-role") {
+    const milestones = await listCreatorRewardMilestones(prisma, interaction.guildId);
+    if (!milestones.length) {
+      await interaction.reply({ content: "Create a milestone first.", flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    const menu = new StringSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-role-milestone")
+      .setPlaceholder("Choose a milestone").addOptions(milestones.slice(0, 25).map((m) => ({ label: m.name.slice(0, 100), value: m.key })));
+    await interaction.reply({ content: "Choose the milestone that should grant a role.", components: [new ActionRowBuilder().addComponents(menu)], flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (action === "creator-boost-revoke") {
+    await interaction.reply({ content: "Choose the member whose Creator Boost reward should be revoked.", components: [userSelectRow("avero-config-select|creator-boost-revoke-user", "Choose a server member")], flags: MessageFlags.Ephemeral });
+    return true;
+  }
+
+  if (action === "creator-boost-role-clear") {
+    const key = value;
+    const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
+    if (!item) { await interaction.reply({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral }); return true; }
+    await saveCreatorRewardMilestone(prisma, interaction.guildId, {
+      key, name: item.name, metric: item.metric, threshold: item.threshold,
+      roleId: null, coins: item.coins, enabled: item.enabled
+    });
+    await interaction.reply({ content: "Removed the role reward from **" + item.name + "**.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (action === "creator-boost-milestone-toggle") {
+    const key = value;
+    const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
+    if (!item) {
+      await interaction.reply({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    await saveCreatorRewardMilestone(prisma, interaction.guildId, {
+      key, name: item.name, metric: item.metric, threshold: item.threshold,
+      roleId: item.roleId, coins: item.coins, enabled: !item.enabled
+    });
+    await interaction.deferUpdate();
+    await interaction.editReply(await creatorBoostMilestonesPanel(prisma, interaction.guildId));
     return true;
   }
   if (action === "creator-boost-back") {
@@ -677,11 +809,32 @@ export async function handleConfigButton(interaction, prisma) {
 }
 export async function handleConfigModal(interaction, prisma) {
   if (!interaction.customId?.startsWith("avero-config-modal|")) return false;
-  if (!interaction.guildId || !canManage(interaction)) {
-    await interaction.reply({ content: "You need **Manage Server** to save these settings.", flags: MessageFlags.Ephemeral });
+  if (!interaction.guildId || !await canManage(interaction, prisma)) {
+    await interaction.reply({ content: "You need Administrator or a staff role granted /config access in Roles & Permissions.", flags: MessageFlags.Ephemeral });
     return true;
   }
   const [, kind, modalRoleId] = interaction.customId.split("|");
+
+  if (kind === "creator-boost-milestone") {
+    const key = interaction.fields.getTextInputValue("key").trim().toLowerCase();
+    const name = interaction.fields.getTextInputValue("name").trim();
+    const metric = interaction.fields.getTextInputValue("metric").trim().toLowerCase();
+    const thresholdRaw = interaction.fields.getTextInputValue("threshold").trim();
+    const coinsRaw = interaction.fields.getTextInputValue("coins").trim();
+    const threshold = Number(thresholdRaw), coins = Number(coinsRaw);
+    if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(key)) throw new Error("Use a 2–40 character key with letters, numbers, dashes or underscores.");
+    if (!name || name.length > 80) throw new Error("Enter a milestone name (max 80 characters).");
+    if (!["videos", "invites"].includes(metric)) throw new Error("Metric must be videos or invites.");
+    if (!/^\d+$/.test(thresholdRaw) || !Number.isSafeInteger(threshold) || threshold < 1 || threshold > 1000000) throw new Error("Threshold must be 1–1,000,000.");
+    if (!/^\d+$/.test(coinsRaw) || !Number.isSafeInteger(coins) || coins < 0 || coins > 100000) throw new Error("Coins must be 0–100,000.");
+    const existing = await prisma.creatorRewardMilestone.findUnique({ where: { guildId_key: { guildId: interaction.guildId, key } } });
+    const saved = await saveCreatorRewardMilestone(prisma, interaction.guildId, {
+      key, name, metric, threshold, roleId: existing?.roleId ?? null, coins,
+      enabled: existing?.enabled ?? true
+    });
+    await interaction.reply({ content: "Saved **" + saved.name + "**. Use **Set milestone role** in Config → Creator Boost to add a role reward.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
   if (kind === "live-reward-currency") {
     const [, , periodType, metric, positionRaw] = interaction.customId.split("|");
     const position = Number(positionRaw);
@@ -829,14 +982,71 @@ export const AVERO_SUPPORT_URL = SUPPORT_URL;
 
 export async function handleConfigSelect(interaction, prisma) {
   if (!interaction.customId?.startsWith("avero-config-select|")) return false;
-  if (!interaction.guildId || !canManage(interaction)) {
-    await interaction.reply({ content: "You need **Manage Server** to edit these settings.", flags: MessageFlags.Ephemeral });
+  if (!interaction.guildId || !await canManage(interaction, prisma)) {
+    await interaction.reply({ content: "You need Administrator or a staff role granted /config access in Roles & Permissions.", flags: MessageFlags.Ephemeral });
     return true;
   }
 
   const parts = interaction.customId.split("|");
   const [, action, extra, metric, positionRaw] = parts;
   if (action?.startsWith("permissions-")) return handleCommandPermissionsSelect(interaction, prisma);
+
+  if (action === "creator-boost-milestone") {
+    const key = interaction.values?.[0];
+    const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
+    if (!item) { await interaction.reply({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral }); return true; }
+    await interaction.reply({
+      content: "**" + item.name + "** · " + item.threshold + " " + item.metric + "\nStatus: " + (item.enabled ? "Enabled" : "Paused") + ".",
+      components: [new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId("avero-config|creator-boost-milestone-toggle|" + key).setLabel(item.enabled ? "Pause milestone" : "Enable milestone").setStyle(ButtonStyle.Secondary),
+        new ButtonBuilder().setCustomId("avero-config|creator-boost-role-clear|" + key).setLabel("Remove role reward").setStyle(ButtonStyle.Danger),
+        new ButtonBuilder().setCustomId("avero-config|creator-boost-milestones").setLabel("Back to milestones")
+      )],
+      flags: MessageFlags.Ephemeral
+    });
+    return true;
+  }
+  if (action === "creator-boost-role-milestone") {
+    const key = interaction.values?.[0];
+    const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
+    if (!item) { await interaction.reply({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral }); return true; }
+    await interaction.reply({ content: "Choose the role to grant for **" + item.name + "**.", components: [roleSelectRow("avero-config-select|creator-boost-role|" + key, "Choose reward role")], flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (action === "creator-boost-role") {
+    const key = extra, roleId = interaction.values?.[0];
+    const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
+    const botMember = interaction.guild.members.me ?? await interaction.guild.members.fetchMe().catch(() => null);
+    if (!role || role.managed || role.id === interaction.guildId || !botMember?.permissions.has(PermissionFlagsBits.ManageRoles) || role.position >= botMember.roles.highest.position) throw new Error("Avero cannot grant that role. Check Manage Roles and role order.");
+    const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
+    if (!item) throw new Error("That milestone is no longer available.");
+    await saveCreatorRewardMilestone(prisma, interaction.guildId, {
+      key, name: item.name, metric: item.metric, threshold: item.threshold,
+      roleId: role.id, coins: item.coins, enabled: item.enabled
+    });
+    await interaction.reply({ content: "Saved " + role.toString() + " as the reward role for **" + item.name + "**.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (action === "creator-boost-revoke-user") {
+    const userId = interaction.values?.[0];
+    const milestones = await listCreatorRewardMilestones(prisma, interaction.guildId);
+    if (!milestones.length) { await interaction.reply({ content: "No milestones are configured.", flags: MessageFlags.Ephemeral }); return true; }
+    const menu = new StringSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-revoke-milestone|" + userId)
+      .setPlaceholder("Choose the reward to revoke").addOptions(milestones.slice(0, 25).map((m) => ({ label: m.name.slice(0, 100), value: m.key })));
+    await interaction.reply({ content: "Choose which milestone reward to revoke from <@" + userId + ">.", components: [new ActionRowBuilder().addComponents(menu)], flags: MessageFlags.Ephemeral });
+    return true;
+  }
+  if (action === "creator-boost-revoke-milestone") {
+    const userId = extra, key = interaction.values?.[0];
+    const result = await revokeCreatorMilestone(prisma, { guildId: interaction.guildId, userId, milestoneKey: key, reviewerId: interaction.user.id });
+    if (!result.revoked) {
+      const message = result.reason === "missing_milestone" ? "That milestone does not exist." : result.reason === "missing_grant" ? "That member has not earned this reward." : "That reward was already revoked.";
+      await interaction.reply({ content: message, flags: MessageFlags.Ephemeral }); return true;
+    }
+    await processCreatorMilestoneRewards(interaction.guild, prisma, userId);
+    await interaction.reply({ content: "Reward revoked from <@" + userId + ">. " + result.coinsReversed + " unspent coins reversed." + (result.coinsNotRecovered ? " " + result.coinsNotRecovered + " spent coins could not be recovered." : ""), flags: MessageFlags.Ephemeral });
+    return true;
+  }
   if (action === "creator-boost-reviewers" || action === "creator-boost-channel") {
     const settings = await getGuildSettings(prisma, interaction.guildId);
     const current = settings.creatorBoostSettings ?? { enabled: true, reviewerRoleIds: [] };

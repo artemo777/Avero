@@ -75,8 +75,8 @@ export async function handleCommandPermissionsButton(interaction, prisma) {
   const parts = interaction.customId.split("|");
   const action = parts[1];
   if (!action?.startsWith("permissions-")) return false;
-  if (!interaction.guildId || !interaction.memberPermissions?.has?.("ManageGuild")) {
-    await interaction.reply({ content: "You need **Manage Server** to edit role command permissions.", flags: MessageFlags.Ephemeral });
+  if (!interaction.guildId || !interaction.memberPermissions?.has?.("Administrator")) {
+    await interaction.reply({ content: "Only server administrators can edit Roles & Permissions.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (action === "permissions-open") {
@@ -130,8 +130,8 @@ export async function handleCommandPermissionsSelect(interaction, prisma) {
   const parts = interaction.customId.split("|");
   const action = parts[1];
   if (!action?.startsWith("permissions-")) return false;
-  if (!interaction.guildId || !interaction.memberPermissions?.has?.("ManageGuild")) {
-    await interaction.reply({ content: "You need **Manage Server** to edit role command permissions.", flags: MessageFlags.Ephemeral });
+  if (!interaction.guildId || !interaction.memberPermissions?.has?.("Administrator")) {
+    await interaction.reply({ content: "Only server administrators can edit Roles & Permissions.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (action === "permissions-role") {

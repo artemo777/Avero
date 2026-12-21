@@ -11,6 +11,7 @@ import { profileCommand, profileEditCommand, handleProfileBioModal } from "../sr
 import { commands } from "../src/bot/commands/index.js";
 import { createGamePanel, handleGameComponent, readComponentId, renderCollectionSets, renderGames, renderInventory, runCoinflip, runRps } from "../src/bot/game-ui.js";
 import { buildConfigPanel, buildCreatorBoostConfigPanel } from "../src/bot/commands/config.js";
+import { creatorCommand } from "../src/bot/commands/creator.js";
 
 test("bot configuration requires a token without exposing its value", () => {
   assert.throws(() => loadBotConfig({}), /DISCORD_TOKEN is required/);
@@ -764,6 +765,17 @@ test("Creator Boost config panel displays server-specific channels and reviewer 
   assert.match(text, /12345678901234569/);
   assert.match(text, /12345678901234570/);
   assert.ok(panel.components.some((component) => component.type === 1 && component.components.some((button) => button.custom_id === "avero-config|creator-boost-reviewers")));
+  const controls = panel.components.flatMap((component) => component.components ?? []).map((component) => component.custom_id);
+  assert.ok(controls.includes("avero-config|creator-boost-overview"));
+  assert.ok(controls.includes("avero-config|creator-boost-milestones"));
+  assert.ok(controls.includes("avero-config|creator-boost-revoke"));
+});
+ 
+test("Creator Boost slash commands contain creator-facing actions only", () => {
+  const subcommands = creatorCommand.data.options.map((option) => option.name);
+  assert.deepEqual(subcommands, ["apply", "submit", "dashboard", "leaderboard", "privacy", "connect", "disconnect"]);
+  assert.ok(!subcommands.some((name) => ["overview", "milestones", "set-milestone", "revoke-reward"].includes(name)));
+
 });
 
 test("profile bio modal cannot bypass a currency pause applied after opening the editor", async () => {
