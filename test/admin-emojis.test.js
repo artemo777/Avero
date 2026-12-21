@@ -4,6 +4,8 @@ import { syncFlaticonEmojis, clearServerEmojis, isApplicationOwner } from "../sr
 import { FLATICON_ICONS } from "../averoui/flaticon-icons.js";
 import { PROFILE_ACCENT_PRESETS } from "../averoui/profile-accent-emojis.js";
 
+process.env.AVERO_FLATICON_EMOJI_UPLOAD_ENABLED = "true";
+
 test("emoji sync uploads only missing icons with stable Avero names", async () => {
   const created = [];
   const existing = new Map([["avero_countdown_10", { id: "old", name: "avero_countdown_10", animated: true }]]);
@@ -81,4 +83,31 @@ test("global economy owner guard recognizes only the application owner", async (
     client: { application: { owner: null, fetch: async () => null } },
     user: { id: "12345678901234567" }
   }), false);
+});
+
+ 
+test("Flaticon GIF uploads stay disabled by default while original accent emojis can sync", async () => {
+  const previous = process.env.AVERO_FLATICON_EMOJI_UPLOAD_ENABLED;
+  delete process.env.AVERO_FLATICON_EMOJI_UPLOAD_ENABLED;
+  const existing = new Map();
+  const created = [];
+  const guild = { id: "72345678901234567", emojis: {
+    fetch: async () => existing,
+    create: async (payload) => {
+      created.push(payload.name);
+      const emoji = { id: String(created.length), name: payload.name, animated: false };
+      existing.set(payload.name, emoji);
+      return emoji;
+    }
+  }};
+  try {
+    const result = await syncFlaticonEmojis(guild, async () => {
+      throw new Error("Flaticon loader must not run while uploads are disabled.");
+    }, async () => Buffer.from("png"));
+    assert.equal(result.expected, PROFILE_ACCENT_PRESETS.length);
+    assert.equal(result.created.length, PROFILE_ACCENT_PRESETS.length);
+    assert.ok(created.every((name) => name.startsWith("avero_accent_")));
+  } finally {
+    if (previous !== undefined) process.env.AVERO_FLATICON_EMOJI_UPLOAD_ENABLED = previous;
+  }
 });
