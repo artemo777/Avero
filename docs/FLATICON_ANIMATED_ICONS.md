@@ -40,3 +40,6 @@ The supplied ZIP contains numeric filenames only and no author names or per-icon
 ## Install as server emojis
 
 After importing the optimized ZIP and deploying the branch, use `/admin emojis action:Status` to inspect the server, then `/admin emojis action:Sync missing emojis` to upload the missing ones. The command requires the operator's Manage Server permission and the bot's Manage Expressions permission. It uploads only missing `avero_*` names, including the 65 animated icons and 24 static `avero_accent_*` gradient emojis, stops if Discord rejects an upload (for example, because the server has no remaining emoji slots), and never deletes existing emojis. The command can be run again after server capacity is increased.
+
+
+Public bot safety note: the admin emoji cleanup action removes only emoji names with the avero_ prefix. It must never delete unrelated emojis belonging to a server. Global economy inspection and inventory adjustment are restricted to the Avero application owner because those records are shared across all servers.
