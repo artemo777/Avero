@@ -433,7 +433,7 @@ export function buildCreatorBoostConfigPanel(settings, guildName) {
       "**STATUS** · " + (creator.enabled === false ? "Paused" : "Enabled"),
       "**APPLICATION CHANNEL** · " + (creator.applicationChannelId ? "<#" + creator.applicationChannelId + ">" : "Not configured"),
       "**SHOWCASE CHANNEL** · " + (creator.showcaseChannelId ? "<#" + creator.showcaseChannelId + ">" : "Not configured"),
-      "**REVIEWER ROLES** · " + (roles.length ? roles.map((id) => "<@&" + id + ">").join(", ") : "No roles selected · Manage Server required")
+      "**REVIEWER ROLES** · " + (roles.length ? roles.map((id) => "<@&" + id + ">").join(", ") : "No roles selected · Admin or assigned /config staff")
     ],
     buttons: [
       { customId: "avero-config|creator-boost-toggle", label: creator.enabled === false ? "Enable Creator Boost" : "Pause Creator Boost" },
