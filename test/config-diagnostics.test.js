@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildConfigPanel, buildDiagnosticsPanel } from "../src/bot/commands/config.js";
+import { MessageFlags } from "discord.js";
+import { buildConfigPanel, buildDiagnosticsPanel, finishCreatorBoostSelection } from "../src/bot/commands/config.js";
 
 test("diagnostics panel reports autoresponder health without progression systems", async () => {
   const prisma = { autoResponseRule: { count: async () => 4 } };
@@ -29,4 +30,42 @@ test("config dashboard summarizes role bonuses and separates understandable sett
       part.type === 9 && part.accessory?.custom_id ? [part.accessory.custom_id] : []
   );
   assert.equal(new Set(componentIds).size, componentIds.length);
+});
+
+
+test("Creator Boost selector keeps its legacy acknowledgement separate from the V2 panel", async () => {
+  const calls = [];
+  const response = { flags: MessageFlags.IsComponentsV2, components: [{ type: "container" }] };
+  const interaction = {
+    deferred: true,
+    editReply: async (payload) => calls.push(["editReply", payload]),
+    followUp: async (payload) => calls.push(["followUp", payload])
+  };
+
+  await finishCreatorBoostSelection(interaction, response, "Creator Boost channel saved.");
+
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0], ["editReply", { content: "Creator Boost channel saved.", components: [] }]);
+  assert.equal(calls[1][0], "followUp");
+  assert.equal(calls[1][1].flags & MessageFlags.Ephemeral, MessageFlags.Ephemeral);
+  assert.equal(calls[1][1].flags & MessageFlags.IsComponentsV2, MessageFlags.IsComponentsV2);
+  assert.deepEqual(calls[1][1].components, response.components);
+});
+
+test("Creator Boost selector can acknowledge directly before sending the V2 panel", async () => {
+  const calls = [];
+  const response = { flags: MessageFlags.IsComponentsV2, components: [{ type: "container" }] };
+  const interaction = {
+    deferred: false,
+    replied: false,
+    update: async (payload) => calls.push(["update", payload]),
+    followUp: async (payload) => calls.push(["followUp", payload])
+  };
+
+  await finishCreatorBoostSelection(interaction, response, "Creator Boost reviewer roles saved.");
+
+  assert.equal(calls[0][0], "update");
+  assert.equal(calls[1][0], "followUp");
+  assert.equal(calls[1][1].flags & MessageFlags.Ephemeral, MessageFlags.Ephemeral);
+  assert.equal(calls[1][1].flags & MessageFlags.IsComponentsV2, MessageFlags.IsComponentsV2);
 });
