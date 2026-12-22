@@ -6,6 +6,34 @@ const require = createRequire(import.meta.url);
 let prisma;
 let prismaProvider;
 let loggedDatabaseFingerprint = false;
+let databaseInitialization;
+
+export const SQLITE_BUSY_TIMEOUT_MS = 15_000;
+
+export async function configureSqlitePragmas(prisma, logger = console) {
+  const modeRows = await prisma.$queryRawUnsafe("PRAGMA journal_mode = WAL");
+  const mode = String(modeRows?.[0]?.journal_mode ?? "").toLowerCase();
+  if (mode !== "wal") {
+    logger.warn?.("[Avero DB] SQLite could not enable WAL mode; current journal mode:", mode || "unknown");
+  } else {
+    logger.info?.("[Avero DB] SQLite WAL mode enabled");
+  }
+  await prisma.$executeRawUnsafe("PRAGMA busy_timeout = " + SQLITE_BUSY_TIMEOUT_MS);
+  await prisma.$executeRawUnsafe("PRAGMA synchronous = NORMAL");
+}
+
+export async function initializeDatabase(env = process.env, logger = console) {
+  const client = getPrismaClient(env);
+  if ((env.AVERO_DB_PROVIDER || "postgresql").trim().toLowerCase() !== "sqlite") return client;
+  if (!databaseInitialization) {
+    databaseInitialization = configureSqlitePragmas(client, logger).catch((error) => {
+      databaseInitialization = undefined;
+      throw error;
+    });
+  }
+  await databaseInitialization;
+  return client;
+}
 
 // Deliberately excludes credentials and never logs the database URL or local path.
 export function getDatabaseTargetFingerprint(databaseUrl) {
@@ -81,5 +109,6 @@ export async function disconnectPrismaClient() {
   const current = prisma;
   prisma = undefined;
   prismaProvider = undefined;
+  databaseInitialization = undefined;
   await current.$disconnect();
 }
