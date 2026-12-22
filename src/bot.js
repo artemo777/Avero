@@ -231,7 +231,7 @@ client.on(Events.InteractionCreate, async (interaction) => runWithGuildEmojiCont
         const [, action] = interaction.customId.split("|");
         console.error("Config selection failed (action: " + action + ", guild: " + interaction.guildId + "):", error);
         const isComponentsV2 = Boolean(interaction.message?.flags?.has?.(MessageFlags.IsComponentsV2));
-        const isExpectedError = error instanceof TypeError || error instanceof RangeError || error?.name === "Error";
+        const isExpectedError = error instanceof TypeError || error instanceof RangeError;
         const message = isExpectedError && error.message
           ? error.message
           : "Avero couldn't process that config selection. Please try again.";
