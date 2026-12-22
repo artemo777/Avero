@@ -121,8 +121,8 @@ function ruleMatchPanel(ruleId = "new", currentMatch = "contains") {
     default: value === currentMatch
   }));
   return panel(ruleId === "new" ? "Create a rule · 1 of 2" : "Edit rule · 1 of 2",
-    "## Choose what starts the response\nPick one trigger. On the next screen, add a phrase or a specific member mention if needed. Example: hello, <@123456789012345678>, or any attachment.",
-    ["**Trigger types**\n• Exact phrase — the whole message must match.\n• Contains text — the phrase can appear anywhere.\n• Starts / ends with — checks the beginning or end.\n• Member mention: select one member. Mentions of others are ignored.\n• Avero mention: runs only when Avero is mentioned.\n• Attachment: runs when a file is uploaded."],
+    "## Choose what starts the response\nPick one trigger. Member triggers let you select a server member, paste their user ID, or paste their @mention.",
+    ["**Trigger types**\n• Exact phrase — the whole message must match.\n• Contains text — the phrase can appear anywhere.\n• Starts / ends with — checks the beginning or end.\n• Member sends a message — only messages from your selected member trigger it.\n• Member is mentioned — only a mention of your selected member triggers it.\n• Avero mention — runs when someone mentions Avero.\n• Attachment — runs when a file is uploaded."],
     [{ customId: PREFIX + "cancel", label: "Back to autoresponder", style: ButtonStyle.Secondary }],
     [selectMenu(PREFIX + "rule-match|" + ruleId, "Step 1 · Choose a trigger", options)]
   );
@@ -432,7 +432,7 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
     const purpose = parts[2];
     const matchType = parts[3];
     const responseType = parts[4];
-    if (!["trigger", "response"].includes(purpose) || !MATCHES.includes(matchType) || !RESPONSES.includes(responseType)) {
+    if (purpose !== "trigger" || !MATCHES.includes(matchType) || !RESPONSES.includes(responseType)) {
       throw new TypeError("Choose a valid member target.");
     }
     if (selected === "select") {
@@ -459,7 +459,7 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
     if (purpose === "trigger") {
       await i.editReply(ruleResponsePanel(ruleId, matchType, responseType, targetId));
     } else {
-      throw new TypeError("Response member targeting is not available in this setup yet.");
+      throw new TypeError("Choose a member for a trigger, not a response target.");
     }
     return true;
   }
