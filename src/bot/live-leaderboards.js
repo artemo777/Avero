@@ -178,7 +178,7 @@ export async function handleLiveVoiceState(oldState, newState, prisma) {
     const nextEligible = isEligibleVoiceState(newState);
     const now = new Date();
 
-    if (existing) await settleVoiceSession(prisma, existing, now.getTime());
+    if (existing) await settleVoiceSessionsBatch(prisma, [existing], now.getTime());
 
     if (!nextEligible) {
       if (existing) await prisma.activityVoiceSession.delete({ where: { id: existing.id } });
