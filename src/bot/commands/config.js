@@ -450,16 +450,16 @@ export function buildCreatorBoostConfigPanel(settings, guildName) {
 }
 
 export async function finishCreatorBoostSelection(interaction, response, confirmation) {
-  const acknowledgement = { content: confirmation, components: [] };
-  if (interaction.deferred) {
-    await interaction.editReply(acknowledgement);
-  } else if (interaction.replied) {
-    await interaction.followUp({ ...acknowledgement, flags: MessageFlags.Ephemeral });
-  } else {
-    await interaction.update(acknowledgement);
+  // Creator Boost settings are already Components V2. Never edit the source
+  // message with legacy content/components; acknowledge it and send new
+  // ephemeral follow-ups instead.
+  if (!interaction.deferred && !interaction.replied) {
+    await interaction.deferUpdate();
   }
-  // The original selector is a legacy ephemeral message. Keep it legacy and
-  // send the Components V2 settings panel as a separate ephemeral follow-up.
+  await interaction.followUp({
+    content: confirmation,
+    flags: MessageFlags.Ephemeral
+  });
   await interaction.followUp({
     ...response,
     flags: (response.flags ?? 0) | MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
