@@ -127,6 +127,7 @@ test("autoresponder validation explains when a trigger value is required", () =>
   assert.throws(() => validatePanelRule(base), /needs a Trigger value/i);
   assert.equal(validatePanelRule({ ...base, matchType: "attachment" }).trigger, "");
   assert.equal(validatePanelRule({ ...base, matchType: "user_mention" }).matchType, "user_mention");
+  assert.equal(validatePanelRule({ ...base, matchType: "user_message" }).matchType, "user_message");
   assert.equal(validatePanelRule({ ...base, matchType: "bot_mention" }).matchType, "bot_mention");
 });
 
