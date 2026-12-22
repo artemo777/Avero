@@ -449,6 +449,23 @@ export function buildCreatorBoostConfigPanel(settings, guildName) {
   }));
 }
 
+export async function finishCreatorBoostSelection(interaction, response, confirmation) {
+  const acknowledgement = { content: confirmation, components: [] };
+  if (interaction.deferred) {
+    await interaction.editReply(acknowledgement);
+  } else if (interaction.replied) {
+    await interaction.followUp({ ...acknowledgement, flags: MessageFlags.Ephemeral });
+  } else {
+    await interaction.update(acknowledgement);
+  }
+  // The original selector is a legacy ephemeral message. Keep it legacy and
+  // send the Components V2 settings panel as a separate ephemeral follow-up.
+  await interaction.followUp({
+    ...response,
+    flags: (response.flags ?? 0) | MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
+  });
+}
+
 export function buildConfigPanel(settings, guildName) {
   const themeLabel = THEME_LABELS[settings.profileTheme] || "Mono";
   const profileName = settings.profileName || "Avero";
@@ -1068,8 +1085,10 @@ export async function handleConfigSelect(interaction, prisma) {
     }
     const next = await getGuildSettings(prisma, interaction.guildId);
     const response = buildCreatorBoostConfigPanel(next, interaction.guild.name);
-    if (interaction.deferred) await interaction.editReply(response);
-    else await interaction.update(response);
+    const confirmation = action === "creator-boost-reviewers"
+      ? "Creator Boost reviewer roles saved."
+      : "Creator Boost channel saved.";
+    await finishCreatorBoostSelection(interaction, response, confirmation);
     return true;
   }
   if (action === "live-reward-board") {
