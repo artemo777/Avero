@@ -399,7 +399,7 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
   if (kind === "rule-mention-target") {
     const ruleId = parts[1] ?? "new";
     const targetId = selected;
-    if (!/^\\d{17,20}$/.test(targetId ?? "")) throw new TypeError("Choose a valid server member.");
+    if (!/^\d{17,20}$/.test(targetId ?? "")) throw new TypeError("Choose a valid server member.");
     const current = ruleId === "new" ? null : (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((rule) => rule.id === ruleId);
     if (ruleId !== "new" && !current) throw new Error("That rule no longer exists.");
     await i.editReply(ruleResponsePanel(ruleId, "user_mention", current?.responseType ?? "text", targetId));
@@ -410,7 +410,7 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
     const matchType = parts[2];
     const mentionTarget = parts[3] ?? "";
     if (!MATCHES.includes(matchType) || !RESPONSES.includes(selected)) throw new TypeError("Choose a valid trigger and response format.");
-    if (matchType === "user_mention" && !/^\\d{17,20}$/.test(mentionTarget)) throw new TypeError("Choose the member this rule should watch.");
+    if (matchType === "user_mention" && !/^\d{17,20}$/.test(mentionTarget)) throw new TypeError("Choose the member this rule should watch.");
     const current = ruleId === "new" ? null : (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((rule) => rule.id === ruleId);
     if (ruleId !== "new" && !current) throw new Error("That rule no longer exists.");
     await i.showModal(ruleModal(ruleId, matchType, selected, current, mentionTarget));
