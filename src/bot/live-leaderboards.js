@@ -519,7 +519,7 @@ export async function startLiveLeaderboards(client, prisma, logger = console) {
     clearInterval(timer);
     await flushLiveMessageQueue(prisma, logger);
     if (pendingLiveMessages.length) {
-      throw new Error("Live leaderboard message queue could not be fully flushed before shutdown.");
+      logger.warn?.("[Live leaderboard] Some queued chat activity could not be flushed before shutdown.");
     }
     const sessions = await prisma.activityVoiceSession.findMany();
     const now = Date.now();
