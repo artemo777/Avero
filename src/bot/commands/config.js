@@ -482,7 +482,7 @@ export function getCreatorBoostChannelPermissionError(channel, botMember) {
   if (!missing.length) return null;
   const channelLabel = channel?.name ? "#" + channel.name : "the selected channel";
   return "Avero is missing " + missing.join(", ") + " in " + channelLabel +
-    ". Check this channel's permission overrides for Avero (SYSTEM III), not just the role's server-wide permissions.";
+    ". Check this channel's permission overrides for Avero's bot role, not just its server-wide role permissions.";
 }
 
 export async function finishCreatorBoostSelection(interaction, response, confirmation) {
