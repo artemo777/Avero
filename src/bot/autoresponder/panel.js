@@ -418,7 +418,7 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
   }
   const parts = i.customId.slice(PREFIX.length).split("|");
   const kind = parts[0];
-  const selected = i.values?.[0];
+  const selected = i.isUserSelectMenu?.() ? i.users?.first()?.id : i.values?.[0];
   if (kind === "rule-match") {
     const ruleId = parts[1] ?? "new";
     if (!MATCHES.includes(selected)) throw new TypeError("Choose a valid trigger type.");
@@ -604,7 +604,7 @@ export async function handleAutoresponderPanelModal(i, prisma) {
       throw new TypeError("This member target is not valid for the selected trigger.");
     }
     await i.reply({ content: "Member target saved. Continue choosing the response format.", flags: MessageFlags.Ephemeral });
-    await i.followUp({ ...ruleResponsePanel(ruleId, matchType, responseType, targetId), flags: MessageFlags.Ephemeral });
+    await i.followUp({ ...ruleResponsePanel(ruleId, matchType, responseType, targetId), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
     return true;
   }
   if (action === "rule-save") {
