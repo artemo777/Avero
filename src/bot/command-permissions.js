@@ -15,6 +15,15 @@ async function updatePanel(interaction, payload) {
   if (interaction.deferred) return interaction.editReply(payload);
   return interaction.update(payload);
 }
+
+function permissionNoticePayload(title, description) {
+  return gamePayload(createGamePanel({
+    title,
+    eyebrow: "AVERO / CONFIG / ROLES & PERMISSIONS",
+    description,
+    footer: "SERVER ADMINS ALWAYS RETAIN ACCESS"
+  }));
+}
 const ID = /^\d{17,20}$/;
 
 export function isAveroCommandAllowed(settings, member, commandName, ownerId, permissions) {
@@ -100,7 +109,7 @@ export async function handleCommandPermissionsButton(interaction, prisma) {
   const roleId = parts[2];
   const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
   if (!role || role.id === interaction.guild.id || role.managed) {
-    await updatePanel(interaction, { content: "That role is no longer available. Reopen Roles & Permissions.", components: [] });
+    await updatePanel(interaction, permissionNoticePayload("Role unavailable", "That role is no longer available. Reopen Roles & Permissions."));
     return true;
   }
   const settings = await getGuildSettings(prisma, interaction.guildId);
@@ -117,7 +126,7 @@ export async function handleCommandPermissionsButton(interaction, prisma) {
         }];
     await updateGuildSettings(prisma, interaction.guildId, { commandRolePermissions: next });
     if (action === "permissions-remove") {
-      await updatePanel(interaction, { content: "Removed the command-access rule for " + role.toString() + ". With no role rules configured, Avero commands are open to everyone again.", components: [] });
+      await updatePanel(interaction, permissionNoticePayload("Role rule removed", "Removed the command-access rule for " + role.toString() + ". With no role rules configured, Avero commands are open to everyone again."));
       return true;
     }
     await updatePanel(interaction, permissionPanel(role, next));
