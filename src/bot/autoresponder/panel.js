@@ -133,9 +133,14 @@ function memberTargetPanel(ruleId, purpose, matchType = "user_mention", response
     { label: "Enter a user ID", value: "id", description: "Paste their numeric Discord ID." },
     { label: "Paste a mention", value: "mention", description: "Paste their @mention, like <@123456789012345678>." }
   ];
-  return panel(purpose === "trigger" ? "Choose who must be mentioned" : "Choose who to mention",
+  const isMessageTrigger = purpose === "trigger" && matchType === "user_message";
+  return panel(purpose === "trigger"
+    ? (isMessageTrigger ? "Choose who can trigger this rule" : "Choose who must be mentioned")
+    : "Choose who to mention",
     purpose === "trigger"
-      ? "Pick how to identify the member. Avero will only trigger when that exact member is mentioned."
+      ? (isMessageTrigger
+        ? "Pick how to identify the member. Only messages sent by that exact member will trigger this rule."
+        : "Pick how to identify the member. Avero only triggers when that exact member is mentioned.")
       : "Pick how to identify the member Avero should mention in its response.",
     ["**Three equivalent options**\n• Select member — choose them from the server list.\n• User ID — paste their numeric ID.\n• Mention — paste their Discord mention."],
     [{ customId: PREFIX + "cancel", label: "Cancel", style: ButtonStyle.Secondary }],
