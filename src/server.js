@@ -1,6 +1,6 @@
 import { createApp } from "./app.js";
 import { loadConfig } from "./config.js";
-import { disconnectPrismaClient, getPrismaClient } from "./db/client.js";
+import { disconnectPrismaClient, initializeDatabase, getPrismaClient } from "./db/client.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
 
 installConsoleLogger();
@@ -13,6 +13,8 @@ try {
   console.error(`Configuration error: ${error.message}`);
   process.exit(1);
 }
+
+await initializeDatabase();
 
 const server = createApp({
   prisma: getPrismaClient(),
