@@ -369,7 +369,7 @@ export async function handleAutoresponderPanelButton(i, prisma) {
     return true;
   }
   if (action === "cancel" || action === "home") {
-    await i.editReply(await buildAutoresponderPanel(prisma, i.guildId, i.guild.name));
+    await i.editReply(await buildAutoresponderPanel(prisma, i.guildId, i.guild?.name ?? "this server"));
     return true;
   }
   if (action === "advanced-edit") {
@@ -388,7 +388,7 @@ export async function handleAutoresponderPanelButton(i, prisma) {
   }
   if (action === "refresh") {
     await i.deferUpdate();
-    await i.editReply(await buildAutoresponderPanel(prisma, i.guildId, i.guild.name));
+    await i.editReply(await buildAutoresponderPanel(prisma, i.guildId, i.guild?.name ?? "this server"));
     return true;
   }
   if (action === "manage") {
@@ -503,7 +503,7 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
       const media = decodeAutoResponseContent(rule.responseContent).media;
       await deleteAutoResponseRule(prisma, i.guildId, ruleId);
       await deleteAutoResponseMedia(media);
-      await i.editReply(await buildAutoresponderPanel(prisma, i.guildId, i.guild.name));
+      await i.editReply(await buildAutoresponderPanel(prisma, i.guildId, i.guild?.name ?? "this server"));
     } else if (selected === "remove-media") {
       const decoded = decodeAutoResponseContent(rule.responseContent);
       await updateAutoResponseRule(prisma, i.guildId, ruleId, { responseContent: decoded.content });
