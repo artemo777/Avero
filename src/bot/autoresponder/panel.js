@@ -1,6 +1,6 @@
 import {
   ActionRowBuilder, ButtonStyle, ChannelSelectMenuBuilder, MessageFlags, ModalBuilder,
-  RoleSelectMenuBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle
+  RoleSelectMenuBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder
 } from "discord.js";
 import { THEME } from "../../../averoui/theme.js";
 import { getFlaticonEmoji } from "../../../averoui/server-emojis.js";
@@ -21,7 +21,7 @@ const MATCHES = ["exact", "contains", "starts_with", "ends_with", "attachment", 
 const RESPONSES = ["text", "embed", "reply", "mention", "random", "dm"];
 const MATCH_LABELS = Object.freeze({
   exact: "Exact phrase", contains: "Contains text", starts_with: "Starts with",
-  ends_with: "Ends with", attachment: "Any attachment", user_mention: "Member mention", bot_mention: "Avero mention"
+  ends_with: "Ends with", attachment: "Any attachment", user_mention: "Specific member is mentioned", bot_mention: "Avero mention"
 });
 const RESPONSE_LABELS = Object.freeze({
   text: "Text message", embed: "Rich embed", reply: "Reply to the message",
@@ -126,7 +126,7 @@ function ruleMatchPanel(ruleId = "new", currentMatch = "contains") {
     [selectMenu(PREFIX + "rule-match|" + ruleId, "Step 1 · Choose a trigger", options)]
   );
 }
-function ruleResponsePanel(ruleId, matchType, currentResponse = "text") {
+function ruleResponsePanel(ruleId, matchType, currentResponse = "text", mentionTarget = "") {
   const options = RESPONSES.map((value) => ({
     label: RESPONSE_LABELS[value], value, default: value === currentResponse,
     description: value === "random" ? "Choose one of up to 10 response variations."
@@ -136,15 +136,23 @@ function ruleResponsePanel(ruleId, matchType, currentResponse = "text") {
           : value === "mention" ? "Mention the member who triggered this rule."
             : "Send a normal channel message."
   }));
+  if (matchType === "user_mention" && !mentionTarget) {
+    const userSelect = new ActionRowBuilder().addComponents(
+      new UserSelectMenuBuilder().setCustomId(PREFIX + "rule-mention-target|" + ruleId)
+        .setPlaceholder("Choose the member who must be mentioned").setMinValues(1).setMaxValues(1)
+    );
+    return panel("Choose the member", "## Who must be mentioned?\nAvero only responds when a message mentions this exact member. Mentions of other people are ignored.", [],
+      [{ customId: PREFIX + "cancel", label: "Cancel", style: ButtonStyle.Secondary }], [userSelect]);
+  }
   return panel("Create a rule · 2 of 2", "**Trigger selected:** " + MATCH_LABELS[matchType] +
     "\n\n## Choose how Avero should respond\nAdd optional text and/or one image, GIF, or video (up to 8 MB). A media-only response is allowed—text is not required when you attach a file. The response supports Discord Markdown and placeholders.",
     ["**Response formats**\n• Text: Welcome, {user}! sends a normal message.\n• Reply: responds to the triggering message.\n• Mention member: tags the person who triggered the rule.\n• Embed: places your text in a rich card.\n• Random: Hi! || Welcome back! picks one option.\n• DM: sends the response privately."],
     [{ customId: PREFIX + "cancel", label: "Cancel", style: ButtonStyle.Secondary }],
-    [selectMenu(PREFIX + "rule-response|" + ruleId + "|" + matchType, "Step 2 · Choose a response format", options)]
+    [selectMenu(PREFIX + "rule-response|" + ruleId + "|" + matchType + "|" + (mentionTarget || ""), "Step 2 · Choose a response format", options)]
   );
 }
 
-function ruleModal(ruleId, matchType, responseType, rule = null) {
+function ruleModal(ruleId, matchType, responseType, rule = null, mentionTarget = "") {
   const decoded = rule ? decodeAutoResponseContent(rule.responseContent) : { content: "", media: null };
   const label = (name, description, component) => ({ type: 18, label: name, description, component });
   const text = (customId, style, maxLength, required, value) => ({
@@ -156,7 +164,7 @@ function ruleModal(ruleId, matchType, responseType, rule = null) {
     ? "Enter 2–10 options separated by ||. Example: Hello! || Welcome back!"
     : "Optional. Example: Welcome, {user}! Supports Markdown and placeholders like {username}, {server}, and {channel}.";
   return {
-    custom_id: PREFIX + "rule-save|" + ruleId + "|" + matchType + "|" + responseType,
+    custom_id: PREFIX + "rule-save|" + ruleId + "|" + matchType + "|" + responseType + "|" + mentionTarget,
     title: rule ? "Edit autoresponder rule" : "Create autoresponder rule",
     components: [
       label("Rule name", "Internal label to help you recognize this rule. Example: Welcome message.", text("name", 1, 50, true, rule?.name ?? "")),
