@@ -125,9 +125,11 @@ async function settleVoiceSessionChunk(prisma, sessions, now = Date.now()) {
 
 const MESSAGE_BATCH_MAX = 200;
 const MESSAGE_BATCH_INTERVAL_MS = 250;
+const MESSAGE_QUEUE_MAX = 10000;
 const pendingLiveMessages = [];
 let liveMessageFlushTimer;
 let liveMessageFlushPromise;
+let liveMessageQueueWarning = false;
 
 function isTransientSqliteWriteError(error) {
   const code = String(error?.code ?? "");
@@ -216,6 +218,7 @@ async function flushLiveMessageQueue(prisma, logger = console) {
     }
   })().finally(() => {
     liveMessageFlushPromise = undefined;
+    if (pendingLiveMessages.length < MESSAGE_QUEUE_MAX / 2) liveMessageQueueWarning = false;
     if (pendingLiveMessages.length && !liveMessageFlushTimer) {
       liveMessageFlushTimer = setTimeout(() => {
         liveMessageFlushTimer = undefined;
@@ -229,6 +232,13 @@ async function flushLiveMessageQueue(prisma, logger = console) {
 
 function enqueueLiveMessage(message, prisma, logger) {
   if (!message?.guildId || message.author?.bot || message.webhookId) return;
+  if (pendingLiveMessages.length >= MESSAGE_QUEUE_MAX) {
+    if (!liveMessageQueueWarning) {
+      liveMessageQueueWarning = true;
+      logger.warn?.("[Live leaderboard] Message batch queue is full; chat leaderboard tracking is temporarily dropping events until the database recovers.");
+    }
+    return;
+  }
   pendingLiveMessages.push(message);
   if (pendingLiveMessages.length >= MESSAGE_BATCH_MAX) {
     void flushLiveMessageQueue(prisma, logger);
@@ -507,6 +517,10 @@ export async function startLiveLeaderboards(client, prisma, logger = console) {
   return async () => {
     stopped = true;
     clearInterval(timer);
+    await flushLiveMessageQueue(prisma, logger);
+    if (pendingLiveMessages.length) {
+      throw new Error("Live leaderboard message queue could not be fully flushed before shutdown.");
+    }
     const sessions = await prisma.activityVoiceSession.findMany();
     const now = Date.now();
     for (let index = 0; index < sessions.length; index += 100) {
