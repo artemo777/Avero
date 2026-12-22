@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MessageFlags } from "discord.js";
-import { buildConfigPanel, buildDiagnosticsPanel, finishCreatorBoostSelection } from "../src/bot/commands/config.js";
+import { MessageFlags, PermissionFlagsBits } from "discord.js";
+import { buildConfigPanel, buildDiagnosticsPanel, finishCreatorBoostSelection, getCreatorBoostChannelPermissionError } from "../src/bot/commands/config.js";
 
 test("diagnostics panel reports autoresponder health without progression systems", async () => {
   const prisma = { autoResponseRule: { count: async () => 4 } };
@@ -71,4 +71,37 @@ test("Creator Boost V2 selector reuses an existing acknowledgement", async () =>
   assert.equal(calls[0][1].content, "Creator Boost reviewer roles saved.");
   assert.equal(calls[1][0], "followUp");
   assert.equal(calls[1][1].flags & MessageFlags.IsComponentsV2, MessageFlags.IsComponentsV2);
+});
+
+
+test("Creator Boost permission diagnostics report only effective channel permissions missing", () => {
+  const permissions = new Set([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]);
+  const channel = {
+    name: "log-c-apps",
+    permissionsFor: (member) => {
+      assert.equal(member.id, "bot-member");
+      return { has: (flag) => permissions.has(flag) };
+    }
+  };
+  const error = getCreatorBoostChannelPermissionError(channel, { id: "bot-member" });
+  assert.match(error, /Embed Links/);
+  assert.match(error, /#log-c-apps/);
+  assert.doesNotMatch(error, /View Channel, Send Messages/);
+  assert.match(error, /channel's permission overrides/);
+});
+
+test("Creator Boost permission diagnostics pass when all effective permissions are granted", () => {
+  const permissions = new Set([
+    PermissionFlagsBits.ViewChannel,
+    PermissionFlagsBits.SendMessages,
+    PermissionFlagsBits.EmbedLinks
+  ]);
+  const channel = { permissionsFor: () => ({ has: (flag) => permissions.has(flag) }) };
+  assert.equal(getCreatorBoostChannelPermissionError(channel, { id: "bot-member" }), null);
+});
+
+test("Creator Boost permission diagnostics fail safely when effective permissions cannot be resolved", () => {
+  const error = getCreatorBoostChannelPermissionError({ name: "staff-apps", permissionsFor: () => null }, {});
+  assert.match(error, /View Channel, Send Messages, Embed Links/);
+  assert.match(error, /#staff-apps/);
 });
