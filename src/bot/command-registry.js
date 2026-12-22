@@ -25,7 +25,7 @@ export function createCommandMap(commands) {
 }
 
 export function getCommandDefinitions(commands) {
-  return [...createCommandMap(commands).values()].map((command) => command.data);
+  return [...createCommandMap(commands).values()].map((command) => ({ ...command.data, integration_types: command.data.integration_types ?? [0], contexts: command.data.contexts ?? [0] }));
 }
 
 export function findGuildCommandDuplicates(globalCommands, guildCommands) {
