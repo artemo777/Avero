@@ -206,7 +206,10 @@ export const adminCommand = Object.freeze({
       }
       if (action === "status") {
         const emojis = await guild.emojis.fetch();
-        const expectedAnimated = Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"));
+        const flaticonUploadEnabled = process.env.AVERO_FLATICON_EMOJI_UPLOAD_ENABLED === "true";
+        const expectedAnimated = flaticonUploadEnabled
+          ? Object.keys(FLATICON_ICONS).map((name) => "avero_" + name.replaceAll("-", "_"))
+          : [];
         const expectedAccents = PROFILE_ACCENT_PRESETS.map((name) => "avero_accent_" + name);
         const expected = [...expectedAnimated, ...expectedAccents];
         const installed = expected.filter((name) => emojis.some((emoji) => emoji.name === name));
@@ -217,7 +220,7 @@ export const adminCommand = Object.freeze({
         await interaction.editReply(response(
           getFlaticonEmoji("analytics", "📊") + " **Avero emoji status**\n" +
           "Installed: **" + installed.length + "/" + expected.length + "**\n" +
-          "Animated icons: **" + averoAnimatedCount + "/" + expectedAnimated.length + "**\n" +
+          "Animated icons: **" + (flaticonUploadEnabled ? averoAnimatedCount + "/" + expectedAnimated.length : "disabled") + "**\n" +
           "Gradient accent PNGs: **" + accentCount + "/" + expectedAccents.length + "**\n" +
           "Missing: **" + (expected.length - installed.length) + "**\n" +
           "Other server animated emojis: **" + otherAnimatedCount + "**\n" +
