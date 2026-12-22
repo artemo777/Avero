@@ -17,3 +17,10 @@ These settings are applied automatically by both the Discord bot and health-serv
 5. Watch for recurring Prisma socket timeouts. WAL and the busy timeout reduce contention but cannot compensate for a slow, full, or unreliable disk or unlimited write volume.
 
 Do not run db:sync:sqlite, delete the database, or change AVERO_DB_PROVIDER as part of this fix. No production database migration is required.
+## High-activity leaderboard writes
+
+The live leaderboard now groups chat events into short batches and combines each member's daily/weekly counter increments. Receipt insertion and counter updates remain in one transaction, and existing receipts are checked before counters change so duplicate Discord events are not counted twice. The in-memory chat queue is flushed during graceful shutdown; if the database remains unavailable, logs warn that some queued analytics could not be saved. If the queue reaches its safety limit, chat leaderboard events are temporarily dropped rather than allowing unbounded memory growth.
+
+Active voice sessions are settled in chunks of up to 100 members per transaction instead of opening a separate transaction for every member on each refresh. Voice state changes are serialized with the matching member's batch so a channel move or disconnect is not overwritten by a stale refresh.
+
+These changes reduce transaction overhead; they do not remove SQLite's single-writer limit. For a server with sustained high chat and voice activity, PostgreSQL is the recommended long-term database because it supports concurrent writers. Switching providers is a separate planned operation and must not be done by changing environment variables alone.

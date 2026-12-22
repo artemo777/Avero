@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getLivePeriod, recordLiveMessage } from "../src/bot/live-leaderboards.js";
+import { getLivePeriod, recordLiveMessage, recordLiveMessagesBatch } from "../src/bot/live-leaderboards.js";
 
 test("daily live leaderboard periods roll every 24 hours from UTC epoch", () => {
   const start = Date.UTC(2026, 11, 14);
@@ -24,43 +24,93 @@ test("unknown period types are rejected", () => {
   assert.throws(() => getLivePeriod(Date.now(), "monthly"), /Unknown live leaderboard period/);
 });
 
-test("live message tracking uses one atomic array transaction for receipt and both periods", async () => {
-  const submitted = [];
-  const prisma = {
+function createPrisma(existingIds = []) {
+  const submitted = { receipts: [], stats: [] };
+  const tx = {
     activityMessageReceipt: {
-      create(args) { submitted.push(["receipt", args]); return Promise.resolve({ id: "receipt" }); }
+      async findMany() { return existingIds.map((messageId) => ({ messageId })); },
+      async createMany(args) {
+        submitted.receipts.push(...args.data);
+        return { count: args.data.length };
+      }
     },
     activityStat: {
-      upsert(args) { submitted.push(["stat", args]); return Promise.resolve({ id: args.create.id }); }
-    },
-    async $transaction(operations) {
-      assert.equal(operations.length, 3);
-      await Promise.all(operations);
+      async upsert(args) { submitted.stats.push(args); return { id: args.create.id }; }
     }
   };
-  const message = {
-    id: "123456789012345678",
-    guildId: "223456789012345678",
-    author: { id: "323456789012345678", bot: false }
+  return {
+    submitted,
+    async $transaction(callback) { return callback(tx); }
   };
-  assert.equal(await recordLiveMessage(message, prisma), true);
-  assert.equal(submitted.filter(([kind]) => kind === "receipt").length, 1);
-  assert.equal(submitted.filter(([kind]) => kind === "stat").length, 2);
-  assert.deepEqual(submitted.filter(([kind]) => kind === "stat").map(([, args]) => args.create.periodType).sort(), ["daily", "weekly"]);
+}
+
+function message(id, userId = "323456789012345678") {
+  return {
+    id,
+    guildId: "223456789012345678",
+    author: { id: userId, bot: false }
+  };
+}
+
+test("single live message receipt and daily/weekly counters are atomic", async () => {
+  const prisma = createPrisma();
+  assert.equal(await recordLiveMessage(message("123456789012345678"), prisma), true);
+  assert.equal(prisma.submitted.receipts.length, 1);
+  assert.equal(prisma.submitted.stats.length, 2);
+  assert.deepEqual(prisma.submitted.stats.map((args) => args.create.periodType).sort(), ["daily", "weekly"]);
 });
 
-test("live message tracking ignores duplicate receipt IDs", async () => {
+test("batched live messages aggregate counter writes by member and period", async () => {
+  const prisma = createPrisma();
+  const messages = [
+    message("m1"),
+    message("m2"),
+    message("m3", "423456789012345678")
+  ];
+  assert.equal(await recordLiveMessagesBatch(messages, prisma), 3);
+  assert.equal(prisma.submitted.receipts.length, 3);
+  assert.equal(prisma.submitted.stats.length, 4);
+  assert.deepEqual(
+    prisma.submitted.stats.map((args) => args.update.messages.increment).sort((a, b) => a - b),
+    [1, 1, 2, 2]
+  );
+});
+
+test("duplicate receipt IDs are excluded before leaderboard counters are incremented", async () => {
+  const duplicate = "123456789012345678";
+  const prisma = createPrisma([duplicate]);
+  assert.equal(await recordLiveMessagesBatch([message(duplicate)], prisma), 0);
+  assert.equal(prisma.submitted.receipts.length, 0);
+  assert.equal(prisma.submitted.stats.length, 0);
+});
+
+test("voice settlement batches many active members into one transaction", async () => {
+  const start = Date.UTC(2026, 11, 20, 12, 0, 0);
+  const now = start + 10_000;
+  const stats = [];
+  const updated = [];
+  let transactions = 0;
   const prisma = {
-    activityMessageReceipt: {
-      create() { const error = new Error("duplicate"); error.code = "P2002"; throw error; }
-    },
-    activityStat: { upsert() { throw new Error("must not update stats for duplicate messages"); } },
-    async $transaction() { throw new Error("duplicate receipt should fail transaction"); }
+    async $transaction(callback) {
+      transactions += 1;
+      return callback({
+        activityStat: {
+          async upsert(args) { stats.push(args); return {}; }
+        },
+        activityVoiceSession: {
+          async update(args) { updated.push(args); return {}; }
+        }
+      });
+    }
   };
-  const message = {
-    id: "123456789012345678",
-    guildId: "223456789012345678",
-    author: { id: "323456789012345678", bot: false }
-  };
-  assert.equal(await recordLiveMessage(message, prisma), false);
+  const sessions = ["u1", "u2", "u3"].map((userId) => ({
+    id: "g:" + userId, guildId: "g", userId,
+    lastSettledAt: new Date(start)
+  }));
+  const { settleVoiceSessionsBatch } = await import("../src/bot/live-leaderboards.js");
+  assert.equal(await settleVoiceSessionsBatch(prisma, sessions, now), 3);
+  assert.equal(transactions, 1);
+  assert.equal(stats.length, 6);
+  assert.equal(updated.length, 3);
+  assert.ok(stats.every((args) => args.update.voiceSeconds.increment === 10));
 });

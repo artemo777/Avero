@@ -61,68 +61,193 @@ async function addActivity(prisma, guildId, userId, field, amount, now = Date.no
   }
 }
 
-async function settleVoiceSession(prisma, session, now = Date.now()) {
-  if (settlingSessions.has(session.id)) return;
-  settlingSessions.add(session.id);
+async function serializeVoiceTasks(keys, task) {
+  const uniqueKeys = [...new Set(keys)];
+  const previous = uniqueKeys.map((key) => voiceQueues.get(key) ?? Promise.resolve());
+  const next = Promise.all(previous.map((entry) => entry.catch(() => {}))).then(task);
+  for (const key of uniqueKeys) voiceQueues.set(key, next);
   try {
-  const last = new Date(session.lastSettledAt).getTime();
-  const elapsed = Math.max(0, Math.floor((now - last) / 1000));
-  if (!elapsed) return;
-  // Split a long session at daily/weekly UTC period boundaries so time is never
-  // assigned to the wrong period when the bot was paused or a timer was delayed.
-  await prisma.$transaction(async (tx) => {
-    let cursor = last;
-    while (cursor < now) {
-      const day = getLivePeriod(cursor, "daily");
-      const week = getLivePeriod(cursor, "weekly");
-      const boundary = Math.min(day.end.getTime(), week.end.getTime(), now);
-      const seconds = Math.max(0, Math.floor((boundary - cursor) / 1000));
-      if (seconds) {
-        await incrementStat(tx, session.guildId, session.userId, "daily", day.key, "voiceSeconds", seconds);
-        await incrementStat(tx, session.guildId, session.userId, "weekly", week.key, "voiceSeconds", seconds);
-      }
-      cursor = boundary;
-    }
-    await tx.activityVoiceSession.update({
-      where: { id: session.id },
-      data: { lastSettledAt: new Date(now) }
-    });
-  }, { maxWait: 10000, timeout: 20000 });
+    return await next;
   } finally {
-    settlingSessions.delete(session.id);
+    for (const key of uniqueKeys) {
+      if (voiceQueues.get(key) === next) voiceQueues.delete(key);
+    }
   }
 }
 
-export async function recordLiveMessage(message, prisma) {
-  if (!message.guildId || message.author?.bot || message.webhookId) return false;
+export async function settleVoiceSessionsBatch(prisma, sessions, now = Date.now()) {
+  const eligible = sessions.filter((session) => !settlingSessions.has(session.id));
+  if (!eligible.length) return 0;
+  for (const session of eligible) settlingSessions.add(session.id);
   try {
-    const now = Date.now();
-    const operations = [
-      prisma.activityMessageReceipt.create({
-        data: { messageId: message.id, guildId: message.guildId, userId: message.author.id }
-      })
-    ];
-    for (const periodType of Object.keys(PERIODS)) {
-      const period = getLivePeriod(now, periodType);
-      operations.push(prisma.activityStat.upsert({
-        where: { guildId_userId_periodType_periodKey: {
-          guildId: message.guildId, userId: message.author.id, periodType, periodKey: period.key
-        } },
-        create: {
-          id: message.guildId + ":" + message.author.id + ":" + periodType + ":" + period.key,
-          guildId: message.guildId, userId: message.author.id, periodType, periodKey: period.key,
-          messages: 1
-        },
-        update: { messages: { increment: 1 } }
-      }));
+    await prisma.$transaction(async (tx) => {
+      for (const session of eligible) {
+        const last = new Date(session.lastSettledAt).getTime();
+        if (!Number.isFinite(last) || last >= now) continue;
+        // Split each session at UTC period boundaries before aggregating writes.
+        let cursor = last;
+        while (cursor < now) {
+          const day = getLivePeriod(cursor, "daily");
+          const week = getLivePeriod(cursor, "weekly");
+          const boundary = Math.min(day.end.getTime(), week.end.getTime(), now);
+          const seconds = Math.max(0, Math.floor((boundary - cursor) / 1000));
+          if (seconds) {
+            await incrementStat(tx, session.guildId, session.userId, "daily", day.key, "voiceSeconds", seconds);
+            await incrementStat(tx, session.guildId, session.userId, "weekly", week.key, "voiceSeconds", seconds);
+          }
+          cursor = boundary;
+        }
+        await tx.activityVoiceSession.update({
+          where: { id: session.id },
+          data: { lastSettledAt: new Date(now) }
+        });
+      }
+    }, { maxWait: 10000, timeout: 60000 });
+    return eligible.length;
+  } finally {
+    for (const session of eligible) settlingSessions.delete(session.id);
+  }
+}
+
+async function settleVoiceSessionChunk(prisma, sessions, now = Date.now()) {
+  const keys = sessions.map((session) => session.guildId + ":" + session.userId);
+  return serializeVoiceTasks(keys, async () => {
+    const current = [];
+    for (const session of sessions) {
+      const row = await prisma.activityVoiceSession.findUnique({
+        where: { guildId_userId: { guildId: session.guildId, userId: session.userId } }
+      });
+      if (row) current.push(row);
     }
-    // Array transactions avoid the interactive transaction's 5s callback
-    // timeout while keeping receipt deduplication and both period counters atomic.
-    await prisma.$transaction(operations);
-    return true;
-  } catch (error) {
-    if (error?.code === "P2002") return false;
-    throw error;
+    return settleVoiceSessionsBatch(prisma, current, now);
+  });
+}
+
+const MESSAGE_BATCH_MAX = 200;
+const MESSAGE_BATCH_INTERVAL_MS = 250;
+const MESSAGE_QUEUE_MAX = 10000;
+const pendingLiveMessages = [];
+let liveMessageFlushTimer;
+let liveMessageFlushPromise;
+let liveMessageQueueWarning = false;
+
+function isTransientSqliteWriteError(error) {
+  const code = String(error?.code ?? "");
+  const message = String(error?.message ?? "").toLowerCase();
+  return ["P1008", "P2024", "P2034", "P2002", "LIVE_BATCH_CONFLICT"].includes(code) ||
+    message.includes("database is locked") || message.includes("sqlite_busy") ||
+    message.includes("socket timeout") || message.includes("timed out");
+}
+
+export async function recordLiveMessagesBatch(messages, prisma) {
+  const unique = new Map();
+  for (const message of messages) {
+    if (!message?.guildId || !message.author?.id || message.author.bot || message.webhookId || !message.id) continue;
+    if (!unique.has(message.id)) unique.set(message.id, { message, now: Number(message.createdTimestamp) || Date.now() });
+  }
+  if (!unique.size) return 0;
+
+  const entries = [...unique.values()];
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const ids = entries.map(({ message }) => message.id);
+        const existing = await tx.activityMessageReceipt.findMany({
+          where: { messageId: { in: ids } },
+          select: { messageId: true }
+        });
+        const existingIds = new Set(existing.map((row) => row.messageId));
+        const accepted = entries.filter(({ message }) => !existingIds.has(message.id));
+        if (!accepted.length) return 0;
+
+        const inserted = await tx.activityMessageReceipt.createMany({
+          data: accepted.map(({ message }) => ({
+            messageId: message.id, guildId: message.guildId, userId: message.author.id
+          }))
+        });
+        // If another process inserted a receipt after our read, roll back and
+        // retry so the next read excludes it before counters are incremented.
+        if (inserted.count !== accepted.length) {
+          const conflict = new Error("Live activity receipt batch changed concurrently.");
+          conflict.code = "LIVE_BATCH_CONFLICT";
+          throw conflict;
+        }
+
+        const increments = new Map();
+        for (const { message, now } of accepted) {
+          for (const periodType of Object.keys(PERIODS)) {
+            const period = getLivePeriod(now, periodType);
+            const key = [message.guildId, message.author.id, periodType, period.key].join(":");
+            const current = increments.get(key) ?? {
+              guildId: message.guildId, userId: message.author.id,
+              periodType, periodKey: period.key, amount: 0
+            };
+            current.amount += 1;
+            increments.set(key, current);
+          }
+        }
+        for (const item of increments.values()) {
+          await incrementStat(tx, item.guildId, item.userId, item.periodType, item.periodKey, "messages", item.amount);
+        }
+        return accepted.length;
+      }, { maxWait: 10000, timeout: 30000 });
+    } catch (error) {
+      if (!isTransientSqliteWriteError(error) || attempt === 3) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50 * (2 ** attempt)));
+    }
+  }
+  return 0;
+}
+
+export async function recordLiveMessage(message, prisma) {
+  return (await recordLiveMessagesBatch([message], prisma)) === 1;
+}
+
+async function flushLiveMessageQueue(prisma, logger = console) {
+  if (liveMessageFlushPromise) return liveMessageFlushPromise;
+  liveMessageFlushPromise = (async () => {
+    while (pendingLiveMessages.length) {
+      const batch = pendingLiveMessages.splice(0, MESSAGE_BATCH_MAX);
+      try {
+        await recordLiveMessagesBatch(batch, prisma);
+      } catch (error) {
+        pendingLiveMessages.unshift(...batch);
+        logger.error?.("[Live leaderboard] Batched message tracking failed:", error);
+        break;
+      }
+    }
+  })().finally(() => {
+    liveMessageFlushPromise = undefined;
+    if (pendingLiveMessages.length < MESSAGE_QUEUE_MAX / 2) liveMessageQueueWarning = false;
+    if (pendingLiveMessages.length && !liveMessageFlushTimer) {
+      liveMessageFlushTimer = setTimeout(() => {
+        liveMessageFlushTimer = undefined;
+        void flushLiveMessageQueue(prisma, logger);
+      }, 1000);
+      liveMessageFlushTimer.unref?.();
+    }
+  });
+  return liveMessageFlushPromise;
+}
+
+function enqueueLiveMessage(message, prisma, logger) {
+  if (!message?.guildId || message.author?.bot || message.webhookId) return;
+  if (pendingLiveMessages.length >= MESSAGE_QUEUE_MAX) {
+    if (!liveMessageQueueWarning) {
+      liveMessageQueueWarning = true;
+      logger.warn?.("[Live leaderboard] Message batch queue is full; chat leaderboard tracking is temporarily dropping events until the database recovers.");
+    }
+    return;
+  }
+  pendingLiveMessages.push(message);
+  if (pendingLiveMessages.length >= MESSAGE_BATCH_MAX) {
+    void flushLiveMessageQueue(prisma, logger);
+  } else if (!liveMessageFlushTimer) {
+    liveMessageFlushTimer = setTimeout(() => {
+      liveMessageFlushTimer = undefined;
+      void flushLiveMessageQueue(prisma, logger);
+    }, MESSAGE_BATCH_INTERVAL_MS);
+    liveMessageFlushTimer.unref?.();
   }
 }
 
@@ -138,7 +263,7 @@ export async function handleLiveVoiceState(oldState, newState, prisma) {
     const nextEligible = isEligibleVoiceState(newState);
     const now = new Date();
 
-    if (existing) await settleVoiceSession(prisma, existing, now.getTime());
+    if (existing) await settleVoiceSessionsBatch(prisma, [existing], now.getTime());
 
     if (!nextEligible) {
       if (existing) await prisma.activityVoiceSession.delete({ where: { id: existing.id } });
@@ -345,13 +470,10 @@ export async function startLiveLeaderboards(client, prisma, logger = console) {
     try {
       const sessions = await prisma.activityVoiceSession.findMany();
       const now = Date.now();
-      for (const session of sessions) {
-        await serializeVoiceTask(session.guildId + ":" + session.userId, async () => {
-          const current = await prisma.activityVoiceSession.findUnique({
-            where: { guildId_userId: { guildId: session.guildId, userId: session.userId } }
-          });
-          if (current) await settleVoiceSession(prisma, current, now);
-        });
+      // Batch active voice sessions to avoid one SQLite write transaction per
+      // member every refresh cycle. Chunks bound transaction size and lock time.
+      for (let index = 0; index < sessions.length; index += 100) {
+        await settleVoiceSessionChunk(prisma, sessions.slice(index, index + 100), now);
       }
       const settings = await prisma.activityBoardSetting.findMany();
       for (const setting of settings) {
@@ -395,22 +517,21 @@ export async function startLiveLeaderboards(client, prisma, logger = console) {
   return async () => {
     stopped = true;
     clearInterval(timer);
+    await flushLiveMessageQueue(prisma, logger);
+    if (pendingLiveMessages.length) {
+      logger.warn?.("[Live leaderboard] Some queued chat activity could not be flushed before shutdown.");
+    }
     const sessions = await prisma.activityVoiceSession.findMany();
     const now = Date.now();
-    for (const session of sessions) {
-      await serializeVoiceTask(session.guildId + ":" + session.userId, async () => {
-        const current = await prisma.activityVoiceSession.findUnique({
-          where: { guildId_userId: { guildId: session.guildId, userId: session.userId } }
-        });
-        if (current) await settleVoiceSession(prisma, current, now);
-      });
+    for (let index = 0; index < sessions.length; index += 100) {
+      await settleVoiceSessionChunk(prisma, sessions.slice(index, index + 100), now);
     }
   };
 }
 
 export function registerLiveLeaderboardEvents(client, prisma, logger = console) {
   client.on(Events.MessageCreate, (message) => {
-    void recordLiveMessage(message, prisma).catch((error) => logger.error?.("[Live leaderboard] Message tracking failed:", error));
+    enqueueLiveMessage(message, prisma, logger);
   });
   client.on(Events.VoiceStateUpdate, (oldState, newState) => {
     void handleLiveVoiceState(oldState, newState, prisma).catch((error) => logger.error?.("[Live leaderboard] Voice tracking failed:", error));
