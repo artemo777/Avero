@@ -2,6 +2,8 @@
 
 **A Discord bot for community, games and everyday server life.**
 
+**Release candidate:** `v1.0.10-rc.1` · [Changelog](CHANGELOG.md)
+
 Avero brings a virtual economy, interactive games, profile customisation and useful server tools together in one place. Built with Discord.js and a custom UI toolkit.
 
 ## Features
