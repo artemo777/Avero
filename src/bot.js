@@ -223,8 +223,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
           : await acknowledgeComponentUpdate(interaction);
         await handleConfigSelect(componentInteraction, getPrismaClient());
       } catch (error) {
-        console.error("Reaction perk selection failed (guild: " + interaction.guildId + "):", error);
-        const payload = { content: "Avero couldn't save that reaction perk. Please try again.", flags: MessageFlags.Ephemeral };
+        const action = interaction.customId.split("|")[1] ?? "unknown";
+        console.error("Config selection failed (action: " + action + ", guild: " + interaction.guildId + "):", error);
+        const payload = { content: "Avero couldn't complete that config selection. Please try again.", flags: MessageFlags.Ephemeral };
         if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
         else await interaction.reply(payload).catch(() => {});
       }
