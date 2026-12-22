@@ -449,6 +449,23 @@ export function buildCreatorBoostConfigPanel(settings, guildName) {
   }));
 }
 
+export async function finishCreatorBoostSelection(interaction, response, confirmation) {
+  // Creator Boost settings are already Components V2. Never edit the source
+  // message with legacy content/components; acknowledge it and send new
+  // ephemeral follow-ups instead.
+  if (!interaction.deferred && !interaction.replied) {
+    await interaction.deferUpdate();
+  }
+  await interaction.followUp({
+    content: confirmation,
+    flags: MessageFlags.Ephemeral
+  });
+  await interaction.followUp({
+    ...response,
+    flags: (response.flags ?? 0) | MessageFlags.Ephemeral | MessageFlags.IsComponentsV2
+  });
+}
+
 export function buildConfigPanel(settings, guildName) {
   const themeLabel = THEME_LABELS[settings.profileTheme] || "Mono";
   const profileName = settings.profileName || "Avero";
@@ -1068,8 +1085,10 @@ export async function handleConfigSelect(interaction, prisma) {
     }
     const next = await getGuildSettings(prisma, interaction.guildId);
     const response = buildCreatorBoostConfigPanel(next, interaction.guild.name);
-    if (interaction.deferred) await interaction.editReply(response);
-    else await interaction.update(response);
+    const confirmation = action === "creator-boost-reviewers"
+      ? "Creator Boost reviewer roles saved."
+      : "Creator Boost channel saved.";
+    await finishCreatorBoostSelection(interaction, response, confirmation);
     return true;
   }
   if (action === "live-reward-board") {
@@ -1361,6 +1380,6 @@ export async function handleConfigSelect(interaction, prisma) {
     return true;
   }
 
-  await interaction.reply({ content: "That reaction-perk selection is no longer available. Open Config → Reaction Perks and try again.", flags: MessageFlags.Ephemeral });
+  await interaction.reply({ content: "That /config selection is no longer available. Reopen the relevant settings section and try again.", flags: MessageFlags.Ephemeral });
   return true;
 }
