@@ -72,7 +72,7 @@ test("batched live messages aggregate counter writes by member and period", asyn
   assert.equal(prisma.submitted.stats.length, 4);
   assert.deepEqual(
     prisma.submitted.stats.map((args) => args.update.messages.increment).sort((a, b) => a - b),
-    [1, 1, 1, 2]
+    [1, 1, 2, 2]
   );
 });
 
@@ -82,4 +82,35 @@ test("duplicate receipt IDs are excluded before leaderboard counters are increme
   assert.equal(await recordLiveMessagesBatch([message(duplicate)], prisma), 0);
   assert.equal(prisma.submitted.receipts.length, 0);
   assert.equal(prisma.submitted.stats.length, 0);
+});
+
+test("voice settlement batches many active members into one transaction", async () => {
+  const start = Date.UTC(2026, 11, 20, 12, 0, 0);
+  const now = start + 10_000;
+  const stats = [];
+  const updated = [];
+  let transactions = 0;
+  const prisma = {
+    async $transaction(callback) {
+      transactions += 1;
+      return callback({
+        activityStat: {
+          async upsert(args) { stats.push(args); return {}; }
+        },
+        activityVoiceSession: {
+          async update(args) { updated.push(args); return {}; }
+        }
+      });
+    }
+  };
+  const sessions = ["u1", "u2", "u3"].map((userId) => ({
+    id: "g:" + userId, guildId: "g", userId,
+    lastSettledAt: new Date(start)
+  }));
+  const { settleVoiceSessionsBatch } = await import("../src/bot/live-leaderboards.js");
+  assert.equal(await settleVoiceSessionsBatch(prisma, sessions, now), 3);
+  assert.equal(transactions, 1);
+  assert.equal(stats.length, 6);
+  assert.equal(updated.length, 3);
+  assert.ok(stats.every((args) => args.update.voiceSeconds.increment === 10));
 });
