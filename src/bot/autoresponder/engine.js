@@ -23,11 +23,10 @@ export function matchesAutoResponseRule(rule, message, botUserId) {
     case "user_mention": {
       const mentions = message.mentions?.users;
       if (!mentions?.size) return false;
-      // Optional target accepts a raw Discord user ID or <@ID>/<@!ID>.
-      // An empty target preserves the existing any-member-mention behavior.
+      // A mention rule must always target one specific member.
       const match = String(rule.trigger ?? "").trim().match(/^(?:<@!?(\d+)>|(\d{15,22}))$/);
       const targetId = match?.[1] ?? match?.[2];
-      return targetId ? Boolean(mentions.has(targetId)) : true;
+      return Boolean(targetId && mentions.has(targetId));
     }
     case "bot_mention": return Boolean(botUserId && message.mentions?.users?.has(botUserId));
     default: return false;
