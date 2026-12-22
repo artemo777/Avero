@@ -109,16 +109,6 @@ export async function settleVoiceSessionsBatch(prisma, sessions, now = Date.now(
   }
 }
 
-async function settleVoiceSession(prisma, session, now = Date.now()) {
-  const key = session.guildId + ":" + session.userId;
-  return serializeVoiceTasks([key], async () => {
-    const current = await prisma.activityVoiceSession.findUnique({
-      where: { guildId_userId: { guildId: session.guildId, userId: session.userId } }
-    });
-    if (current) await settleVoiceSessionsBatch(prisma, [current], now);
-  });
-}
-
 async function settleVoiceSessionChunk(prisma, sessions, now = Date.now()) {
   const keys = sessions.map((session) => session.guildId + ":" + session.userId);
   return serializeVoiceTasks(keys, async () => {
