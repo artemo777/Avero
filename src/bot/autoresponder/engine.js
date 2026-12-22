@@ -20,7 +20,15 @@ export function matchesAutoResponseRule(rule, message, botUserId) {
     case "starts_with": return Boolean(needle) && haystack.startsWith(needle);
     case "ends_with": return Boolean(needle) && haystack.endsWith(needle);
     case "attachment": return Boolean(message.attachments?.size);
-    case "user_mention": return Boolean(message.mentions?.users?.size);
+    case "user_mention": {
+      const mentions = message.mentions?.users;
+      if (!mentions?.size) return false;
+      // Optional target accepts a raw Discord user ID or <@ID>/<@!ID>.
+      // An empty target preserves the existing any-member-mention behavior.
+      const match = String(rule.trigger ?? "").trim().match(/^(?:<@!?(\d+)>|(\d{15,22}))$/);
+      const targetId = match?.[1] ?? match?.[2];
+      return targetId ? Boolean(mentions.has(targetId)) : true;
+    }
     case "bot_mention": return Boolean(botUserId && message.mentions?.users?.has(botUserId));
     default: return false;
   }
