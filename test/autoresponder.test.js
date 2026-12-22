@@ -29,6 +29,12 @@ test("supports attachment and targeted mention triggers", () => {
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "" }), message("", { mentions })), false);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "bot_mention" }), message("", { mentions: { users: { size: 1, has: (id) => id === "bot" } } }), "bot"), true);
 });
+test("member-message trigger only matches the selected author", () => {
+  const author = { id: "11111111111111111" };
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_message", trigger: author.id }), message("anything", { author })), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_message", trigger: "22222222222222222" }), message("anything", { author })), false);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_message", trigger: "" }), message("anything")), false);
+});
 test("does not match empty text triggers", () => {
   assert.equal(matchesAutoResponseRule(rule({ trigger: "" }), message("anything")), false);
 });
