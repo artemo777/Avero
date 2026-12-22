@@ -449,6 +449,22 @@ export function buildCreatorBoostConfigPanel(settings, guildName) {
   }));
 }
 
+export function getCreatorBoostChannelPermissionError(channel, botMember) {
+  const required = [
+    ["View Channel", PermissionFlagsBits.ViewChannel],
+    ["Send Messages", PermissionFlagsBits.SendMessages],
+    ["Embed Links", PermissionFlagsBits.EmbedLinks]
+  ];
+  const permissions = channel?.permissionsFor?.(botMember);
+  const missing = permissions
+    ? required.filter(([, flag]) => !permissions.has(flag)).map(([name]) => name)
+    : required.map(([name]) => name);
+  if (!missing.length) return null;
+  const channelLabel = channel?.name ? "#" + channel.name : "the selected channel";
+  return "Avero is missing " + missing.join(", ") + " in " + channelLabel +
+    ". Check this channel's permission overrides for Avero (SYSTEM III), not just the role's server-wide permissions.";
+}
+
 export async function finishCreatorBoostSelection(interaction, response, confirmation) {
   // Creator Boost settings are already Components V2. Never edit the source
   // message with legacy content/components; acknowledge it and send new
@@ -1080,7 +1096,9 @@ export async function handleConfigSelect(interaction, prisma) {
       const channel = await interaction.guild.channels.fetch(channelId).catch(() => null);
       if (!channel?.isTextBased?.() || !channel.messages) throw new Error("Choose a standard text or announcement channel.");
       if (key === "applicationChannelId" && interaction.guild.roles.everyone.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel)) throw new Error("The application channel must be private.");
-      if (!channel.permissionsFor(interaction.client.user)?.has(["ViewChannel", "SendMessages", "EmbedLinks"])) throw new Error("Avero needs View Channel, Send Messages and Embed Links in that channel.");
+      const botMember = await interaction.guild.members.fetchMe();
+      const permissionError = getCreatorBoostChannelPermissionError(channel, botMember);
+      if (permissionError) throw new Error(permissionError);
       await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, [key]: channel.id } });
     }
     const next = await getGuildSettings(prisma, interaction.guildId);
