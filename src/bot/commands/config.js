@@ -599,7 +599,7 @@ export const configCommand = Object.freeze({
       await interaction.guild.members.editMe({ avatar });
     }
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     if (uploaded) await interaction.followUp({ content: "✓ Uploaded artwork applied to Avero's avatar in this server only.", flags: MessageFlags.Ephemeral });
   }
 });
@@ -616,7 +616,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "creator-boost") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildCreatorBoostConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildCreatorBoostConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "creator-boost-toggle") {
@@ -625,7 +625,7 @@ export async function handleConfigButton(interaction, prisma) {
     const current = settings.creatorBoostSettings ?? {};
     await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, enabled: current.enabled === false } });
     const next = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildCreatorBoostConfigPanel(next, interaction.guild.name));
+    await interaction.editReply(buildCreatorBoostConfigPanel(next, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "creator-boost-reviewers") {
@@ -705,12 +705,12 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "creator-boost-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "live-boards" || action === "live-back") {
     await interaction.deferUpdate();
-    if (action === "live-back") { const settings = await getGuildSettings(prisma, interaction.guildId); await interaction.editReply(buildConfigPanel(settings, interaction.guild.name)); }
+    if (action === "live-back") { const settings = await getGuildSettings(prisma, interaction.guildId); await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server")); }
     else await interaction.editReply(await buildLiveLeaderboardPanel(prisma, interaction.guildId));
     return true;
   }
@@ -760,7 +760,7 @@ export async function handleConfigButton(interaction, prisma) {
   }
   if (action === "role-bonuses") {
     await interaction.deferUpdate();
-    await interaction.editReply(await buildRoleBonusesPanel(prisma, interaction.guildId, interaction.guild.name));
+    await interaction.editReply(await buildRoleBonusesPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "bonus-add" || action === "bonus-remove") {
@@ -782,18 +782,18 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "bonus-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "diagnostics") {
     await interaction.deferUpdate();
-    await interaction.editReply(await buildDiagnosticsPanel(prisma, interaction.guildId, interaction.guild.name));
+    await interaction.editReply(await buildDiagnosticsPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "diagnostics-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "theme") {
@@ -804,7 +804,7 @@ export async function handleConfigButton(interaction, prisma) {
     await interaction.deferUpdate();
     await updateGuildSettings(prisma, interaction.guildId, { profileTheme: value });
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "toggle-games" || action === "toggle-currency") {
@@ -813,14 +813,14 @@ export async function handleConfigButton(interaction, prisma) {
     const field = action === "toggle-games" ? "gamesEnabled" : "currencyEnabled";
     await updateGuildSettings(prisma, interaction.guildId, { [field]: !settings[field] });
     const next = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(next, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(next, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "reaction-perks") {
     // Acknowledge the component before database reads; otherwise a slow DB can
     // exceed Discord's 3-second interaction response deadline.
     await interaction.deferUpdate();
-    const panel = await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild.name);
+    const panel = await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server");
     await interaction.editReply(panel);
     return true;
   }
@@ -839,7 +839,7 @@ export async function handleConfigButton(interaction, prisma) {
     await interaction.deferUpdate();
     const settings = await getAutoReactionSettings(prisma, interaction.guildId);
     await updateAutoReactionSettings(prisma, interaction.guildId, { enabled: !settings.enabled });
-    await interaction.editReply(await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild.name));
+    await interaction.editReply(await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "reaction-add-user" || action === "reaction-remove-user") {
@@ -853,7 +853,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "reaction-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (!["games", "roles", "profile"].includes(action)) {
@@ -1126,7 +1126,7 @@ export async function handleConfigSelect(interaction, prisma) {
       await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, [key]: channel.id } });
     }
     const next = await getGuildSettings(prisma, interaction.guildId);
-    const response = buildCreatorBoostConfigPanel(next, interaction.guild.name);
+    const response = buildCreatorBoostConfigPanel(next, interaction.guild?.name ?? "this server");
     const confirmation = action === "creator-boost-reviewers"
       ? "Creator Boost reviewer roles saved."
       : "Creator Boost channel saved.";
@@ -1552,7 +1552,7 @@ export const configCommand = Object.freeze({
       await interaction.guild.members.editMe({ avatar });
     }
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     if (uploaded) await interaction.followUp({ content: "✓ Uploaded artwork applied to Avero's avatar in this server only.", flags: MessageFlags.Ephemeral });
   }
 });
@@ -1569,7 +1569,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "creator-boost") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildCreatorBoostConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildCreatorBoostConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "creator-boost-toggle") {
@@ -1578,7 +1578,7 @@ export async function handleConfigButton(interaction, prisma) {
     const current = settings.creatorBoostSettings ?? {};
     await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, enabled: current.enabled === false } });
     const next = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildCreatorBoostConfigPanel(next, interaction.guild.name));
+    await interaction.editReply(buildCreatorBoostConfigPanel(next, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "creator-boost-reviewers") {
@@ -1658,12 +1658,12 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "creator-boost-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "live-boards" || action === "live-back") {
     await interaction.deferUpdate();
-    if (action === "live-back") { const settings = await getGuildSettings(prisma, interaction.guildId); await interaction.editReply(buildConfigPanel(settings, interaction.guild.name)); }
+    if (action === "live-back") { const settings = await getGuildSettings(prisma, interaction.guildId); await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server")); }
     else await interaction.editReply(await buildLiveLeaderboardPanel(prisma, interaction.guildId));
     return true;
   }
@@ -1713,7 +1713,7 @@ export async function handleConfigButton(interaction, prisma) {
   }
   if (action === "role-bonuses") {
     await interaction.deferUpdate();
-    await interaction.editReply(await buildRoleBonusesPanel(prisma, interaction.guildId, interaction.guild.name));
+    await interaction.editReply(await buildRoleBonusesPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "bonus-add" || action === "bonus-remove") {
@@ -1735,18 +1735,18 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "bonus-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "diagnostics") {
     await interaction.deferUpdate();
-    await interaction.editReply(await buildDiagnosticsPanel(prisma, interaction.guildId, interaction.guild.name));
+    await interaction.editReply(await buildDiagnosticsPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "diagnostics-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "theme") {
@@ -1757,7 +1757,7 @@ export async function handleConfigButton(interaction, prisma) {
     await interaction.deferUpdate();
     await updateGuildSettings(prisma, interaction.guildId, { profileTheme: value });
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "toggle-games" || action === "toggle-currency") {
@@ -1766,14 +1766,14 @@ export async function handleConfigButton(interaction, prisma) {
     const field = action === "toggle-games" ? "gamesEnabled" : "currencyEnabled";
     await updateGuildSettings(prisma, interaction.guildId, { [field]: !settings[field] });
     const next = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(next, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(next, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "reaction-perks") {
     // Acknowledge the component before database reads; otherwise a slow DB can
     // exceed Discord's 3-second interaction response deadline.
     await interaction.deferUpdate();
-    const panel = await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild.name);
+    const panel = await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server");
     await interaction.editReply(panel);
     return true;
   }
@@ -1792,7 +1792,7 @@ export async function handleConfigButton(interaction, prisma) {
     await interaction.deferUpdate();
     const settings = await getAutoReactionSettings(prisma, interaction.guildId);
     await updateAutoReactionSettings(prisma, interaction.guildId, { enabled: !settings.enabled });
-    await interaction.editReply(await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild.name));
+    await interaction.editReply(await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "reaction-add-user" || action === "reaction-remove-user") {
@@ -1806,7 +1806,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "reaction-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (!["games", "roles", "profile"].includes(action)) {
@@ -2079,7 +2079,7 @@ export async function handleConfigSelect(interaction, prisma) {
       await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, [key]: channel.id } });
     }
     const next = await getGuildSettings(prisma, interaction.guildId);
-    const response = buildCreatorBoostConfigPanel(next, interaction.guild.name);
+    const response = buildCreatorBoostConfigPanel(next, interaction.guild?.name ?? "this server");
     const confirmation = action === "creator-boost-reviewers"
       ? "Creator Boost reviewer roles saved."
       : "Creator Boost channel saved.";
