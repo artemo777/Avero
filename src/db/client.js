@@ -18,8 +18,11 @@ export async function configureSqlitePragmas(prisma, logger = console) {
   } else {
     logger.info?.("[Avero DB] SQLite WAL mode enabled");
   }
-  await prisma.$executeRawUnsafe("PRAGMA busy_timeout = " + SQLITE_BUSY_TIMEOUT_MS);
-  await prisma.$executeRawUnsafe("PRAGMA synchronous = NORMAL");
+
+  // SQLite PRAGMA assignments can return result rows. Prisma's executeRaw
+  // rejects statements that produce rows, so use queryRaw and consume them.
+  await prisma.$queryRawUnsafe("PRAGMA busy_timeout = " + SQLITE_BUSY_TIMEOUT_MS);
+  await prisma.$queryRawUnsafe("PRAGMA synchronous = NORMAL");
 }
 
 export async function initializeDatabase(env = process.env, logger = console) {
