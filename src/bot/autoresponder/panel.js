@@ -114,14 +114,14 @@ function ruleMatchPanel(ruleId = "new", currentMatch = "contains") {
     label: MATCH_LABELS[value],
     value,
     description: value === "attachment" ? "Runs when a member uploads a file."
-      : value === "user_mention" ? "Runs when a member mentions someone."
+      : value === "user_mention" ? "Runs when a member mentions the selected person (or anyone if no target is set)."
         : value === "bot_mention" ? "Runs when a member mentions Avero."
           : "Checks the message text.",
     default: value === currentMatch
   }));
   return panel(ruleId === "new" ? "Create a rule · 1 of 2" : "Edit rule · 1 of 2",
-    "## Choose what starts the response\nPick one trigger. For text triggers, you will enter the phrase on the next screen. Attachment and mention triggers do not need a phrase.",
-    ["**Trigger types**\n• Exact phrase — the whole message must match.\n• Contains text — the phrase can appear anywhere.\n• Starts / ends with — checks the beginning or end.\n• Attachment / member mention / Avero mention — event-based triggers."],
+    "## Choose what starts the response\nPick one trigger. On the next screen, add a phrase or a specific member mention if needed. Example: hello, <@123456789012345678>, or any attachment.",
+    ["**Trigger types**\n• Exact phrase — the whole message must match.\n• Contains text — the phrase can appear anywhere.\n• Starts / ends with — checks the beginning or end.\n• Member mention: enter <@USER_ID> to match one person, or leave blank for any member.\n• Avero mention: runs only when Avero is mentioned.\n• Attachment: runs when a file is uploaded."],
     [{ customId: PREFIX + "cancel", label: "Back to autoresponder", style: ButtonStyle.Secondary }],
     [selectMenu(PREFIX + "rule-match|" + ruleId, "Step 1 · Choose a trigger", options)]
   );
@@ -138,7 +138,7 @@ function ruleResponsePanel(ruleId, matchType, currentResponse = "text") {
   }));
   return panel("Create a rule · 2 of 2", "**Trigger selected:** " + MATCH_LABELS[matchType] +
     "\n\n## Choose how Avero should respond\nAdd optional text and/or one image, GIF, or video (up to 8 MB). A media-only response is allowed—text is not required when you attach a file. The response supports Discord Markdown and placeholders.",
-    ["**Response formats**\nSend a message · Rich embed · Reply · Random response · Direct message\n\n**Markdown examples**\nBold · italic · inline code · links"],
+    ["**Response formats**\n• Text: Welcome, {user}! sends a normal message.\n• Reply: responds to the triggering message.\n• Mention member: tags the person who triggered the rule.\n• Embed: places your text in a rich card.\n• Random: Hi! || Welcome back! picks one option.\n• DM: sends the response privately."],
     [{ customId: PREFIX + "cancel", label: "Cancel", style: ButtonStyle.Secondary }],
     [selectMenu(PREFIX + "rule-response|" + ruleId + "|" + matchType, "Step 2 · Choose a response format", options)]
   );
@@ -154,18 +154,18 @@ function ruleModal(ruleId, matchType, responseType, rule = null) {
   const contentLabel = responseType === "random" ? "Response variations" : "Response message";
   const contentDescription = responseType === "random"
     ? "Enter 2–10 options separated by ||. Example: Hello! || Welcome back!"
-    : "Optional. Markdown + placeholders: {user}, {username}, {server}, {channel}, {member_count}, {bot}.";
+    : "Optional. Example: Welcome, {user}! Supports Markdown and placeholders like {username}, {server}, and {channel}.";
   return {
     custom_id: PREFIX + "rule-save|" + ruleId + "|" + matchType + "|" + responseType,
     title: rule ? "Edit autoresponder rule" : "Create autoresponder rule",
     components: [
-      label("Rule name", "A short name only visible in this control panel.", text("name", 1, 50, true, rule?.name ?? "")),
+      label("Rule name", "Internal label to help you recognize this rule. Example: Welcome message.", text("name", 1, 50, true, rule?.name ?? "")),
       label("Trigger phrase", ["exact", "contains", "starts_with", "ends_with"].includes(matchType)
-        ? "Required for this trigger. Keep it short and specific."
-        : "Not required for the selected attachment or mention trigger.",
+        ? "Type the words to watch for. Example: hello or need help."
+        : matchType === "user_mention" ? "Optional: paste <@123456789012345678> to match only that person. Leave blank for any member mention." : matchType === "bot_mention" ? "No value needed. Runs only when someone mentions Avero." : "No value needed. Runs when a member uploads an attachment.",
         text("trigger", 1, 200, false, rule?.trigger ?? "")),
       label(contentLabel, contentDescription, text("response", 2, 1800, false, decoded.content)),
-      label("Optional media attachment", "Optional image, GIF, or video up to 8 MB. PNG/JPG/GIF/WEBP/MP4/WEBM/MOV.",
+      label("Image / GIF / video (optional)", "Attach media to include it with the response. Example: a welcome GIF. Max 8 MB.",
         { type: 19, custom_id: "media", min_values: 0, max_values: 1, required: false, file_types: ["image", "video", ".gif"] })
     ]
   };
