@@ -1380,6 +1380,6 @@ export async function handleConfigSelect(interaction, prisma) {
     return true;
   }
 
-  await interaction.reply({ content: "That reaction-perk selection is no longer available. Open Config → Reaction Perks and try again.", flags: MessageFlags.Ephemeral });
+  await interaction.reply({ content: "That /config selection is no longer available. Reopen the relevant settings section and try again.", flags: MessageFlags.Ephemeral });
   return true;
 }
