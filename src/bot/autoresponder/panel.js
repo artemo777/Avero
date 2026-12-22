@@ -17,11 +17,11 @@ import {
 } from "./media.js";
 
 const PREFIX = "avero-autoresponder|";
-const MATCHES = ["exact", "contains", "starts_with", "ends_with", "attachment", "user_mention", "bot_mention"];
+const MATCHES = ["exact", "contains", "starts_with", "ends_with", "attachment", "user_message", "user_mention", "bot_mention"];
 const RESPONSES = ["text", "embed", "reply", "mention", "random", "dm"];
 const MATCH_LABELS = Object.freeze({
   exact: "Exact phrase", contains: "Contains text", starts_with: "Starts with",
-  ends_with: "Ends with", attachment: "Any attachment", user_mention: "Specific member is mentioned", bot_mention: "Avero mention"
+  ends_with: "Ends with", attachment: "Any attachment", user_message: "Specific member sends a message", user_mention: "Specific member is mentioned", bot_mention: "Avero mention"
 });
 const RESPONSE_LABELS = Object.freeze({
   text: "Text message", embed: "Rich embed", reply: "Reply to the message",
@@ -114,7 +114,8 @@ function ruleMatchPanel(ruleId = "new", currentMatch = "contains") {
     label: MATCH_LABELS[value],
     value,
     description: value === "attachment" ? "Runs when a member uploads a file."
-      : value === "user_mention" ? "Choose one member; only their mention triggers the rule."
+      : value === "user_message" ? "Runs only when the selected member sends a message."
+        : value === "user_mention" ? "Runs only when the selected member is mentioned."
         : value === "bot_mention" ? "Runs when a member mentions Avero."
           : "Checks the message text.",
     default: value === currentMatch
@@ -164,7 +165,7 @@ function ruleResponsePanel(ruleId, matchType, currentResponse = "text", mentionT
           : value === "mention" ? "Mention the member who triggered this rule."
             : "Send a normal channel message."
   }));
-  if (matchType === "user_mention" && !mentionTarget) {
+  if (["user_mention", "user_message"].includes(matchType) && !mentionTarget) {
     return memberTargetPanel(ruleId, "trigger", matchType, currentResponse);
   }
   return panel("Create a rule · 2 of 2", "**Trigger selected:** " + MATCH_LABELS[matchType] +
@@ -193,7 +194,9 @@ function ruleModal(ruleId, matchType, responseType, rule = null, mentionTarget =
       label("Rule name", "Internal label to help you recognize this rule. Example: Welcome message.", text("name", 1, 50, true, rule?.name ?? "")),
       label("Trigger phrase", ["exact", "contains", "starts_with", "ends_with"].includes(matchType)
         ? "Type the words to watch for. Example: hello or need help."
-        : matchType === "user_mention" ? "The member you selected above. Avero ignores mentions of everyone else." : matchType === "bot_mention" ? "No value needed. Runs only when someone mentions Avero." : "No value needed. Runs when a member uploads an attachment.",
+        : matchType === "user_mention" ? "The selected member. Only messages mentioning them trigger this rule."
+          : matchType === "user_message" ? "The selected member. Only their messages trigger this rule."
+            : matchType === "bot_mention" ? "No value needed. Runs only when someone mentions Avero." : "No value needed. Runs when a member uploads an attachment.",
         text("trigger", 1, 200, false, rule?.trigger ?? "")),
       label(contentLabel, contentDescription, text("response", 2, 1800, false, decoded.content)),
       label("Image / GIF / video (optional)", "Attach media to include it with the response. Example: a welcome GIF. Max 8 MB.",
@@ -592,7 +595,7 @@ export async function handleAutoresponderPanelModal(i, prisma) {
     const responseType = parts[4];
     const targetId = normalizeMemberTarget(modalValue(i, "member_target"));
     if (!targetId) throw new TypeError("Enter a valid Discord user ID or mention, such as 123456789012345678 or <@123456789012345678>.");
-    if (purpose !== "trigger" || matchType !== "user_mention" || !RESPONSES.includes(responseType)) {
+    if (purpose !== "trigger" || !["user_mention", "user_message"].includes(matchType) || !RESPONSES.includes(responseType)) {
       throw new TypeError("This member target is not valid for the selected trigger.");
     }
     await i.reply({ content: "Member target saved. Continue choosing the response format.", flags: MessageFlags.Ephemeral });
@@ -606,7 +609,7 @@ export async function handleAutoresponderPanelModal(i, prisma) {
     if (!MATCHES.includes(matchType) || !RESPONSES.includes(responseType)) throw new TypeError("The selected trigger or response format is no longer valid.");
     const data = {
       name: modalValue(i, "name").trim(),
-      trigger: matchType === "user_mention" ? (parts[4] ?? "") : modalValue(i, "trigger").trim(),
+      trigger: ["user_mention", "user_message"].includes(matchType) ? (parts[4] ?? "") : modalValue(i, "trigger").trim(),
       responseContent: (findModalComponent(i.components, "response")?.value ?? "").trim(),
       matchType, responseType,
       cooldownSeconds: 2, perUserCooldownSeconds: 5, priority: 0, deleteAfterSeconds: 0,
