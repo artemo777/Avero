@@ -20,7 +20,7 @@ export function matchesAutoResponseRule(rule, message, botUserId) {
     case "starts_with": return Boolean(needle) && haystack.startsWith(needle);
     case "ends_with": return Boolean(needle) && haystack.endsWith(needle);
     case "attachment": return Boolean(message.attachments?.size);
-    case "user_message": return Boolean(/^\\d{17,20}$/.test(String(rule.trigger ?? "")) && message.author?.id === rule.trigger);
+    case "user_message": return Boolean(/^\d{17,20}$/.test(String(rule.trigger ?? "")) && message.author?.id === rule.trigger);
     case "user_mention": {
       const mentions = message.mentions?.users;
       if (!mentions?.size) return false;
