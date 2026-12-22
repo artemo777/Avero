@@ -604,7 +604,7 @@ export async function handleAutoresponderPanelModal(i, prisma) {
       throw new TypeError("This member target is not valid for the selected trigger.");
     }
     await i.reply({ content: "Member target saved. Continue choosing the response format.", flags: MessageFlags.Ephemeral });
-    await i.followUp({ ...ruleResponsePanel(ruleId, matchType, responseType, targetId), flags: MessageFlags.Ephemeral });
+    await i.followUp({ ...ruleResponsePanel(ruleId, matchType, responseType, targetId), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
     return true;
   }
   if (action === "rule-save") {
