@@ -225,6 +225,7 @@ export const adminCommand = Object.freeze({
         ));
         return;
       }
+      const flaticonUploadEnabled = process.env.AVERO_FLATICON_EMOJI_UPLOAD_ENABLED === "true";
       const result = await syncFlaticonEmojis(guild);
       const failure = result.failures[0];
       await interaction.editReply(response(
