@@ -4,7 +4,7 @@ import { createCommandMap } from "./bot/command-registry.js";
 import { registerSlashCommands } from "./bot/register-slash-commands.js";
 import { commands } from "./bot/commands/index.js";
 import { loadBotConfig } from "./bot/config.js";
-import { getPrismaClient, disconnectPrismaClient } from "./db/client.js";
+import { getPrismaClient, initializeDatabase, disconnectPrismaClient } from "./db/client.js";
 import { createGamePanel, gamePayload, handleGameComponent } from "./bot/game-ui.js";
 import { renderLeaderboardPage, nextLeaderboardCategory, LEADERBOARD_CATEGORIES } from "./bot/leaderboards.js";
 import { getGuildSettings, warmGuildSettingsCache } from "./db/guild-settings-repository.js";
@@ -45,6 +45,8 @@ try {
   console.error("Discord bot configuration error: " + error.message);
   process.exit(1);
 }
+
+await initializeDatabase();
 
 const commandMap = createCommandMap(commands);
 try {
