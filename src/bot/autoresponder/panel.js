@@ -126,6 +126,34 @@ function ruleMatchPanel(ruleId = "new", currentMatch = "contains") {
     [selectMenu(PREFIX + "rule-match|" + ruleId, "Step 1 · Choose a trigger", options)]
   );
 }
+function memberTargetPanel(ruleId, purpose, matchType = "user_mention", responseType = "text") {
+  const options = [
+    { label: "Select a server member", value: "select", description: "Pick them from Discord's member list." },
+    { label: "Enter a user ID", value: "id", description: "Paste their numeric Discord ID." },
+    { label: "Paste a mention", value: "mention", description: "Paste their @mention, like <@123456789012345678>." }
+  ];
+  return panel(purpose === "trigger" ? "Choose who must be mentioned" : "Choose who to mention",
+    purpose === "trigger"
+      ? "Pick how to identify the member. Avero will only trigger when that exact member is mentioned."
+      : "Pick how to identify the member Avero should mention in its response.",
+    ["**Three equivalent options**\n• Select member — choose them from the server list.\n• User ID — paste their numeric ID.\n• Mention — paste their Discord mention."],
+    [{ customId: PREFIX + "cancel", label: "Cancel", style: ButtonStyle.Secondary }],
+    [selectMenu(PREFIX + "rule-member-mode|" + ruleId + "|" + purpose + "|" + matchType + "|" + responseType, "How do you want to choose the member?", options)]
+  );
+}
+function memberTargetInputModal(ruleId, purpose, matchType, responseType, mode) {
+  const modal = new ModalBuilder()
+    .setCustomId(PREFIX + "member-target-save|" + ruleId + "|" + purpose + "|" + matchType + "|" + responseType)
+    .setTitle(purpose === "trigger" ? "Set mention trigger member" : "Set response mention member");
+  modal.addComponents(input("member_target", mode === "mention" ? "Discord member mention" : "Discord user ID",
+    "", TextInputStyle.Short, true, 32));
+  return modal;
+}
+function normalizeMemberTarget(value) {
+  const raw = String(value ?? "").trim();
+  const match = raw.match(/^(?:<@!?(\d{17,20})>|(\d{17,20}))$/);
+  return match?.[1] ?? match?.[2] ?? "";
+}
 function ruleResponsePanel(ruleId, matchType, currentResponse = "text", mentionTarget = "") {
   const options = RESPONSES.map((value) => ({
     label: RESPONSE_LABELS[value], value, default: value === currentResponse,
@@ -137,12 +165,7 @@ function ruleResponsePanel(ruleId, matchType, currentResponse = "text", mentionT
             : "Send a normal channel message."
   }));
   if (matchType === "user_mention" && !mentionTarget) {
-    const userSelect = new ActionRowBuilder().addComponents(
-      new UserSelectMenuBuilder().setCustomId(PREFIX + "rule-mention-target|" + ruleId)
-        .setPlaceholder("Choose the member who must be mentioned").setMinValues(1).setMaxValues(1)
-    );
-    return panel("Choose the member", "## Who must be mentioned?\nAvero only responds when a message mentions this exact member. Mentions of other people are ignored.", [],
-      [{ customId: PREFIX + "cancel", label: "Cancel", style: ButtonStyle.Secondary }], [userSelect]);
+    return memberTargetPanel(ruleId, "trigger", matchType, currentResponse);
   }
   return panel("Create a rule · 2 of 2", "**Trigger selected:** " + MATCH_LABELS[matchType] +
     "\n\n## Choose how Avero should respond\nAdd optional text and/or one image, GIF, or video (up to 8 MB). A media-only response is allowed—text is not required when you attach a file. The response supports Discord Markdown and placeholders.",
@@ -396,13 +419,40 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
     await i.editReply(ruleResponsePanel(ruleId, selected, current?.responseType ?? "text"));
     return true;
   }
-  if (kind === "rule-mention-target") {
+  if (kind === "rule-member-mode") {
     const ruleId = parts[1] ?? "new";
+    const purpose = parts[2];
+    const matchType = parts[3];
+    const responseType = parts[4];
+    if (!["trigger", "response"].includes(purpose) || !MATCHES.includes(matchType) || !RESPONSES.includes(responseType)) {
+      throw new TypeError("Choose a valid member target.");
+    }
+    if (selected === "select") {
+      const picker = new ActionRowBuilder().addComponents(
+        new UserSelectMenuBuilder().setCustomId(PREFIX + "rule-member-select|" + ruleId + "|" + purpose + "|" + matchType + "|" + responseType)
+          .setPlaceholder("Select a server member").setMinValues(1).setMaxValues(1)
+      );
+      await i.editReply(panel("Select a member", "Choose the exact Discord member from this server.", [],
+        [{ customId: PREFIX + "cancel", label: "Cancel", style: ButtonStyle.Secondary }], [picker]));
+    } else if (selected === "id" || selected === "mention") {
+      await i.showModal(memberTargetInputModal(ruleId, purpose, matchType, responseType, selected));
+    } else {
+      throw new TypeError("Choose Select member, User ID, or Mention.");
+    }
+    return true;
+  }
+  if (kind === "rule-member-select") {
+    const ruleId = parts[1] ?? "new";
+    const purpose = parts[2];
+    const matchType = parts[3];
+    const responseType = parts[4];
     const targetId = selected;
     if (!/^\d{17,20}$/.test(targetId ?? "")) throw new TypeError("Choose a valid server member.");
-    const current = ruleId === "new" ? null : (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((rule) => rule.id === ruleId);
-    if (ruleId !== "new" && !current) throw new Error("That rule no longer exists.");
-    await i.editReply(ruleResponsePanel(ruleId, "user_mention", current?.responseType ?? "text", targetId));
+    if (purpose === "trigger") {
+      await i.editReply(ruleResponsePanel(ruleId, matchType, responseType, targetId));
+    } else {
+      throw new TypeError("Response member targeting is not available in this setup yet.");
+    }
     return true;
   }
   if (kind === "rule-response") {
@@ -535,6 +585,20 @@ export async function handleAutoresponderPanelModal(i, prisma) {
   }
   const parts = i.customId.slice(PREFIX.length).split("|");
   const action = parts[0];
+  if (action === "member-target-save") {
+    const ruleId = parts[1] ?? "new";
+    const purpose = parts[2];
+    const matchType = parts[3];
+    const responseType = parts[4];
+    const targetId = normalizeMemberTarget(modalValue(i, "member_target"));
+    if (!targetId) throw new TypeError("Enter a valid Discord user ID or mention, such as 123456789012345678 or <@123456789012345678>.");
+    if (purpose !== "trigger" || matchType !== "user_mention" || !RESPONSES.includes(responseType)) {
+      throw new TypeError("This member target is not valid for the selected trigger.");
+    }
+    await i.reply({ content: "Member target saved. Continue choosing the response format.", flags: MessageFlags.Ephemeral });
+    await i.followUp({ ...ruleResponsePanel(ruleId, matchType, responseType, targetId), flags: MessageFlags.Ephemeral });
+    return true;
+  }
   if (action === "rule-save") {
     const ruleId = parts[1];
     const matchType = parts[2];
