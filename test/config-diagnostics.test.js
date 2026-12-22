@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
+import { updateCommandPermissionsPanel } from "../src/bot/command-permissions.js";
 import { buildConfigPanel, buildDiagnosticsPanel, finishCreatorBoostSelection, getCreatorBoostChannelPermissionError, getLiveLeaderboardChannelPermissionError, selectedConfigUserId } from "../src/bot/commands/config.js";
 
 test("diagnostics panel reports autoresponder health without progression systems", async () => {
@@ -130,4 +131,38 @@ test("user select interactions resolve the selected user from the users collecti
   assert.equal(selectedConfigUserId({ users: { first: () => ({ id: "12345678901234567" }) } }), "12345678901234567");
   assert.equal(selectedConfigUserId({ values: ["22345678901234567"] }), "22345678901234567");
   assert.equal(selectedConfigUserId({ users: { first: () => undefined }, values: [] }), null);
+});
+
+
+test("legacy permission errors from a Components V2 panel are ephemeral follow-ups", async () => {
+  const calls = [];
+  const interaction = {
+    message: { flags: { has: (flag) => flag === MessageFlags.IsComponentsV2 } },
+    deferred: false,
+    replied: false,
+    async deferUpdate() { this.deferred = true; calls.push("deferUpdate"); },
+    async followUp(payload) { calls.push(["followUp", payload]); },
+    async editReply(payload) { calls.push(["editReply", payload]); },
+    async update(payload) { calls.push(["update", payload]); }
+  };
+  await updateCommandPermissionsPanel(interaction, {
+    content: "That role is unavailable.",
+    components: []
+  });
+  assert.equal(calls[0], "deferUpdate");
+  assert.equal(calls[1][0], "followUp");
+  assert.equal(calls[1][1].content, "That role is unavailable.");
+  assert.equal(calls[1][1].flags, MessageFlags.Ephemeral);
+});
+
+test("Components V2 permission panels can safely replace Components V2 messages", async () => {
+  const calls = [];
+  const interaction = {
+    message: { flags: { has: (flag) => flag === MessageFlags.IsComponentsV2 } },
+    deferred: true,
+    async editReply(payload) { calls.push(payload); }
+  };
+  const payload = { flags: MessageFlags.IsComponentsV2, components: [{ type: 17 }] };
+  await updateCommandPermissionsPanel(interaction, payload);
+  assert.deepEqual(calls, [payload]);
 });
