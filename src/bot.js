@@ -128,7 +128,9 @@ client.on(Events.MessageCreate, async (message) => {
     console.error("Message milestone handler failed:", error);
   }
 
-  if (client.user && message.mentions.users.has(client.user.id)) {
+  // Only a fresh, explicit @Avero message should open the intro.
+  // Replies to Avero messages (including slash-command replies) are excluded.
+  if (!message.reference && client.user && message.mentions.users.has(client.user.id)) {
     const intro = new ContainerBuilder().setAccentColor(0x3A3D45);
     intro.addTextDisplayComponents(new TextDisplayBuilder().setContent(
       "-# AVERO • SERVER ASSISTANT\n## " + getFlaticonEmoji("handshake", "👋") + " Hey, I'm Avero.\nGames, coins, collectibles. The good stuff.\n-# Start with **/games**, **/daily** or **/shop**."
@@ -245,11 +247,12 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
       return;
     }
-    if ((interaction.isStringSelectMenu() || interaction.isChannelSelectMenu() || interaction.isRoleSelectMenu()) && interaction.customId.startsWith("avero-autoresponder|")) {
+    if ((interaction.isStringSelectMenu() || interaction.isChannelSelectMenu() || interaction.isRoleSelectMenu() || interaction.isUserSelectMenu()) && interaction.customId.startsWith("avero-autoresponder|")) {
       try {
         const [kind] = interaction.customId.slice("avero-autoresponder|".length).split("|");
         const selected = interaction.values?.[0];
         const opensModal = kind === "rule-response" ||
+          (kind === "rule-member-mode" && (selected === "id" || selected === "mention")) ||
           (kind === "milestone-do" && selected === "edit");
         const componentInteraction = opensModal
           ? interaction
