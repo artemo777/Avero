@@ -20,7 +20,15 @@ export function matchesAutoResponseRule(rule, message, botUserId) {
     case "starts_with": return Boolean(needle) && haystack.startsWith(needle);
     case "ends_with": return Boolean(needle) && haystack.endsWith(needle);
     case "attachment": return Boolean(message.attachments?.size);
-    case "user_mention": return Boolean(message.mentions?.users?.size);
+    case "user_message": return Boolean(/^\d{17,20}$/.test(String(rule.trigger ?? "")) && message.author?.id === rule.trigger);
+    case "user_mention": {
+      const mentions = message.mentions?.users;
+      if (!mentions?.size) return false;
+      // A mention rule must always target one specific member.
+      const match = String(rule.trigger ?? "").trim().match(/^(?:<@!?(\d+)>|(\d{15,22}))$/);
+      const targetId = match?.[1] ?? match?.[2];
+      return Boolean(targetId && mentions.has(targetId));
+    }
     case "bot_mention": return Boolean(botUserId && message.mentions?.users?.has(botUserId));
     default: return false;
   }

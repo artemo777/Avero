@@ -21,10 +21,19 @@ test("case-sensitive matching respects capitalization", () => {
   assert.equal(matchesAutoResponseRule(rule({ caseSensitive: true }), message("HELLO")), false);
   assert.equal(matchesAutoResponseRule(rule({ caseSensitive: true }), message("hello")), true);
 });
-test("supports attachment and mention triggers", () => {
+test("supports attachment and targeted mention triggers", () => {
   assert.equal(matchesAutoResponseRule(rule({ matchType: "attachment" }), message("", { attachments: { size: 1 } })), true);
-  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention" }), message("", { mentions: { users: { size: 1, has: () => false } } })), true);
+  const mentions = { users: { size: 1, has: (id) => id === "12345678901234567" } };
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "12345678901234567" }), message("", { mentions })), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "22345678901234567" }), message("", { mentions })), false);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "" }), message("", { mentions })), false);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "bot_mention" }), message("", { mentions: { users: { size: 1, has: (id) => id === "bot" } } }), "bot"), true);
+});
+test("member-message trigger only matches the selected author", () => {
+  const author = { id: "11111111111111111" };
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_message", trigger: author.id }), message("anything", { author })), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_message", trigger: "22222222222222222" }), message("anything", { author })), false);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_message", trigger: "" }), message("anything")), false);
 });
 test("does not match empty text triggers", () => {
   assert.equal(matchesAutoResponseRule(rule({ trigger: "" }), message("anything")), false);
@@ -118,6 +127,7 @@ test("autoresponder validation explains when a trigger value is required", () =>
   assert.throws(() => validatePanelRule(base), /needs a Trigger value/i);
   assert.equal(validatePanelRule({ ...base, matchType: "attachment" }).trigger, "");
   assert.equal(validatePanelRule({ ...base, matchType: "user_mention" }).matchType, "user_mention");
+  assert.equal(validatePanelRule({ ...base, matchType: "user_message" }).matchType, "user_message");
   assert.equal(validatePanelRule({ ...base, matchType: "bot_mention" }).matchType, "bot_mention");
 });
 
@@ -163,4 +173,14 @@ test("autoresponder upload validation enforces the 8 MB limit and supported medi
     size: 1024,
     contentType: "video/mp4"
   }), { mimeType: "video/mp4", extension: ".mp4" });
+});
+
+test("member mention trigger can target one exact user ID or Discord mention", () => {
+  const mentions = { size: 2, has: (id) => ["111111111111111111", "222222222222222222"].includes(id) };
+  const msg = message("", { mentions: { users: mentions } });
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "<@111111111111111111>" }), msg), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "<@!111111111111111111>" }), msg), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "333333333333333333" }), msg), false);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "" }), msg), false);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention" }), message("no ping")), false);
 });
