@@ -132,7 +132,7 @@ let liveMessageFlushPromise;
 function isTransientSqliteWriteError(error) {
   const code = String(error?.code ?? "");
   const message = String(error?.message ?? "").toLowerCase();
-  return ["P1008", "P2024", "P2034", "P2010", "LIVE_BATCH_CONFLICT"].includes(code) ||
+  return ["P1008", "P2024", "P2034", "P2010", "P2002", "LIVE_BATCH_CONFLICT"].includes(code) ||
     message.includes("database is locked") || message.includes("sqlite_busy") ||
     message.includes("socket timeout") || message.includes("timed out");
 }
@@ -141,7 +141,7 @@ export async function recordLiveMessagesBatch(messages, prisma) {
   const unique = new Map();
   for (const message of messages) {
     if (!message?.guildId || !message.author?.id || message.author.bot || message.webhookId || !message.id) continue;
-    if (!unique.has(message.id)) unique.set(message.id, { message, now: Date.now() });
+    if (!unique.has(message.id)) unique.set(message.id, { message, now: Number(message.createdTimestamp) || Date.now() });
   }
   if (!unique.size) return 0;
 
@@ -161,8 +161,7 @@ export async function recordLiveMessagesBatch(messages, prisma) {
         const inserted = await tx.activityMessageReceipt.createMany({
           data: accepted.map(({ message }) => ({
             messageId: message.id, guildId: message.guildId, userId: message.author.id
-          })),
-          skipDuplicates: true
+          }))
         });
         // If another process inserted a receipt after our read, roll back and
         // retry so the next read excludes it before counters are incremented.
