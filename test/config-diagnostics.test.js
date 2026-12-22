@@ -33,39 +33,42 @@ test("config dashboard summarizes role bonuses and separates understandable sett
 });
 
 
-test("Creator Boost selector keeps its legacy acknowledgement separate from the V2 panel", async () => {
-  const calls = [];
-  const response = { flags: MessageFlags.IsComponentsV2, components: [{ type: "container" }] };
-  const interaction = {
-    deferred: true,
-    editReply: async (payload) => calls.push(["editReply", payload]),
-    followUp: async (payload) => calls.push(["followUp", payload])
-  };
-
-  await finishCreatorBoostSelection(interaction, response, "Creator Boost channel saved.");
-
-  assert.equal(calls.length, 2);
-  assert.deepEqual(calls[0], ["editReply", { content: "Creator Boost channel saved.", components: [] }]);
-  assert.equal(calls[1][0], "followUp");
-  assert.equal(calls[1][1].flags & MessageFlags.Ephemeral, MessageFlags.Ephemeral);
-  assert.equal(calls[1][1].flags & MessageFlags.IsComponentsV2, MessageFlags.IsComponentsV2);
-  assert.deepEqual(calls[1][1].components, response.components);
-});
-
-test("Creator Boost selector can acknowledge directly before sending the V2 panel", async () => {
+test("Creator Boost V2 selector acknowledges without editing its source message", async () => {
   const calls = [];
   const response = { flags: MessageFlags.IsComponentsV2, components: [{ type: "container" }] };
   const interaction = {
     deferred: false,
     replied: false,
-    update: async (payload) => calls.push(["update", payload]),
+    deferUpdate: async () => calls.push(["deferUpdate"]),
+    followUp: async (payload) => calls.push(["followUp", payload])
+  };
+
+  await finishCreatorBoostSelection(interaction, response, "Creator Boost channel saved.");
+
+  assert.equal(calls[0][0], "deferUpdate");
+  assert.equal(calls[1][0], "followUp");
+  assert.equal(calls[1][1].content, "Creator Boost channel saved.");
+  assert.equal(calls[1][1].flags, MessageFlags.Ephemeral);
+  assert.equal(calls[2][0], "followUp");
+  assert.equal(calls[2][1].flags & MessageFlags.Ephemeral, MessageFlags.Ephemeral);
+  assert.equal(calls[2][1].flags & MessageFlags.IsComponentsV2, MessageFlags.IsComponentsV2);
+  assert.deepEqual(calls[2][1].components, response.components);
+});
+
+test("Creator Boost V2 selector reuses an existing acknowledgement", async () => {
+  const calls = [];
+  const response = { flags: MessageFlags.IsComponentsV2, components: [{ type: "container" }] };
+  const interaction = {
+    deferred: true,
+    deferUpdate: async () => calls.push(["deferUpdate"]),
     followUp: async (payload) => calls.push(["followUp", payload])
   };
 
   await finishCreatorBoostSelection(interaction, response, "Creator Boost reviewer roles saved.");
 
-  assert.equal(calls[0][0], "update");
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0][0], "followUp");
+  assert.equal(calls[0][1].content, "Creator Boost reviewer roles saved.");
   assert.equal(calls[1][0], "followUp");
-  assert.equal(calls[1][1].flags & MessageFlags.Ephemeral, MessageFlags.Ephemeral);
   assert.equal(calls[1][1].flags & MessageFlags.IsComponentsV2, MessageFlags.IsComponentsV2);
 });
