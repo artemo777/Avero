@@ -114,14 +114,14 @@ function ruleMatchPanel(ruleId = "new", currentMatch = "contains") {
     label: MATCH_LABELS[value],
     value,
     description: value === "attachment" ? "Runs when a member uploads a file."
-      : value === "user_mention" ? "Runs when a member mentions the selected person (or anyone if no target is set)."
+      : value === "user_mention" ? "Choose one member; only their mention triggers the rule."
         : value === "bot_mention" ? "Runs when a member mentions Avero."
           : "Checks the message text.",
     default: value === currentMatch
   }));
   return panel(ruleId === "new" ? "Create a rule · 1 of 2" : "Edit rule · 1 of 2",
     "## Choose what starts the response\nPick one trigger. On the next screen, add a phrase or a specific member mention if needed. Example: hello, <@123456789012345678>, or any attachment.",
-    ["**Trigger types**\n• Exact phrase — the whole message must match.\n• Contains text — the phrase can appear anywhere.\n• Starts / ends with — checks the beginning or end.\n• Member mention: enter <@USER_ID> to match one person, or leave blank for any member.\n• Avero mention: runs only when Avero is mentioned.\n• Attachment: runs when a file is uploaded."],
+    ["**Trigger types**\n• Exact phrase — the whole message must match.\n• Contains text — the phrase can appear anywhere.\n• Starts / ends with — checks the beginning or end.\n• Member mention: select one member. Mentions of others are ignored.\n• Avero mention: runs only when Avero is mentioned.\n• Attachment: runs when a file is uploaded."],
     [{ customId: PREFIX + "cancel", label: "Back to autoresponder", style: ButtonStyle.Secondary }],
     [selectMenu(PREFIX + "rule-match|" + ruleId, "Step 1 · Choose a trigger", options)]
   );
