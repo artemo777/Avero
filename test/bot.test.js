@@ -45,7 +45,9 @@ test("command map validates and registers the ping command", () => {
   assert.equal(map.get("ping"), pingCommand);
   assert.deepEqual(getCommandDefinitions([pingCommand]), [{
     name: "ping",
-    description: "Check Avero's response and gateway latency."
+    description: "Check Avero's response and gateway latency.",
+    integration_types: [0],
+    contexts: [0]
   }]);
 });
 
@@ -812,4 +814,14 @@ test("profile command blocks bio and banner edits while currency is paused but l
     content: "Currency is paused by this server's admins. Profile customization is unavailable right now.",
     flags: MessageFlags.Ephemeral
   });
+});
+
+
+test("all registered Avero commands are restricted to guild contexts", () => {
+  const definitions = getCommandDefinitions(commands);
+  assert.ok(definitions.length > 0);
+  for (const definition of definitions) {
+    assert.deepEqual(definition.integration_types, [0], "/" + definition.name + " installation");
+    assert.deepEqual(definition.contexts, [0], "/" + definition.name + " context");
+  }
 });
