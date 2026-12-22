@@ -23,9 +23,9 @@ test("case-sensitive matching respects capitalization", () => {
 });
 test("supports attachment and targeted mention triggers", () => {
   assert.equal(matchesAutoResponseRule(rule({ matchType: "attachment" }), message("", { attachments: { size: 1 } })), true);
-  const mentions = { users: { size: 1, has: (id) => id === "target-user" } };
-  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "target-user" }), message("", { mentions })), true);
-  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "another-user" }), message("", { mentions })), false);
+  const mentions = { users: { size: 1, has: (id) => id === "12345678901234567" } };
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "12345678901234567" }), message("", { mentions })), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "22345678901234567" }), message("", { mentions })), false);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "" }), message("", { mentions })), false);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "bot_mention" }), message("", { mentions: { users: { size: 1, has: (id) => id === "bot" } } }), "bot"), true);
 });
