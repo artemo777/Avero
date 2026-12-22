@@ -418,7 +418,7 @@ export async function handleAutoresponderPanelSelect(i, prisma) {
   }
   const parts = i.customId.slice(PREFIX.length).split("|");
   const kind = parts[0];
-  const selected = i.values?.[0];
+  const selected = i.isUserSelectMenu?.() ? i.users?.first()?.id : i.values?.[0];
   if (kind === "rule-match") {
     const ruleId = parts[1] ?? "new";
     if (!MATCHES.includes(selected)) throw new TypeError("Choose a valid trigger type.");
