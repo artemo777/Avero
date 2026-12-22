@@ -7,7 +7,7 @@ import { MessageFlags } from "discord.js";
  * or out of a V2 message in the same edit.
  */
 export async function acknowledgeComponentUpdate(interaction) {
-  if (!interaction && typeof interaction.deferUpdate !== "function") {
+  if (!interaction || typeof interaction.deferUpdate !== "function") {
     throw new TypeError("A Discord component interaction is required.");
   }
   await interaction.deferUpdate();
