@@ -174,6 +174,6 @@ test("member mention trigger can target one exact user ID or Discord mention", (
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "<@111111111111111111>" }), msg), true);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "<@!111111111111111111>" }), msg), true);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "333333333333333333" }), msg), false);
-  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "" }), msg), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "" }), msg), false);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention" }), message("no ping")), false);
 });
