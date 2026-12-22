@@ -164,3 +164,13 @@ test("autoresponder upload validation enforces the 8 MB limit and supported medi
     contentType: "video/mp4"
   }), { mimeType: "video/mp4", extension: ".mp4" });
 });
+
+test("member mention trigger can target one exact user ID or Discord mention", () => {
+  const mentions = { size: 2, has: (id) => ["111111111111111111", "222222222222222222"].includes(id) };
+  const msg = message("", { mentions: { users: mentions } });
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "<@111111111111111111>" }), msg), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "<@!111111111111111111>" }), msg), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "333333333333333333" }), msg), false);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "" }), msg), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention" }), message("no ping")), false);
+});
