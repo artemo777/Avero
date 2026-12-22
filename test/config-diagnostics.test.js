@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
-import { buildConfigPanel, buildDiagnosticsPanel, finishCreatorBoostSelection, getCreatorBoostChannelPermissionError } from "../src/bot/commands/config.js";
+import { buildConfigPanel, buildDiagnosticsPanel, finishCreatorBoostSelection, getCreatorBoostChannelPermissionError, getLiveLeaderboardChannelPermissionError, selectedConfigUserId } from "../src/bot/commands/config.js";
 
 test("diagnostics panel reports autoresponder health without progression systems", async () => {
   const prisma = { autoResponseRule: { count: async () => 4 } };
@@ -104,4 +104,30 @@ test("Creator Boost permission diagnostics fail safely when effective permission
   const error = getCreatorBoostChannelPermissionError({ name: "staff-apps", permissionsFor: () => null }, {});
   assert.match(error, /View Channel, Send Messages, Embed Links/);
   assert.match(error, /#staff-apps/);
+});
+
+
+test("live leaderboard channel diagnostics report only effective missing permissions", () => {
+  const permissions = new Set([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]);
+  const channel = { name: "activity-board", permissionsFor: () => ({ has: (flag) => permissions.has(flag) }) };
+  const error = getLiveLeaderboardChannelPermissionError(channel, { id: "bot" });
+  assert.match(error, /Read Message History/);
+  assert.match(error, /#activity-board/);
+  assert.doesNotMatch(error, /View Channel, Send Messages/);
+});
+
+test("live leaderboard channel diagnostics pass when all effective permissions are granted", () => {
+  const permissions = new Set([
+    PermissionFlagsBits.ViewChannel,
+    PermissionFlagsBits.SendMessages,
+    PermissionFlagsBits.ReadMessageHistory
+  ]);
+  const channel = { permissionsFor: () => ({ has: (flag) => permissions.has(flag) }) };
+  assert.equal(getLiveLeaderboardChannelPermissionError(channel, { id: "bot" }), null);
+});
+
+test("user select interactions resolve the selected user from the users collection", () => {
+  assert.equal(selectedConfigUserId({ users: { first: () => ({ id: "12345678901234567" }) } }), "12345678901234567");
+  assert.equal(selectedConfigUserId({ values: ["22345678901234567"] }), "22345678901234567");
+  assert.equal(selectedConfigUserId({ users: { first: () => undefined }, values: [] }), null);
 });
