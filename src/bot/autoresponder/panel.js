@@ -170,7 +170,7 @@ function ruleModal(ruleId, matchType, responseType, rule = null, mentionTarget =
       label("Rule name", "Internal label to help you recognize this rule. Example: Welcome message.", text("name", 1, 50, true, rule?.name ?? "")),
       label("Trigger phrase", ["exact", "contains", "starts_with", "ends_with"].includes(matchType)
         ? "Type the words to watch for. Example: hello or need help."
-        : matchType === "user_mention" ? "Optional: paste <@123456789012345678> to match only that person. Leave blank for any member mention." : matchType === "bot_mention" ? "No value needed. Runs only when someone mentions Avero." : "No value needed. Runs when a member uploads an attachment.",
+        : matchType === "user_mention" ? "The member you selected above. Avero ignores mentions of everyone else." : matchType === "bot_mention" ? "No value needed. Runs only when someone mentions Avero." : "No value needed. Runs when a member uploads an attachment.",
         text("trigger", 1, 200, false, rule?.trigger ?? "")),
       label(contentLabel, contentDescription, text("response", 2, 1800, false, decoded.content)),
       label("Image / GIF / video (optional)", "Attach media to include it with the response. Example: a welcome GIF. Max 8 MB.",
