@@ -61,36 +61,76 @@ async function addActivity(prisma, guildId, userId, field, amount, now = Date.no
   }
 }
 
-async function settleVoiceSession(prisma, session, now = Date.now()) {
-  if (settlingSessions.has(session.id)) return;
-  settlingSessions.add(session.id);
+async function serializeVoiceTasks(keys, task) {
+  const uniqueKeys = [...new Set(keys)];
+  const previous = uniqueKeys.map((key) => voiceQueues.get(key) ?? Promise.resolve());
+  const next = Promise.all(previous.map((entry) => entry.catch(() => {}))).then(task);
+  for (const key of uniqueKeys) voiceQueues.set(key, next);
   try {
-  const last = new Date(session.lastSettledAt).getTime();
-  const elapsed = Math.max(0, Math.floor((now - last) / 1000));
-  if (!elapsed) return;
-  // Split a long session at daily/weekly UTC period boundaries so time is never
-  // assigned to the wrong period when the bot was paused or a timer was delayed.
-  await prisma.$transaction(async (tx) => {
-    let cursor = last;
-    while (cursor < now) {
-      const day = getLivePeriod(cursor, "daily");
-      const week = getLivePeriod(cursor, "weekly");
-      const boundary = Math.min(day.end.getTime(), week.end.getTime(), now);
-      const seconds = Math.max(0, Math.floor((boundary - cursor) / 1000));
-      if (seconds) {
-        await incrementStat(tx, session.guildId, session.userId, "daily", day.key, "voiceSeconds", seconds);
-        await incrementStat(tx, session.guildId, session.userId, "weekly", week.key, "voiceSeconds", seconds);
-      }
-      cursor = boundary;
-    }
-    await tx.activityVoiceSession.update({
-      where: { id: session.id },
-      data: { lastSettledAt: new Date(now) }
-    });
-  }, { maxWait: 10000, timeout: 20000 });
+    return await next;
   } finally {
-    settlingSessions.delete(session.id);
+    for (const key of uniqueKeys) {
+      if (voiceQueues.get(key) === next) voiceQueues.delete(key);
+    }
   }
+}
+
+export async function settleVoiceSessionsBatch(prisma, sessions, now = Date.now()) {
+  const eligible = sessions.filter((session) => !settlingSessions.has(session.id));
+  if (!eligible.length) return 0;
+  for (const session of eligible) settlingSessions.add(session.id);
+  try {
+    await prisma.$transaction(async (tx) => {
+      for (const session of eligible) {
+        const last = new Date(session.lastSettledAt).getTime();
+        if (!Number.isFinite(last) || last >= now) continue;
+        // Split each session at UTC period boundaries before aggregating writes.
+        let cursor = last;
+        while (cursor < now) {
+          const day = getLivePeriod(cursor, "daily");
+          const week = getLivePeriod(cursor, "weekly");
+          const boundary = Math.min(day.end.getTime(), week.end.getTime(), now);
+          const seconds = Math.max(0, Math.floor((boundary - cursor) / 1000));
+          if (seconds) {
+            await incrementStat(tx, session.guildId, session.userId, "daily", day.key, "voiceSeconds", seconds);
+            await incrementStat(tx, session.guildId, session.userId, "weekly", week.key, "voiceSeconds", seconds);
+          }
+          cursor = boundary;
+        }
+        await tx.activityVoiceSession.update({
+          where: { id: session.id },
+          data: { lastSettledAt: new Date(now) }
+        });
+      }
+    }, { maxWait: 10000, timeout: 60000 });
+    return eligible.length;
+  } finally {
+    for (const session of eligible) settlingSessions.delete(session.id);
+  }
+}
+
+async function settleVoiceSession(prisma, session, now = Date.now()) {
+  const key = session.guildId + ":" + session.userId;
+  return serializeVoiceTasks([key], async () => {
+    const current = await prisma.activityVoiceSession.findUnique({
+      where: { guildId_userId: { guildId: session.guildId, userId: session.userId } }
+    });
+    if (current) await settleVoiceSessionsBatch(prisma, [current], now);
+  });
+}
+
+async function settleVoiceSessionChunk(prisma, sessions, now = Date.now()) {
+  const keys = sessions.map((session) => session.guildId + ":" + session.userId);
+  return serializeVoiceTasks(keys, async () => {
+    const current = [];
+    for (const session of sessions) {
+      const row = await prisma.activityVoiceSession.findUnique({
+        where: { guildId_userId: { guildId: session.guildId, userId: session.userId } }
+      });
+      if (row) current.push(row);
+    }
+    return settleVoiceSessionsBatch(prisma, current, now);
+  });
 }
 
 export async function recordLiveMessage(message, prisma) {
@@ -345,13 +385,10 @@ export async function startLiveLeaderboards(client, prisma, logger = console) {
     try {
       const sessions = await prisma.activityVoiceSession.findMany();
       const now = Date.now();
-      for (const session of sessions) {
-        await serializeVoiceTask(session.guildId + ":" + session.userId, async () => {
-          const current = await prisma.activityVoiceSession.findUnique({
-            where: { guildId_userId: { guildId: session.guildId, userId: session.userId } }
-          });
-          if (current) await settleVoiceSession(prisma, current, now);
-        });
+      // Batch active voice sessions to avoid one SQLite write transaction per
+      // member every refresh cycle. Chunks bound transaction size and lock time.
+      for (let index = 0; index < sessions.length; index += 100) {
+        await settleVoiceSessionChunk(prisma, sessions.slice(index, index + 100), now);
       }
       const settings = await prisma.activityBoardSetting.findMany();
       for (const setting of settings) {
@@ -397,13 +434,8 @@ export async function startLiveLeaderboards(client, prisma, logger = console) {
     clearInterval(timer);
     const sessions = await prisma.activityVoiceSession.findMany();
     const now = Date.now();
-    for (const session of sessions) {
-      await serializeVoiceTask(session.guildId + ":" + session.userId, async () => {
-        const current = await prisma.activityVoiceSession.findUnique({
-          where: { guildId_userId: { guildId: session.guildId, userId: session.userId } }
-        });
-        if (current) await settleVoiceSession(prisma, current, now);
-      });
+    for (let index = 0; index < sessions.length; index += 100) {
+      await settleVoiceSessionChunk(prisma, sessions.slice(index, index + 100), now);
     }
   };
 }
