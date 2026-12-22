@@ -60,3 +60,22 @@ test("role picker starts as a Components V2 panel before its selection is edited
   assert.equal(rows.length, 1);
   assert.equal(rows[0].components[0].custom_id, "avero-config-select|permissions-role");
 });
+
+
+test("stale role selections return a Components V2 notice instead of legacy fields", async () => {
+  let payload;
+  const handled = await handleCommandPermissionsButton({
+    customId: "avero-config|permissions-remove|22345678901234567",
+    guildId: "12345678901234567",
+    deferred: true,
+    memberPermissions: { has: (permission) => permission === "Administrator" },
+    guild: { roles: { fetch: async () => null } },
+    editReply: async (value) => { payload = value; }
+  }, {});
+
+  assert.equal(handled, true);
+  assert.ok((payload.flags & 32768) !== 0);
+  assert.equal(Object.hasOwn(payload, "content"), false);
+  assert.equal(Object.hasOwn(payload, "embeds"), false);
+  assert.equal(payload.components?.[0]?.toJSON?.().type, 17);
+});
