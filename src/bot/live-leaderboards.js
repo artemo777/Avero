@@ -514,16 +514,32 @@ export async function startLiveLeaderboards(client, prisma, logger = console) {
     try {
       // Do not credit time while the process was offline. Rebuild only currently
       // connected eligible members, starting their new session at this boot.
-      await prisma.activityVoiceSession.deleteMany();
+      await withSqliteWriteRetry(() => prisma.activityVoiceSession.deleteMany());
       const now = new Date();
+      const recovered = [];
       for (const guild of client.guilds.cache.values()) {
         for (const state of guild.voiceStates.cache.values()) {
           if (!isEligibleVoiceState(state)) continue;
-          await prisma.activityVoiceSession.create({
-            data: { id: guild.id + ":" + state.id, guildId: guild.id, userId: state.id, channelId: state.channelId, lastSettledAt: now }
+          recovered.push({
+            id: guild.id + ":" + state.id,
+            guildId: guild.id,
+            userId: state.id,
+            channelId: state.channelId,
+            lastSettledAt: now
           });
         }
       }
+
+      // One bulk insert per bounded chunk avoids thousands of startup writes
+      // competing with other SQLite activity as the bot reconnects.
+      for (let index = 0; index < recovered.length; index += 500) {
+        const batch = recovered.slice(index, index + 500);
+        await withSqliteWriteRetry(() => prisma.activityVoiceSession.createMany({
+          data: batch,
+          skipDuplicates: true
+        }));
+      }
+      logger.info?.("[Live leaderboard] Recovered active voice sessions:", recovered.length);
     } catch (error) { logger.error?.("[Live leaderboard] Voice session recovery failed:", error); }
   };
   // Complete recovery before registering live events so a late startup cleanup
