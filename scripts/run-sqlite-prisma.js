@@ -16,7 +16,10 @@ if (command !== "generate" && !databaseUrl?.startsWith("file:")) {
   process.exit(1);
 }
 const result = spawnSync("npx", ["prisma", ...prismaCommands[command]], {
-  env: { ...process.env, ...(databaseUrl ? { DATABASE_URL: databaseUrl } : {}) },
+  env: {
+    ...process.env,
+    DATABASE_URL: databaseUrl || (command === "generate" ? "file:./.prisma-generate.sqlite" : process.env.DATABASE_URL)
+  },
   stdio: "inherit"
 });
 if (result.error) throw result.error;
