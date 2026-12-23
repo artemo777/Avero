@@ -36,5 +36,8 @@
   },
   "devDependencies": {
     "prisma": "7.10.1"
+  },
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true
   }
 }
