@@ -1,11 +1,14 @@
 generator client {
-  provider = "prisma-client-js"
-  output   = "../generated/sqlite-client"
+  provider               = "prisma-client"
+  output                 = "../generated/sqlite-client"
+  runtime                = "nodejs"
+  moduleFormat           = "esm"
+  generatedFileExtension = "ts"
+  importFileExtension    = "ts"
 }
 
 datasource db {
   provider = "sqlite"
-  url      = env("DATABASE_URL")
 }
 
 /// Member-owned records use the reserved "__avero_global__" guildId scope.
