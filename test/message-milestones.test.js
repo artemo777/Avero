@@ -30,18 +30,16 @@ function createMessage({ bot = false, webhookId = null, failFirstSend = false } 
 
 function fakePrisma({ count, config = null }) {
   let award = null;
+  let transactions = 0;
   const prisma = {
-    $transaction: async (callback) => callback({
-      memberMessageCounter: { upsert: async () => ({ count }) },
-      autoResponseMilestone: { findUnique: async () => config },
-      memberMessageMilestoneAward: {
-        createMany: async ({ data }) => {
-          if (!award) award = { id: "award-1", ...data[0], status: "pending", attempts: 0 };
-          return { count: 1 };
-        }
-      }
-    }),
+    $transaction: async () => { transactions += 1; throw new Error("Milestone hot path must not use an interactive transaction."); },
+    memberMessageCounter: { upsert: async () => ({ count }) },
+    autoResponseMilestone: { findUnique: async () => config },
     memberMessageMilestoneAward: {
+      createMany: async ({ data }) => {
+        if (!award) award = { id: "award-1", ...data[0], status: "pending", attempts: 0 };
+        return { count: 1 };
+      },
       findMany: async () => award?.status === "pending" ? [award] : [],
       updateMany: async ({ data }) => {
         if (!award || award.status === "sent" || award.status === "sending") return { count: 0 };
@@ -54,7 +52,7 @@ function fakePrisma({ count, config = null }) {
       }
     }
   };
-  return { prisma, getAward: () => award };
+  return { prisma, getAward: () => award, getTransactions: () => transactions };
 }
 
 test("accepts only 5,000-message increments through 100,000", () => {
@@ -107,12 +105,12 @@ test("does not create an award between thresholds or for disabled milestones", a
 
 test("ignores bots and webhook messages without incrementing counters", async () => {
   const bot = createMessage({ bot: true });
-  let transactions = 0;
-  const prisma = { $transaction: async () => { transactions += 1; } };
+  let writes = 0;
+  const prisma = { memberMessageCounter: { upsert: async () => { writes += 1; } } };
   assert.equal(await handleMemberMessageMilestone(bot.message, prisma), null);
   const webhook = createMessage({ webhookId: "90000000000000001" });
   assert.equal(await handleMemberMessageMilestone(webhook.message, prisma), null);
-  assert.equal(transactions, 0);
+  assert.equal(writes, 0);
 });
 
 test("keeps failed announcements pending and retries them on the member's next message", async () => {
