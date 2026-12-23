@@ -6,8 +6,10 @@ const generatedClients = [
   "generated/sqlite-client"
 ];
 
-const runtimeImportPattern =
-  /(@prisma\\/client\\/runtime\\/query_compiler_(?:fast|small)_bg\\.(?:cockroachdb|mysql|postgresql|sqlite|sqlserver)(?:\\.wasm-base64)?)\\.mjs/g;
+const runtimeImportPattern = new RegExp(
+  '(@prisma/client/runtime/query_compiler_(?:fast|small)_bg\\.(?:cockroachdb|mysql|postgresql|sqlite|sqlserver)(?:\\.wasm-base64)?)\\.mjs',
+  "g"
+);
 
 let patchedImports = 0;
 let inspectedClients = 0;
@@ -30,7 +32,7 @@ for (const clientDirectory of generatedClients) {
 
   // Fail generation if Prisma changes its generated runtime imports unexpectedly.
   const remainingMjsImports = patched.match(
-    /@prisma\\/client\\/runtime\\/query_compiler_[^"'\x60]+\\.mjs/g
+    new RegExp('@prisma/client/runtime/query_compiler_[^"\\']+\\.mjs', "g")
   );
   if (remainingMjsImports?.length) {
     throw new Error(
