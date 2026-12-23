@@ -80,8 +80,8 @@ export async function settleVoiceSessionsBatch(prisma, sessions, now = Date.now(
   if (!eligible.length) return 0;
   for (const session of eligible) settlingSessions.add(session.id);
   try {
-    let settled = 0;
-    await withSqliteWriteRetry(() => prisma.$transaction(async (tx) => {
+    return await withSqliteWriteRetry(() => prisma.$transaction(async (tx) => {
+      let settled = 0;
       for (const session of eligible) {
         const last = new Date(session.lastSettledAt).getTime();
         if (!Number.isFinite(last) || last >= now) continue;
@@ -110,8 +110,8 @@ export async function settleVoiceSessionsBatch(prisma, sessions, now = Date.now(
         }
         settled += 1;
       }
+      return settled;
     }, { maxWait: 10000, timeout: 60000 }));
-    return settled;
   } finally {
     for (const session of eligible) settlingSessions.delete(session.id);
   }
