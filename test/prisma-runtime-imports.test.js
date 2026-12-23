@@ -10,12 +10,12 @@ test("generated Prisma clients reference shipped ESM runtime files", async () =>
     const source = await readFile(classFile, "utf8");
     assert.doesNotMatch(
       source,
-      new RegExp('@prisma/client/runtime/query_compiler_[^"\\']+\\.mjs'),
-      `${provider} client must not import absent .mjs compiler files`
+      new RegExp("@prisma/client/runtime/query_compiler_[^"]+\\.mjs"),
+      provider + " client must not import absent .mjs compiler files"
     );
-    assert.match(source, new RegExp(`query_compiler_fast_bg\\.${provider}\\.js`));
-    assert.match(source, new RegExp(`query_compiler_fast_bg\\.${provider}\\.wasm-base64\\.js`));
-    await access(join("node_modules", "@prisma", "client", "runtime", `query_compiler_fast_bg.${provider}.js`));
-    await access(join("node_modules", "@prisma", "client", "runtime", `query_compiler_fast_bg.${provider}.wasm-base64.js`));
+    assert.match(source, new RegExp("query_compiler_fast_bg\\." + provider + "\\.js"));
+    assert.match(source, new RegExp("query_compiler_fast_bg\\." + provider + "\\.wasm-base64\\.js"));
+    await access(join("node_modules", "@prisma", "client", "runtime", "query_compiler_fast_bg." + provider + ".js"));
+    await access(join("node_modules", "@prisma", "client", "runtime", "query_compiler_fast_bg." + provider + ".wasm-base64.js"));
   }
 });
