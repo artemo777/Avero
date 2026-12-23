@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { createRequire } from "node:module";
-import { PrismaClient as PostgresPrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaClient as PostgresPrismaClient } from "../../generated/postgres-client/client.ts";
+import { PrismaClient as SqlitePrismaClient } from "../../generated/sqlite-client/client.ts";
 
-const require = createRequire(import.meta.url);
 let prisma;
 let prismaProvider;
 let loggedDatabaseFingerprint = false;
@@ -19,8 +20,7 @@ export async function configureSqlitePragmas(prisma, logger = console) {
     logger.info?.("[Avero DB] SQLite WAL mode enabled");
   }
 
-  // SQLite PRAGMA assignments can return result rows. Prisma's executeRaw
-  // rejects statements that produce rows, so use queryRaw and consume them.
+  // SQLite PRAGMA assignments return rows with the better-sqlite3 adapter.
   await prisma.$queryRawUnsafe("PRAGMA busy_timeout = " + SQLITE_BUSY_TIMEOUT_MS);
   await prisma.$queryRawUnsafe("PRAGMA synchronous = NORMAL");
 }
@@ -85,15 +85,13 @@ export function getPrismaClient(env = process.env) {
 
   if (!prisma) {
     if (provider === "sqlite") {
-      let SqlitePrismaClient;
-      try {
-        ({ PrismaClient: SqlitePrismaClient } = require("../../generated/sqlite-client"));
-      } catch {
-        throw new Error("The SQLite Prisma client is missing. Run npm run db:generate:sqlite before starting Avero.");
-      }
-      prisma = new SqlitePrismaClient({ datasources: { db: { url: databaseUrl } } });
+      prisma = new SqlitePrismaClient({
+        adapter: new PrismaBetterSqlite3({ url: databaseUrl })
+      });
     } else {
-      prisma = new PostgresPrismaClient({ datasources: { db: { url: databaseUrl } } });
+      prisma = new PostgresPrismaClient({
+        adapter: new PrismaPg({ connectionString: databaseUrl })
+      });
     }
     prismaProvider = provider;
 
