@@ -10,7 +10,7 @@ test("generated Prisma clients reference shipped ESM runtime files", async () =>
     const source = await readFile(classFile, "utf8");
     assert.doesNotMatch(
       source,
-      new RegExp("@prisma/client/runtime/query_compiler_[^"]+\\.mjs"),
+      new RegExp('@prisma/client/runtime/query_compiler_[^"]+\\.mjs'),
       provider + " client must not import absent .mjs compiler files"
     );
     assert.match(source, new RegExp("query_compiler_fast_bg\\." + provider + "\\.js"));
