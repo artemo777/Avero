@@ -2,8 +2,10 @@ import { mkdir, open, stat } from "node:fs/promises";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { spawnSync } from "node:child_process";
-import { PrismaClient as PostgresClient } from "@prisma/client";
-import { PrismaClient as SqliteClient } from "../generated/sqlite-client/index.js";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaClient as PostgresClient } from "../generated/postgres-client/client.ts";
+import { PrismaClient as SqliteClient } from "../generated/sqlite-client/client.ts";
 
 const MODELS = [
   "memberProfile",
@@ -110,7 +112,7 @@ async function main() {
   // Initialize tables only in the newly reserved SQLite destination. Override
   // DATABASE_URL for this child process so the PostgreSQL source URL is never used.
   const schemaPush = spawnSync("npx", [
-    "prisma", "db", "push", "--schema", "prisma/schema.sqlite.prisma", "--skip-generate"
+    "prisma", "db", "push", "--schema", "prisma/schema.sqlite.prisma"
   ], {
     env: { ...process.env, DATABASE_URL: targetUrl },
     stdio: "inherit"
@@ -120,8 +122,8 @@ async function main() {
     throw new Error("SQLite schema initialization failed; the reserved destination was left untouched for inspection.");
   }
 
-  const source = new PostgresClient({ datasources: { db: { url: sourceUrl } } });
-  const destination = new SqliteClient({ datasources: { db: { url: targetUrl } } });
+  const source = new PostgresClient({ adapter: new PrismaPg({ connectionString: sourceUrl }) });
+  const destination = new SqliteClient({ adapter: new PrismaBetterSqlite3({ url: targetUrl }) });
   const report = {};
 
   try {

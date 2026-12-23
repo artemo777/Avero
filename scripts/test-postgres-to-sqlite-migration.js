@@ -4,15 +4,17 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { PrismaClient as PostgresClient } from "@prisma/client";
-import { PrismaClient as SqliteClient } from "../generated/sqlite-client/index.js";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaClient as PostgresClient } from "../generated/postgres-client/client.ts";
+import { PrismaClient as SqliteClient } from "../generated/sqlite-client/client.ts";
 
 const sourceUrl = process.env.DATABASE_URL?.trim();
 if (!sourceUrl?.startsWith("postgres")) throw new Error("CI migration test requires a disposable PostgreSQL DATABASE_URL.");
 
 const tempDir = await mkdtemp(path.join(os.tmpdir(), "avero-sqlite-migration-"));
 const sqliteUrl = "file:" + path.join(tempDir, "avero.sqlite");
-const postgres = new PostgresClient({ datasources: { db: { url: sourceUrl } } });
+const postgres = new PostgresClient({ adapter: new PrismaPg({ connectionString: sourceUrl }) });
 let sqlite;
 
 try {
@@ -73,7 +75,7 @@ try {
   if (copy.error) throw copy.error;
   assert.equal(copy.status, 0, "PostgreSQL-to-SQLite copy utility must succeed");
 
-  sqlite = new SqliteClient({ datasources: { db: { url: sqliteUrl } } });
+  sqlite = new SqliteClient({ adapter: new PrismaBetterSqlite3({ url: sqliteUrl }) });
   await sqlite.$connect();
 
   const [copiedProfile, copiedAccount, copiedTransaction, copiedReaction, copiedRule, copiedSession, copiedBoardSetting, copiedActivityStat, copiedMessageReceipt, copiedVoiceSession, copiedRewardClaim] = await Promise.all([
