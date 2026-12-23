@@ -80,10 +80,21 @@ export async function settleVoiceSessionsBatch(prisma, sessions, now = Date.now(
   if (!eligible.length) return 0;
   for (const session of eligible) settlingSessions.add(session.id);
   try {
-    await prisma.$transaction(async (tx) => {
+    let settled = 0;
+    await withSqliteWriteRetry(() => prisma.$transaction(async (tx) => {
       for (const session of eligible) {
         const last = new Date(session.lastSettledAt).getTime();
         if (!Number.isFinite(last) || last >= now) continue;
+
+        // Advance the session cursor conditionally before adding stats. The
+        // transaction makes both changes atomic, and the compare-and-set makes
+        // a retry safe even if a commit succeeded but its response timed out.
+        const claimed = await tx.activityVoiceSession.updateMany({
+          where: { id: session.id, lastSettledAt: session.lastSettledAt },
+          data: { lastSettledAt: new Date(now) }
+        });
+        if (claimed.count !== 1) continue;
+
         // Split each session at UTC period boundaries before aggregating writes.
         let cursor = last;
         while (cursor < now) {
@@ -97,13 +108,10 @@ export async function settleVoiceSessionsBatch(prisma, sessions, now = Date.now(
           }
           cursor = boundary;
         }
-        await tx.activityVoiceSession.update({
-          where: { id: session.id },
-          data: { lastSettledAt: new Date(now) }
-        });
+        settled += 1;
       }
-    }, { maxWait: 10000, timeout: 60000 });
-    return eligible.length;
+    }, { maxWait: 10000, timeout: 60000 }));
+    return settled;
   } finally {
     for (const session of eligible) settlingSessions.delete(session.id);
   }
@@ -137,6 +145,18 @@ function isTransientSqliteWriteError(error) {
   return ["P1008", "P2024", "P2034", "P2002", "LIVE_BATCH_CONFLICT"].includes(code) ||
     message.includes("database is locked") || message.includes("sqlite_busy") ||
     message.includes("socket timeout") || message.includes("timed out");
+}
+
+export async function withSqliteWriteRetry(task, { attempts = 4, baseDelayMs = 50 } = {}) {
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await task();
+    } catch (error) {
+      if (!isTransientSqliteWriteError(error) || attempt === attempts - 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, baseDelayMs * (2 ** attempt)));
+    }
+  }
+  return undefined;
 }
 
 export async function recordLiveMessagesBatch(messages, prisma) {
@@ -266,20 +286,17 @@ export async function handleLiveVoiceState(oldState, newState, prisma) {
     if (existing) await settleVoiceSessionsBatch(prisma, [existing], now.getTime());
 
     if (!nextEligible) {
-      if (existing) await prisma.activityVoiceSession.delete({ where: { id: existing.id } });
+      if (existing) {
+        await withSqliteWriteRetry(() => prisma.activityVoiceSession.deleteMany({ where: { id: existing.id } }));
+      }
       return;
     }
 
-    if (existing) {
-      await prisma.activityVoiceSession.update({
-        where: { id: existing.id },
-        data: { channelId: newState.channelId, lastSettledAt: now }
-      });
-    } else {
-      await prisma.activityVoiceSession.create({
-        data: { id: guildId + ":" + userId, guildId, userId, channelId: newState.channelId, lastSettledAt: now }
-      });
-    }
+    await withSqliteWriteRetry(() => prisma.activityVoiceSession.upsert({
+      where: { guildId_userId: { guildId, userId } },
+      create: { id: guildId + ":" + userId, guildId, userId, channelId: newState.channelId, lastSettledAt: now },
+      update: { channelId: newState.channelId, lastSettledAt: now }
+    }));
   });
 }
 
