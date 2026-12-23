@@ -5,11 +5,12 @@ import { join } from "node:path";
 
 test("generated Prisma clients reference shipped ESM runtime files", async () => {
   for (const provider of ["postgresql", "sqlite"]) {
-    const classFile = join("generated", provider === "postgresql" ? "postgres-client" : "sqlite-client", "internal", "class.ts");
+    const clientDirectory = provider === "postgresql" ? "postgres-client" : "sqlite-client";
+    const classFile = join("generated", clientDirectory, "internal", "class.ts");
     const source = await readFile(classFile, "utf8");
     assert.doesNotMatch(
       source,
-      /@prisma\\/client\\/runtime\\/query_compiler_[^"'\x60]+\\.mjs/,
+      new RegExp('@prisma/client/runtime/query_compiler_[^"\\']+\\.mjs'),
       `${provider} client must not import absent .mjs compiler files`
     );
     assert.match(source, new RegExp(`query_compiler_fast_bg\\.${provider}\\.js`));
