@@ -1,7 +1,8 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../generated/postgres-client/client.ts";
 import {
   awardGameReward, claimDailyContract, claimDailyReward, purchaseCurrencyItem, submitDailyVaultAttempt
 } from "../src/db/currency-repository.js";
@@ -15,7 +16,7 @@ import { getMemberTitles, unlockMemberTitle } from "../src/db/title-repository.j
 const testDatabaseUrl = process.env.CURRENCY_TEST_DATABASE_URL?.trim();
 const enabled = Boolean(testDatabaseUrl);
 const prisma = enabled
-  ? new PrismaClient({ datasources: { db: { url: testDatabaseUrl } } })
+  ? new PrismaClient({ adapter: new PrismaPg({ connectionString: testDatabaseUrl }) })
   : null;
 
 after(async () => {
