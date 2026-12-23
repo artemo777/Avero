@@ -75,6 +75,19 @@ test("renders user, server, channel and milestone placeholders with a user menti
   );
 });
 
+test("increments message counters without opening an interactive SQLite transaction", async () => {
+  const { message } = createMessage();
+  const ordinary = fakePrisma({ count: 42 });
+  await handleMemberMessageMilestone(message, ordinary.prisma);
+  assert.equal(ordinary.getTransactions(), 0);
+
+  const threshold = fakePrisma({ count: 5000, config: {
+    enabled: false, responseContent: "unused"
+  }});
+  await handleMemberMessageMilestone(message, threshold.prisma);
+  assert.equal(threshold.getTransactions(), 0);
+});
+
 test("creates and delivers a milestone once at the configured count", async () => {
   const { message, sent } = createMessage();
   const state = fakePrisma({ count: 5000, config: {
