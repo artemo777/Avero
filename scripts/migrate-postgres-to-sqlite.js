@@ -112,7 +112,7 @@ async function main() {
   // Initialize tables only in the newly reserved SQLite destination. Override
   // DATABASE_URL for this child process so the PostgreSQL source URL is never used.
   const schemaPush = spawnSync("npx", [
-    "prisma", "db", "push", "--schema", "prisma/schema.sqlite.prisma", "--skip-generate"
+    "prisma", "db", "push", "--schema", "prisma/schema.sqlite.prisma"
   ], {
     env: { ...process.env, DATABASE_URL: targetUrl },
     stdio: "inherit"
