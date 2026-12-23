@@ -3,6 +3,7 @@ import { PermissionFlagsBits } from "discord.js";
 export const MESSAGE_MILESTONE_STEP = 5000;
 export const MESSAGE_MILESTONE_MAX = 100000;
 const PENDING_RETRY_LIMIT = 5;
+const PENDING_RETRY_EVERY_MESSAGES = 250;
 const CLAIM_LEASE_MS = 2 * 60 * 1000;
 
 export function isValidMessageMilestone(value) {
@@ -119,7 +120,8 @@ export async function handleMemberMessageMilestone(message, prisma) {
 
   // Only inspect retry candidates at milestone boundaries. A full pending-queue
   // scan on every chat message adds needless read pressure to the hot path.
-  const pending = isValidMessageMilestone(counter.count) ? await prisma.memberMessageMilestoneAward.findMany({
+  const shouldRetryPending = isValidMessageMilestone(counter.count) || counter.count % PENDING_RETRY_EVERY_MESSAGES === 0;
+  const pending = shouldRetryPending ? await prisma.memberMessageMilestoneAward.findMany({
     where: {
       guildId: message.guildId,
       userId: message.author.id,
