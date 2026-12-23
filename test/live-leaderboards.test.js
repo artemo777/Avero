@@ -170,7 +170,11 @@ test("startup voice recovery deletes stale sessions and bulk-inserts bounded bat
   const prisma = {
     activityVoiceSession: {
       async deleteMany() { deleted += 1; return { count: 0 }; },
-      async createMany(args) { batches.push(args.data); return { count: args.data.length }; }
+      async createMany(args) {
+        assert.equal(Object.hasOwn(args, "skipDuplicates"), false);
+        batches.push(args.data);
+        return { count: args.data.length };
+      }
     }
   };
   assert.equal(await recoverLiveVoiceSessions(prisma, guilds, { info() {} }), 501);

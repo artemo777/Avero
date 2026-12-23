@@ -503,8 +503,7 @@ export async function recoverLiveVoiceSessions(prisma, guilds, logger = console)
   for (let index = 0; index < recovered.length; index += 500) {
     const batch = recovered.slice(index, index + 500);
     await withSqliteWriteRetry(() => prisma.activityVoiceSession.createMany({
-      data: batch,
-      skipDuplicates: true
+      data: batch
     }));
   }
   logger.info?.("[Live leaderboard] Recovered active voice sessions:", recovered.length);
