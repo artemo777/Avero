@@ -1,5 +1,10 @@
 node_modules/
 
+# Prisma 7 clients are generated per database provider during install/build.
+generated/postgres-client/
+generated/sqlite-client/
+
+
 # Local SQLite databases and migration data must never be committed.
 data/
 *.sqlite
