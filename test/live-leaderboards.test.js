@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getLivePeriod, recordLiveMessage, recordLiveMessagesBatch } from "../src/bot/live-leaderboards.js";
+import {
+  getLivePeriod, recordLiveMessage, recordLiveMessagesBatch, recoverLiveVoiceSessions
+} from "../src/bot/live-leaderboards.js";
 
 test("daily live leaderboard periods roll every 24 hours from UTC epoch", () => {
   const start = Date.UTC(2026, 11, 14);
@@ -149,4 +151,30 @@ test("voice settlement retries safely when a committed transaction response time
   assert.equal(attempts, 2);
   assert.equal(stats.length, 2);
   assert.equal(storedCursor.getTime(), now);
+});
+
+
+test("startup voice recovery deletes stale sessions and bulk-inserts bounded batches", async () => {
+  const batches = [];
+  let deleted = 0;
+  const states = Array.from({ length: 501 }, (_, index) => ({
+    id: "user-" + index,
+    channelId: "voice-" + (index % 3),
+    member: { user: { bot: false } },
+    channel: { isVoiceBased: () => true }
+  }));
+  const guilds = [{
+    id: "guild-1",
+    voiceStates: { cache: { values: () => states.values() } }
+  }];
+  const prisma = {
+    activityVoiceSession: {
+      async deleteMany() { deleted += 1; return { count: 0 }; },
+      async createMany(args) { batches.push(args.data); return { count: args.data.length }; }
+    }
+  };
+  assert.equal(await recoverLiveVoiceSessions(prisma, guilds, { info() {} }), 501);
+  assert.equal(deleted, 1);
+  assert.deepEqual(batches.map((batch) => batch.length), [500, 1]);
+  assert.ok(batches.flat().every((row) => row.guildId === "guild-1" && row.lastSettledAt instanceof Date));
 });
