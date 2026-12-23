@@ -143,7 +143,7 @@ let liveMessageQueueWarning = false;
 function isTransientSqliteWriteError(error) {
   const code = String(error?.code ?? "");
   const message = String(error?.message ?? "").toLowerCase();
-  return ["P1008", "P2024", "P2034", "P2002", "LIVE_BATCH_CONFLICT"].includes(code) ||
+  return ["P1008", "P2024", "P2034", "LIVE_BATCH_CONFLICT"].includes(code) ||
     message.includes("database is locked") || message.includes("sqlite_busy") ||
     message.includes("socket timeout") || message.includes("timed out");
 }
