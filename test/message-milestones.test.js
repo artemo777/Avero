@@ -31,16 +31,18 @@ function createMessage({ bot = false, webhookId = null, failFirstSend = false } 
 function fakePrisma({ count, config = null }) {
   let award = null;
   let transactions = 0;
+  let currentCount = count;
+  let retryQueries = 0;
   const prisma = {
     $transaction: async () => { transactions += 1; throw new Error("Milestone hot path must not use an interactive transaction."); },
-    memberMessageCounter: { upsert: async () => ({ count }) },
+    memberMessageCounter: { upsert: async () => ({ count: currentCount++ }) },
     autoResponseMilestone: { findUnique: async () => config },
     memberMessageMilestoneAward: {
       createMany: async ({ data }) => {
         if (!award) award = { id: "award-1", ...data[0], status: "pending", attempts: 0 };
         return { count: 1 };
       },
-      findMany: async () => award?.status === "pending" ? [award] : [],
+      findMany: async () => { retryQueries += 1; return award?.status === "pending" ? [award] : []; },
       updateMany: async ({ data }) => {
         if (!award || award.status === "sent" || award.status === "sending") return { count: 0 };
         Object.assign(award, data);
@@ -52,7 +54,7 @@ function fakePrisma({ count, config = null }) {
       }
     }
   };
-  return { prisma, getAward: () => award, getTransactions: () => transactions };
+  return { prisma, getAward: () => award, getTransactions: () => transactions, getRetryQueries: () => retryQueries };
 }
 
 test("accepts only 5,000-message increments through 100,000", () => {
@@ -101,7 +103,7 @@ test("creates and delivers a milestone once at the configured count", async () =
     parse: [], users: ["50000000000000001"], roles: [], repliedUser: false
   });
   assert.equal(state.getAward().status, "sent");
-  assert.deepEqual(await handleMemberMessageMilestone(message, state.prisma), { count: 5000, delivered: 0 });
+  assert.deepEqual(await handleMemberMessageMilestone(message, state.prisma), { count: 5001, delivered: 0 });
   assert.equal(sent.length, 1);
 });
 
@@ -134,8 +136,12 @@ test("keeps failed announcements pending and retries them on the member's next m
   const first = await handleMemberMessageMilestone(message, state.prisma);
   assert.deepEqual(first, { count: 5000, delivered: 0 });
   assert.equal(state.getAward().status, "pending");
-  const second = await handleMemberMessageMilestone(message, state.prisma);
-  assert.deepEqual(second, { count: 5000, delivered: 1 });
+  let latest;
+  for (let index = 0; index < 250; index += 1) {
+    latest = await handleMemberMessageMilestone(message, state.prisma);
+  }
+  assert.deepEqual(latest, { count: 5250, delivered: 1 });
   assert.equal(state.getAward().status, "sent");
+  assert.equal(state.getRetryQueries(), 2);
   assert.equal(sent.length, 1);
 });
