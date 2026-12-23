@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  getLivePeriod, recordLiveMessage, recordLiveMessagesBatch, recoverLiveVoiceSessions
+  getLivePeriod, recordLiveMessage, recordLiveMessagesBatch, recoverLiveVoiceSessions, withSqliteWriteRetry
 } from "../src/bot/live-leaderboards.js";
 
 test("daily live leaderboard periods roll every 24 hours from UTC epoch", () => {
@@ -177,4 +177,25 @@ test("startup voice recovery deletes stale sessions and bulk-inserts bounded bat
   assert.equal(deleted, 1);
   assert.deepEqual(batches.map((batch) => batch.length), [500, 1]);
   assert.ok(batches.flat().every((row) => row.guildId === "guild-1" && row.lastSettledAt instanceof Date));
+});
+
+
+test("SQLite retry helper retries transient lock errors but not unique-constraint errors", async () => {
+  let transientAttempts = 0;
+  const result = await withSqliteWriteRetry(async () => {
+    transientAttempts += 1;
+    if (transientAttempts < 3) throw new Error("database is locked");
+    return "ok";
+  }, { baseDelayMs: 1 });
+  assert.equal(result, "ok");
+  assert.equal(transientAttempts, 3);
+
+  let uniqueAttempts = 0;
+  await assert.rejects(() => withSqliteWriteRetry(async () => {
+    uniqueAttempts += 1;
+    const error = new Error("Unique constraint failed");
+    error.code = "P2002";
+    throw error;
+  }, { baseDelayMs: 1 }), /Unique constraint failed/);
+  assert.equal(uniqueAttempts, 1);
 });
