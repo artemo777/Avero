@@ -98,7 +98,7 @@ test("voice settlement batches many active members into one transaction", async 
           async upsert(args) { stats.push(args); return {}; }
         },
         activityVoiceSession: {
-          async update(args) { updated.push(args); return {}; }
+          async updateMany(args) { updated.push(args); return { count: 1 }; }
         }
       });
     }
@@ -113,4 +113,40 @@ test("voice settlement batches many active members into one transaction", async 
   assert.equal(stats.length, 6);
   assert.equal(updated.length, 3);
   assert.ok(stats.every((args) => args.update.voiceSeconds.increment === 10));
+});
+
+test("voice settlement retries safely when a committed transaction response times out", async () => {
+  const start = Date.UTC(2026, 11, 20, 12, 0, 0);
+  const now = start + 10_000;
+  let storedCursor = new Date(start);
+  let attempts = 0;
+  const stats = [];
+  const prisma = {
+    async $transaction(callback) {
+      attempts += 1;
+      const result = await callback({
+        activityVoiceSession: {
+          async updateMany({ where, data }) {
+            if (storedCursor.getTime() !== where.lastSettledAt.getTime()) return { count: 0 };
+            storedCursor = data.lastSettledAt;
+            return { count: 1 };
+          }
+        },
+        activityStat: {
+          async upsert(args) { stats.push(args); return {}; }
+        }
+      });
+      if (attempts === 1) throw new Error("Socket timeout after commit");
+      return result;
+    }
+  };
+  const session = {
+    id: "g:u1", guildId: "g", userId: "u1",
+    lastSettledAt: new Date(start)
+  };
+  const { settleVoiceSessionsBatch } = await import("../src/bot/live-leaderboards.js");
+  assert.equal(await settleVoiceSessionsBatch(prisma, [session], now), 1);
+  assert.equal(attempts, 2);
+  assert.equal(stats.length, 2);
+  assert.equal(storedCursor.getTime(), now);
 });
