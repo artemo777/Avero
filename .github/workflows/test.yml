@@ -82,3 +82,31 @@ jobs:
         run: npm run check
       - name: Run test suite
         run: npm test
+
+  commit-lockfile:
+    name: Commit resolved npm lockfile
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/migration/prisma-7-dual-adapters'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v5
+        with:
+          ref: migration/prisma-7-dual-adapters
+      - name: Download Node.js 24 lockfile
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-lock-node-24
+          path: .lockfile-artifact
+      - name: Commit lockfile if needed
+        run: |
+          cp .lockfile-artifact/package-lock.json package-lock.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: add reproducible npm lockfile"
+            git push origin HEAD:migration/prisma-7-dual-adapters
+          fi
