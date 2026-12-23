@@ -50,14 +50,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
-      - name: Preserve resolved npm lockfile
-        uses: actions/upload-artifact@v4
-        with:
-          name: npm-lock-node-${{ matrix.node-version }}
-          path: package-lock.json
-          if-no-files-found: error
-          retention-days: 3
+        run: npm ci --no-audit --no-fund
       - name: Generate Prisma client
         run: npm run db:generate
       - name: Validate isolated SQLite schema
@@ -83,34 +76,3 @@ jobs:
       - name: Run test suite
         run: npm test
 
-  commit-lockfile:
-    name: Commit resolved npm lockfile
-    needs: test
-    if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/migration/prisma-7-dual-adapters') ||
-      (github.event_name == 'pull_request' &&
-       github.event.pull_request.head.ref == 'migration/prisma-7-dual-adapters' &&
-       github.event.pull_request.head.repo.full_name == github.repository)
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Check out migration branch
-        uses: actions/checkout@v5
-        with:
-          ref: migration/prisma-7-dual-adapters
-      - name: Download Node.js 24 lockfile
-        uses: actions/download-artifact@v4
-        with:
-          name: npm-lock-node-24
-          path: .lockfile-artifact
-      - name: Commit lockfile if needed
-        run: |
-          cp .lockfile-artifact/package-lock.json package-lock.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package-lock.json
-          if ! git diff --cached --quiet; then
-            git commit -m "chore: add reproducible npm lockfile"
-            git push origin HEAD:migration/prisma-7-dual-adapters
-          fi
