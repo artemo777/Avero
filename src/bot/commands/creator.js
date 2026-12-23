@@ -201,8 +201,6 @@ export async function handleCreatorReviewButton(interaction, prisma) {
   });
   if (result.status === "missing") {
     await interaction.editReply({
-      content: null,
-      embeds: [],
       flags: MessageFlags.IsComponentsV2,
       components: [creatorPanel({
         eyebrow: "STAFF REVIEW",
@@ -215,8 +213,6 @@ export async function handleCreatorReviewButton(interaction, prisma) {
   }
   if (result.status === "already_decided") {
     await interaction.editReply({
-      content: null,
-      embeds: [],
       flags: MessageFlags.IsComponentsV2,
       components: [creatorPanel({
         eyebrow: "STAFF REVIEW",
@@ -244,8 +240,6 @@ export async function handleCreatorReviewButton(interaction, prisma) {
     footer: "Staff review complete · review controls closed"
   });
   await interaction.editReply({
-    content: null,
-    embeds: [],
     flags: MessageFlags.IsComponentsV2,
     components: [reviewPanel],
     allowedMentions: { parse: [] }
