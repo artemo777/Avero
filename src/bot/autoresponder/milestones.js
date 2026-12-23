@@ -86,40 +86,40 @@ export async function handleMemberMessageMilestone(message, prisma) {
   if (!message?.guildId || !message.guild || !message.author || message.author.bot ||
       message.author.system || message.webhookId || message.system || !message.channelId) return null;
 
-  const result = await prisma.$transaction(async (tx) => {
-    const counter = await tx.memberMessageCounter.upsert({
-      where: { guildId_userId: { guildId: message.guildId, userId: message.author.id } },
-      create: { guildId: message.guildId, userId: message.author.id, count: 1 },
-      update: { count: { increment: 1 } },
-      select: { count: true }
-    });
-
-    if (counter.count <= MESSAGE_MILESTONE_MAX && isValidMessageMilestone(counter.count)) {
-      const config = await tx.autoResponseMilestone.findUnique({
-        where: { guildId_threshold: { guildId: message.guildId, threshold: counter.count } }
-      });
-      if (config?.enabled) {
-        await tx.memberMessageMilestoneAward.createMany({
-          data: [{
-            guildId: message.guildId,
-            userId: message.author.id,
-            threshold: counter.count,
-            countAtAward: counter.count,
-            channelId: message.channelId,
-            responseContent: config.responseContent,
-            status: "pending"
-          }],
-          skipDuplicates: true
-        });
-      }
-    }
-
-    return { count: counter.count };
+  // This is a single atomic upsert. Do not wrap every message in an
+  // interactive transaction: SQLite has one writer, and opening a transaction
+  // per message starves voice sessions and other guild writes under load.
+  const counter = await prisma.memberMessageCounter.upsert({
+    where: { guildId_userId: { guildId: message.guildId, userId: message.author.id } },
+    create: { guildId: message.guildId, userId: message.author.id, count: 1 },
+    update: { count: { increment: 1 } },
+    select: { count: true }
   });
 
-  // Keep the write transaction short: fetching retry candidates does not need
-  // to hold SQLite's single writer lock.
-  const pending = await prisma.memberMessageMilestoneAward.findMany({
+  if (counter.count <= MESSAGE_MILESTONE_MAX && isValidMessageMilestone(counter.count)) {
+    const config = await prisma.autoResponseMilestone.findUnique({
+      where: { guildId_threshold: { guildId: message.guildId, threshold: counter.count } },
+      select: { enabled: true, responseContent: true }
+    });
+    if (config?.enabled) {
+      await prisma.memberMessageMilestoneAward.createMany({
+        data: [{
+          guildId: message.guildId,
+          userId: message.author.id,
+          threshold: counter.count,
+          countAtAward: counter.count,
+          channelId: message.channelId,
+          responseContent: config.responseContent,
+          status: "pending"
+        }],
+        skipDuplicates: true
+      });
+    }
+  }
+
+  // Only inspect retry candidates at milestone boundaries. A full pending-queue
+  // scan on every chat message adds needless read pressure to the hot path.
+  const pending = isValidMessageMilestone(counter.count) ? await prisma.memberMessageMilestoneAward.findMany({
     where: {
       guildId: message.guildId,
       userId: message.author.id,
@@ -130,11 +130,11 @@ export async function handleMemberMessageMilestone(message, prisma) {
     },
     orderBy: { createdAt: "asc" },
     take: PENDING_RETRY_LIMIT
-  });
+  }) : [];
 
   let delivered = 0;
   for (const award of pending) {
     if (await deliverAward(message, prisma, award)) delivered += 1;
   }
-  return { count: result.count, delivered };
+  return { count: counter.count, delivered };
 }
