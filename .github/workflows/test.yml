@@ -86,7 +86,11 @@ jobs:
   commit-lockfile:
     name: Commit resolved npm lockfile
     needs: test
-    if: github.event_name == 'push' && github.ref == 'refs/heads/migration/prisma-7-dual-adapters'
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/migration/prisma-7-dual-adapters') ||
+      (github.event_name == 'pull_request' &&
+       github.event.pull_request.head.ref == 'migration/prisma-7-dual-adapters' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
       contents: write
