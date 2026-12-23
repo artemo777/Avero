@@ -11,12 +11,12 @@ if (!Object.hasOwn(prismaCommands, command)) {
   process.exit(2);
 }
 const databaseUrl = process.env.SQLITE_DATABASE_URL?.trim();
-if (!databaseUrl?.startsWith("file:")) {
+if (command !== "generate" && !databaseUrl?.startsWith("file:")) {
   console.error("SQLITE_DATABASE_URL must be set to a Prisma SQLite file URL.");
   process.exit(1);
 }
 const result = spawnSync("npx", ["prisma", ...prismaCommands[command]], {
-  env: { ...process.env, DATABASE_URL: databaseUrl },
+  env: { ...process.env, ...(databaseUrl ? { DATABASE_URL: databaseUrl } : {}) },
   stdio: "inherit"
 });
 if (result.error) throw result.error;
