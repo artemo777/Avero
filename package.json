@@ -5,15 +5,15 @@
   "description": "Avero Discord bot and health-check service",
   "type": "module",
   "engines": {
-    "node": ">=22.0.0"
+    "node": ">=22.18.0"
   },
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
     "bot": "node --import=dotenv/config src/bot.js",
     "register:commands": "node --import=dotenv/config src/register-commands.js",
-    "db:generate": "prisma generate",
-    "db:migrate:deploy": "prisma migrate deploy",
+    "db:generate": "prisma generate --schema prisma/schema.prisma",
+    "db:migrate:deploy": "prisma migrate deploy --schema prisma/schema.prisma",
     "test": "node --test --test-concurrency=1",
     "check": "node scripts/check-syntax.js",
     "verify": "npm run check && npm test",
@@ -22,17 +22,19 @@
     "db:sync:sqlite": "node --import=dotenv/config scripts/run-sqlite-prisma.js push",
     "db:migrate:sqlite": "npm run db:generate && npm run db:generate:sqlite && node --import=dotenv/config scripts/migrate-postgres-to-sqlite.js --confirm",
     "assets:import-flaticon": "node scripts/import-flaticon-icons.js",
-    "postinstall": "prisma generate"
+    "postinstall": "npm run db:generate && npm run db:generate:sqlite"
   },
   "dependencies": {
-    "@prisma/client": "6.19.0",
+    "@prisma/client": "7.10.1",
     "adm-zip": "^0.6.1",
     "discord.js": "^14.27.0",
     "dotenv": "^16.4.7",
     "@napi-rs/canvas": "^0.1.80",
-    "gifenc": "^1.0.3"
+    "gifenc": "^1.0.3",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/adapter-better-sqlite3": "7.10.1"
   },
   "devDependencies": {
-    "prisma": "6.19.0"
+    "prisma": "7.10.1"
   }
 }
