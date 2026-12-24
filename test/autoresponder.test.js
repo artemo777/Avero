@@ -109,6 +109,31 @@ test("message handler enforces channel and role restrictions", async () => {
   assert.equal(await handleAutoResponseMessage(roleCase.message, rolePrisma), 0);
   assert.equal(roleCase.sent.length, 0);
 });
+test("channel filters inherit forum parent selections for thread messages", async () => {
+  const { handleAutoResponseMessage } = await import("../src/bot/autoresponder/engine.js");
+  const forumId = "40000000000000002";
+  const allowed = runtimeMessage({ channel: {
+    name: "forum-post",
+    parentId: forumId,
+    send: async (payload) => { allowedSent.push(payload); return { delete: async () => {} }; },
+    permissionsFor: () => ({ has: () => true })
+  } });
+  const allowedSent = [];
+  const allowedPrisma = runtimePrisma([fullRule({ allowedChannelIds: [forumId] })]);
+  assert.equal(await handleAutoResponseMessage(allowed.message, allowedPrisma), 1);
+
+  const ignoredSent = [];
+  const ignored = runtimeMessage({ channel: {
+    name: "forum-post",
+    parentId: forumId,
+    send: async (payload) => { ignoredSent.push(payload); return { delete: async () => {} }; },
+    permissionsFor: () => ({ has: () => true })
+  } });
+  const ignoredPrisma = runtimePrisma([fullRule({ ignoredChannelIds: [forumId] })]);
+  assert.equal(await handleAutoResponseMessage(ignored.message, ignoredPrisma), 0);
+  assert.equal(ignoredSent.length, 0);
+});
+
 test("message handler skips bots and respects active cooldown rows", async () => {
   const { handleAutoResponseMessage } = await import("../src/bot/autoresponder/engine.js");
   const botCase = runtimeMessage({ author: { id: "50000000000000001", username: "Bot", bot: true, toString: () => "<@50000000000000001>" } });
