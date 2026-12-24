@@ -180,8 +180,21 @@ export function createGamePanel({ title, description, sections = [], sectionButt
     throw new RangeError("Avero panel contains duplicate interactive component IDs.");
   }
   const container = new ContainerBuilder().setAccentColor(color);
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(subtext("AVERO / " + eyebrow) + "\n" + heading(title, 2) + "\n\n" + description));
-  if (separators && (sections.length || buttons.length)) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+  let lastTextDisplay = null;
+  const breakTextRun = () => { lastTextDisplay = null; };
+  const addTextDisplay = (content) => {
+    if (lastTextDisplay && (lastTextDisplay.data.content.length + 2 + content.length) <= 4000) {
+      lastTextDisplay.setContent(lastTextDisplay.data.content + "\\n\\n" + content);
+      return;
+    }
+    lastTextDisplay = new TextDisplayBuilder().setContent(content);
+    container.addTextDisplayComponents(lastTextDisplay);
+  };
+  addTextDisplay(subtext("AVERO / " + eyebrow) + "\\n" + heading(title, 2) + "\\n\\n" + description);
+  if (separators && (sections.length || buttons.length)) {
+    breakTextRun();
+    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+  }
   for (const [index, section] of sections.entries()) {
     const thumbnail = sectionThumbnails[index];
     const sectionButton = sectionButtons[index];
@@ -193,20 +206,27 @@ export function createGamePanel({ title, description, sections = [], sectionButt
       return builder;
     };
     if (thumbnail || (sectionButton && !Array.isArray(sectionButton))) {
+      breakTextRun();
       const sectionBuilder = new SectionBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
       if (thumbnail) sectionBuilder.setThumbnailAccessory(new ThumbnailBuilder().setURL("attachment://" + thumbnail));
       if (sectionButton && !Array.isArray(sectionButton)) sectionBuilder.setButtonAccessory(makeButton(sectionButton));
       container.addSectionComponents(sectionBuilder);
+      breakTextRun();
     } else {
-      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
+      addTextDisplay(section);
     }
     if (Array.isArray(sectionButton) && sectionButton.length) {
       const row = new ActionRowBuilder().addComponents(sectionButton.map(makeButton));
       container.addActionRowComponents(row);
+      breakTextRun();
     }
   }
 
-  if (selectMenus.length) container.addActionRowComponents(...selectMenus);
+  if (selectMenus.length) {
+    breakTextRun();
+    container.addActionRowComponents(...selectMenus);
+    breakTextRun();
+  }
   for (let index = 0; index < buttons.length; index += 5) {
     const row = new ActionRowBuilder().addComponents(buttons.slice(index, index + 5).map((button) => {
       const builder = new ButtonBuilder().setCustomId(button.customId).setLabel(button.label).setStyle(button.style ?? ButtonStyle.Secondary);
@@ -216,10 +236,14 @@ export function createGamePanel({ title, description, sections = [], sectionButt
       return builder;
     }));
     container.addActionRowComponents(row);
+    breakTextRun();
   }
   if (footer) {
-    if (separators) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(subtext(footer)));
+    if (separators) {
+      breakTextRun();
+      container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+    }
+    addTextDisplay(subtext(footer));
   }
   validateGamePanelPayload({ components: [container.toJSON()] });
   return container;
