@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, LabelBuilder, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from "discord.js";
-import { bold, createPanel, discordTimestamp, escapeMarkdown, getAssetSymbol, getServerEmoji, maskedLink, THEME, userMention } from "../../../averoui/index.js";
+import { bold, createCollapsible, createPanel, discordTimestamp, escapeMarkdown, getAssetSymbol, getServerEmoji, maskedLink, THEME, userMention } from "../../../averoui/index.js";
 import { randomBytes } from "node:crypto";
 import {
   createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, getLatestCreatorApplication,
@@ -54,6 +54,13 @@ function creatorStatusLabel(status) {
 
 function creatorMetric(label, value) {
   return bold(label) + " · " + value;
+}
+
+function creatorNotice(title, description, accentColor = THEME.colors.primary, footer = "Avero Creator Boost") {
+  return {
+    flags: MessageFlags.IsComponentsV2,
+    components: [creatorPanel({ title, description, accentColor, footer })]
+  };
 }
 
 async function sendToChannel(channel, payload) {
@@ -446,12 +453,16 @@ export const creatorCommand = Object.freeze({
         sections: [
           creatorMetric("Video submissions", number(stats.videoCount)) + "\n" + platformCounts,
           creatorMetric("Attributed invites", number(stats.inviteCount)) + "\nTracking: " + inviteTrackingLabel,
-          creatorMetric("Platform performance", number(stats.views) + " views") + "\n" + number(stats.likes) + " likes · " + number(stats.comments) + " comments · " + number(stats.shares) + " shares",
-          "**Milestone progress**\n" + progress.slice(0, 900),
-          "**Rewards**\n" + rewardText.slice(0, 900)
+          creatorMetric("Platform performance", number(stats.views) + " views") + "\n" + number(stats.likes) + " likes · " + number(stats.comments) + " comments · " + number(stats.shares) + " shares"
         ],
         footer: "Private to you · /creator status · /creator privacy · /creator leaderboard"
-      });
+      }).toJSON();
+      dashboard.components.push(createCollapsible({
+        items: [
+          { label: "Milestone progress", description: "Current progress toward server rewards", components: [{ type: 10, content: progress.slice(0, 3500) }] },
+          { label: "Earned rewards", description: "Creator Boost rewards and their status", components: [{ type: 10, content: rewardText.slice(0, 3500) }] }
+        ]
+      }));
       await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [dashboard] });
       return;
     }
