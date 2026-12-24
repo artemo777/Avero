@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from "discord.js";
 import { createPanel, escapeMarkdown, maskedLink, THEME } from "../../../averoui/index.js";
 import { randomBytes } from "node:crypto";
 import {
@@ -53,21 +53,18 @@ export function normalizeCreatorPlatform(value) {
 export function showCreatorApplicationModal(interaction) {
   const platform = new TextInputBuilder()
     .setCustomId("platform")
-    .setLabel("Platform (YouTube or TikTok)")
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
     .setMaxLength(20)
     .setPlaceholder("YouTube or TikTok");
   const profileUrl = new TextInputBuilder()
     .setCustomId("profile_url")
-    .setLabel("Public creator profile URL")
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
     .setMaxLength(500)
     .setPlaceholder("https://www.youtube.com/@yourname");
   const about = new TextInputBuilder()
     .setCustomId("about")
-    .setLabel("What kind of content do you make?")
     .setStyle(TextInputStyle.Paragraph)
     .setRequired(true)
     .setMaxLength(300)
@@ -75,10 +72,10 @@ export function showCreatorApplicationModal(interaction) {
   const modal = new ModalBuilder()
     .setCustomId("avero-creator-apply|" + interaction.user.id)
     .setTitle("Creator Boost application")
-    .addComponents(
-      new ActionRowBuilder().addComponents(platform),
-      new ActionRowBuilder().addComponents(profileUrl),
-      new ActionRowBuilder().addComponents(about)
+    .addLabelComponents(
+      new LabelBuilder().setLabel("Platform").setTextInputComponent(platform),
+      new LabelBuilder().setLabel("Public profile URL").setTextInputComponent(profileUrl),
+      new LabelBuilder().setLabel("What content do you make?").setTextInputComponent(about)
     );
   return interaction.showModal(modal);
 }
