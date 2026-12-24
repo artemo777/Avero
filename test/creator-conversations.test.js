@@ -91,7 +91,9 @@ test("applicant modal replies are delivered only to their own active application
   await handleCreatorConversationReplyModal(interaction, prisma);
   assert.equal(sent.length, 1);
   assert.match(sent[0].content, /Here is more information/);
-  assert.equal(interaction.response.content, "Your reply was sent privately to the Creator Boost staff team.");
+  assert.equal(interaction.response.flags & (1 << 15), 1 << 15);
+  const panel = interaction.response.components[0].toJSON();
+  assert.ok(panel.components.some((component) => component.content?.includes("Reply sent")));
 });
 
 test("plain applicant DMs are forwarded when exactly one conversation is open", async () => {
