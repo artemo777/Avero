@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, LabelBuilder, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from "discord.js";
 import { createPanel, escapeMarkdown, maskedLink, THEME } from "../../../averoui/index.js";
 import { randomBytes } from "node:crypto";
 import {
@@ -118,8 +118,8 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
   const channel = creatorSettings.applicationChannelId
     ? await interaction.guild.channels.fetch(creatorSettings.applicationChannelId).catch(() => null)
     : null;
-  if (!channel) {
-    await interaction.editReply({ content: "No application channel is configured. Ask server staff to set one in /config → Creator Boost." });
+  if (!channel || channel.type !== ChannelType.GuildText) {
+    await interaction.editReply({ content: "No standard text application channel is configured. Ask server staff to choose a server text channel in /config → Creator Boost." });
     return true;
   }
   if (channel.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) !== false) {
