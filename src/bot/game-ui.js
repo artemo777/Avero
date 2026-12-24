@@ -242,7 +242,7 @@ export function createGamePanel({ title, description, sections = [], sectionButt
     breakTextRun();
   }
   if (footer) {
-    if (separators) {
+    if (separators === true || separators === "before-footer") {
       breakTextRun();
       container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
     }
