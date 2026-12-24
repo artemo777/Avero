@@ -109,6 +109,26 @@ test("plain applicant DMs are forwarded when exactly one conversation is open", 
   assert.match(sent[0].content, /Thanks, I can share examples/);
 });
 
+test("applicant DM replies reopen auto-archived staff threads", async () => {
+  const sent = [];
+  let reopened = false;
+  const thread = {
+    isThread: () => true, archived: true,
+    setArchived: async (value) => { reopened = value === false; thread.archived = false; },
+    send: async (payload) => sent.push(payload)
+  };
+  const message = {
+    content: "Following up on my application.",
+    author: { id: "applicant-1", username: "Creator" },
+    client: { channels: { fetch: async () => thread } },
+    react: async () => {}
+  };
+  const prisma = { creatorApplication: { findMany: async () => [{ id: "application-1", conversationThreadId: "thread-1" }] } };
+  assert.equal(await handleCreatorApplicantDM(message, prisma), true);
+  assert.equal(reopened, true);
+  assert.equal(sent.length, 1);
+});
+
 test("staff replies from the private thread are sent to the applicant by DM", async () => {
   let dm;
   const message = {
