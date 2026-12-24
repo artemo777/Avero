@@ -332,7 +332,7 @@ export async function handleProfileBioModal(interaction, prisma, settings = {}) 
   const bio = interaction.fields.getTextInputValue("bio");
   await updateProfileCustomization(prisma, interaction.guildId, interaction.user.id, { profileBio: bio.trim() || null });
   const payload = await renderProfilePayload(prisma, interaction.guildId, interaction.user);
-  await interaction.update({ components: payload.components, files: payload.files, attachments: [] });
+  await interaction.update({ flags: MessageFlags.IsComponentsV2, components: payload.components, files: payload.files, attachments: [] });
   return true;
 }
 
