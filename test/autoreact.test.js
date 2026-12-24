@@ -27,7 +27,8 @@ function makeMessage({
   webhookId = null,
   system = false,
   authorId = "30000000000000001",
-  channelId = "20000000000000001"
+  channelId = "20000000000000001",
+  parentId = null
 } = {}) {
   nextGuildId += 1n;
   const added = [];
@@ -43,7 +44,7 @@ function makeMessage({
       member: { roles: { cache: new Set(roles) } },
       mentions: { users: { size: mentions } },
       reactions: { cache: existingReactions },
-      channel: { permissionsFor: () => ({ has: () => permission }) },
+      channel: { parentId, permissionsFor: () => ({ has: () => permission }) },
       react: async (emoji) => { added.push(emoji); }
     }
   };
@@ -124,6 +125,17 @@ test("does not react when the feature is disabled or the channel is ignored", as
     makePrisma({ ignoredChannelIds: [ignored.message.channelId], perks: [{ roleId: "staff", emoji: "🛡️" }] })
   ), false);
   assert.deepEqual(ignored.added, []);
+});
+
+test("ignored forum parent channels also suppress reactions in their threads", async () => {
+  const forumId = "20000000000000002";
+  const { message, added } = makeMessage({ roles: ["staff"], parentId: forumId });
+  const prisma = makePrisma({
+    ignoredChannelIds: [forumId],
+    perks: [{ roleId: "staff", emoji: "🛡️" }]
+  });
+  assert.equal(await handleAutoReactionMessage(message, prisma), false);
+  assert.deepEqual(added, []);
 });
 
 test("does not add an emoji already applied by Avero", async () => {
