@@ -187,13 +187,13 @@ export function createGamePanel({ title, description, sections = [], sectionButt
       throw new RangeError("Avero text displays must contain no more than 4,000 characters.");
     }
     if (lastTextDisplay && (lastTextDisplay.data.content.length + 2 + content.length) <= 4000) {
-      lastTextDisplay.setContent(lastTextDisplay.data.content + "\\n\\n" + content);
+      lastTextDisplay.setContent(lastTextDisplay.data.content + "\n\n" + content);
       return;
     }
     lastTextDisplay = new TextDisplayBuilder().setContent(content);
     container.addTextDisplayComponents(lastTextDisplay);
   };
-  addTextDisplay(subtext("AVERO / " + eyebrow) + "\\n" + heading(title, 2) + "\\n\\n" + description);
+  addTextDisplay(subtext("AVERO / " + eyebrow) + "\n" + heading(title, 2) + "\n\n" + description);
   if (separators && (sections.length || buttons.length)) {
     breakTextRun();
     container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
