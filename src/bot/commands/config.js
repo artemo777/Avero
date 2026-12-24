@@ -952,6 +952,9 @@ export async function handleConfigModal(interaction, prisma) {
     if (!ROLE_ID_PATTERN.test(roleId)) throw new Error("Enter a valid Discord role ID.");
     const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
     if (!role) throw new Error("I couldn't find that role in this server.");
+    if (role.id === interaction.guild.id || role.managed) {
+      throw new Error("Choose a regular server role, not @everyone or a managed integration role.");
+    }
     const parsed = normalizeReactionEmoji(interaction.fields.getTextInputValue("reactionEmoji"));
     let emoji = parsed.value;
     if (parsed.kind === "custom") {
