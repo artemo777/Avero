@@ -634,14 +634,15 @@ export async function handleConfigButton(interaction, prisma) {
     return true;
   }
   if (action === "creator-boost-milestone-role") {
+    await interaction.deferUpdate();
     const milestones = await listCreatorRewardMilestones(prisma, interaction.guildId);
     if (!milestones.length) {
-      await interaction.reply({ content: "Create a milestone first.", flags: MessageFlags.Ephemeral });
+      await interaction.followUp({ content: "Create a milestone first.", flags: MessageFlags.Ephemeral });
       return true;
     }
     const menu = new StringSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-role-milestone")
       .setPlaceholder("Choose a milestone").addOptions(milestones.slice(0, 25).map((m) => ({ label: m.name.slice(0, 100), value: m.key })));
-    await interaction.reply({ content: "Choose the milestone that should grant a role.", components: [new ActionRowBuilder().addComponents(menu)], flags: MessageFlags.Ephemeral });
+    await interaction.followUp({ content: "Choose the milestone that should grant a role.", components: [new ActionRowBuilder().addComponents(menu)], flags: MessageFlags.Ephemeral });
     return true;
   }
   if (action === "creator-boost-revoke") {
@@ -650,28 +651,29 @@ export async function handleConfigButton(interaction, prisma) {
   }
 
   if (action === "creator-boost-role-clear") {
+    await interaction.deferUpdate();
     const key = value;
     const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
-    if (!item) { await interaction.reply({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral }); return true; }
+    if (!item) { await interaction.followUp({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral }); return true; }
     await saveCreatorRewardMilestone(prisma, interaction.guildId, {
       key, name: item.name, metric: item.metric, threshold: item.threshold,
       roleId: null, coins: item.coins, enabled: item.enabled
     });
-    await interaction.reply({ content: "Removed the role reward from **" + item.name + "**.", flags: MessageFlags.Ephemeral });
+    await interaction.followUp({ content: "Removed the role reward from **" + item.name + "**.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (action === "creator-boost-milestone-toggle") {
+    await interaction.deferUpdate();
     const key = value;
     const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
     if (!item) {
-      await interaction.reply({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral });
+      await interaction.followUp({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral });
       return true;
     }
     await saveCreatorRewardMilestone(prisma, interaction.guildId, {
       key, name: item.name, metric: item.metric, threshold: item.threshold,
       roleId: item.roleId, coins: item.coins, enabled: !item.enabled
     });
-    await interaction.deferUpdate();
     await interaction.editReply(await creatorBoostMilestonesPanel(prisma, interaction.guildId));
     return true;
   }
