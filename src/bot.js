@@ -550,14 +550,27 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     // Replace a deferred placeholder instead of leaving "thinking..." visible
     // and sending a second message. Only new replies/follow-ups need Ephemeral.
-    if ((interaction.commandName === "pet" || interaction.commandName === "profile") && interaction.deferred) {
-      const isPet = interaction.commandName === "pet";
+    const v2DeferredCommand = new Map([
+      ["pet", ["Pet feature unavailable", "AVERO / PET CLUB"]],
+      ["profile", ["Profile unavailable", "AVERO / PROFILE"]],
+      ["config", ["Settings unavailable", "AVERO / CONFIG"]],
+      ["setup", ["Setup check unavailable", "AVERO / SETUP"]],
+      ["perks", ["Role perks unavailable", "AVERO / PERKS"]],
+      ["autoresponder", ["Autoresponder unavailable", "AVERO / AUTORESPONDER"]]
+    ]).get(interaction.commandName) ??
+      (interaction.commandName === "titles" && interaction.options.getString("action") === "buy"
+        ? ["Title shop unavailable", "AVERO / TITLES"]
+        : null);
+    if (v2DeferredCommand && interaction.deferred) {
+      const description = interaction.commandName === "pet"
+        ? "Avero couldn't complete that pet action. Please open /pet view and try again."
+        : interaction.commandName === "profile"
+          ? "Avero couldn't load that profile. Please try again in a moment."
+          : "Avero couldn't complete that screen. Please try again in a moment.";
       await interaction.editReply(gamePayload(createGamePanel({
-        title: isPet ? "Pet feature unavailable" : "Profile unavailable",
-        eyebrow: isPet ? "AVERO / PET CLUB" : "AVERO / PROFILE",
-        description: isPet
-          ? "Avero couldn't complete that pet action. Please open /pet view and try again."
-          : "Avero couldn't load that profile. Please try again in a moment."
+        title: v2DeferredCommand[0],
+        eyebrow: v2DeferredCommand[1],
+        description
       }))).catch(() => {});
     } else if (interaction.deferred) {
       await interaction.editReply(payload).catch(() => {});
