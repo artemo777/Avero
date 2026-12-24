@@ -39,6 +39,24 @@ test("collapsible builder enforces Discord item and child-component limits", () 
   assert.throws(() => createCollapsible({ items: [{ label: "Too many children", components: Array.from({ length: 41 }, () => ({ type: 10, content: "Text" })) }] }), /no more than 40/);
 });
 
+test("collapsible enforces the 40-component message limit across all items", () => {
+  assert.throws(() => createCollapsible({
+    items: [{
+      label: "Too many total children",
+      components: Array.from({ length: 40 }, () => ({ type: 10, content: "Text" }))
+    }]
+  }), /40 components total/);
+});
+
+test("overflow menus reject duplicate action IDs", () => {
+  assert.throws(() => createOverflowMenu({
+    groups: [
+      { items: [{ label: "First", customId: "duplicate_action" }] },
+      { items: [{ label: "Second", customId: "duplicate_action" }] }
+    ]
+  }), /duplicate custom IDs/);
+});
+
 test("overflow menu builder supports action and link items with grouped actions", () => {
   const menu = createOverflowMenu({
     groups: [
@@ -80,6 +98,21 @@ test("overflow menus enforce action-row placement helper and component-embed lin
   assert.throws(() => createOverflowMenu({
     groups: [{ items: [{ label: "Long URL", style: "link", url: "https://example.com/" + "a".repeat(500) }] }]
   }), /512 characters/);
+});
+
+test("overflow menu rows enforce the total component and custom ID limits", () => {
+  const menu = (prefix) => createOverflowMenu({
+    groups: [{ items: Array.from({ length: 8 }, (_, index) => ({
+      label: "Item " + index,
+      customId: prefix + "_" + index
+    })) }]
+  });
+  assert.throws(() => createOverflowMenuRow({
+    menus: Array.from({ length: 5 }, (_, index) => menu("menu" + index))
+  }), /40 components total/);
+  assert.throws(() => createOverflowMenuRow({
+    menus: [menu("same"), menu("same")]
+  }), /duplicate custom IDs/);
 });
 
 test("overflow menu builder enforces Discord group and item limits", () => {
