@@ -74,7 +74,15 @@ function buildOptions(definitions, tokens, message, subcommand, group) {
   let tokenIndex = 0;
   definitions.forEach((definition) => {
     const raw = definition.type === 11 ? undefined : tokens[tokenIndex++];
-    values.set(definition.name, optionValue(definition, raw, message));
+    const value = definition.type === 11 ? null : optionValue(definition, raw, message);
+    if (definition.required && definition.type !== 11 && (value === null || value === undefined || value === "")) {
+      throw new Error("Invalid value for " + definition.name + ".");
+    }
+    if (raw !== undefined && definition.choices?.length &&
+        !definition.choices.some((choice) => choice.value === value)) {
+      throw new Error("Choose a valid option for " + definition.name + ".");
+    }
+    values.set(definition.name, value);
   });
   const get = (name) => values.get(name) ?? null;
   return {
@@ -154,6 +162,7 @@ function prefixInteraction(message, options) {
     user: message.author,
     member: message.member,
     memberPermissions: message.member?.permissions ?? null,
+    appPermissions: message.guild.members.me?.permissionsIn(message.channel) ?? null,
     createdTimestamp: message.createdTimestamp,
     options,
     replied: false,
