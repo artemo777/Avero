@@ -63,7 +63,7 @@ test("game UI panels reject Components V2 container child overflow", () => {
     title: "Too many children",
     description: "Test",
     sections: Array.from({ length: 9 }, (_, index) => "Section " + index),
-    sectionThumbnails: Array.from({ length: 9 }, () => "thumbnail.png")
+    sectionButtons: Array.from({ length: 9 }, (_, index) => ({ customId: "section-" + index, label: "Open" }))
   }), /no more than 10 direct child components/);
 });
 
@@ -72,6 +72,16 @@ test("game UI panels reject overlong text displays", () => {
     title: "Long text",
     description: "x".repeat(4001)
   }), /4,000 characters/);
+});
+
+test("game UI panels accept omitted optional section button slots", () => {
+  const panel = createGamePanel({
+    title: "Optional section buttons",
+    description: "Test",
+    sections: ["First", "Second"],
+    sectionButtons: [undefined, null]
+  });
+  assert.equal(panel.toJSON().components.filter((component) => component.type === 9).length, 0);
 });
 
 test("game UI panels reject malformed select menu rows", () => {
