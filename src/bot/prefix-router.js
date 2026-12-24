@@ -62,7 +62,7 @@ function optionValue(option, raw, message) {
       if (option.type === 6) return message.guild.members.cache.get(id)?.user ?? null;
       if (option.type === 7) return message.guild.channels.cache.get(id) ?? null;
       if (option.type === 8) return message.guild.roles.cache.get(id) ?? null;
-      return message.guild.members.cache.get(id)?.roles?.cache?.first() ?? null;
+      return message.guild.members.cache.get(id)?.user ?? message.guild.roles.cache.get(id) ?? null;
     }
     default:
       return raw;
