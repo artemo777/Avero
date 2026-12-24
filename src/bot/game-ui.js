@@ -137,21 +137,35 @@ export function createGamePanel({ title, description, sections = [], sectionButt
   for (const [name, value] of Object.entries({ sections, sectionButtons, sectionThumbnails, buttons, selectMenus })) {
     if (!Array.isArray(value)) throw new TypeError("Avero panel " + name + " must be an array.");
   }
+  if (typeof title !== "string" || !title.trim() || typeof description !== "string") {
+    throw new TypeError("Avero panel title and description must be strings, and title cannot be empty.");
+  }
   if (sections.some((section) => typeof section !== "string")) {
     throw new TypeError("Avero panel sections must contain only text.");
   }
   if (buttons.some((button) => !button || typeof button !== "object" || Array.isArray(button))) {
     throw new TypeError("Avero panel buttons must be objects.");
   }
+  const selectTypes = new Set([3, 5, 6, 7, 8]);
   if (selectMenus.some((row) => {
     const value = typeof row?.toJSON === "function" ? row.toJSON() : row;
-    return !value || value.type !== 1 || !Array.isArray(value.components) || value.components.length !== 1;
+    return !value || value.type !== 1 || !Array.isArray(value.components) ||
+      value.components.length !== 1 || !selectTypes.has(value.components[0]?.type);
   })) {
-    throw new TypeError("Each Avero select menu must be placed in its own Action Row.");
+    throw new TypeError("Each Avero select menu must contain one select component in its own Action Row.");
   }
   for (const [index, sectionButton] of sectionButtons.entries()) {
-    if (Array.isArray(sectionButton) && (sectionButton.length < 1 || sectionButton.length > 5)) {
-      throw new RangeError("Section button rows must contain between 1 and 5 buttons (section " + (index + 1) + ").");
+    if (sectionButton !== undefined && sectionButton !== null && !Array.isArray(sectionButton) &&
+        (typeof sectionButton !== "object" || Array.isArray(sectionButton))) {
+      throw new TypeError("Section button " + (index + 1) + " must be a button object or button row.");
+    }
+    if (Array.isArray(sectionButton)) {
+      if (sectionButton.length < 1 || sectionButton.length > 5) {
+        throw new RangeError("Section button rows must contain between 1 and 5 buttons (section " + (index + 1) + ").");
+      }
+      if (sectionButton.some((button) => !button || typeof button !== "object" || Array.isArray(button))) {
+        throw new TypeError("Section button rows must contain button objects (section " + (index + 1) + ").");
+      }
     }
   }
   const customIds = [...sectionButtons.flat(), ...buttons].map((entry) => entry.customId).filter(Boolean)
