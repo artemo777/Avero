@@ -129,6 +129,12 @@ test("applicant DM replies reopen auto-archived staff threads", async () => {
   assert.equal(sent.length, 1);
 });
 
+test("unrelated Discord threads are ignored without a database lookup", async () => {
+  const message = { channel: { id: "thread-other", name: "general discussion" } };
+  const prisma = { creatorApplication: { findFirst: async () => { throw new Error("unexpected database lookup"); } } };
+  assert.equal(await handleCreatorStaffThreadMessage(message, prisma), false);
+});
+
 test("staff replies from the private thread are sent to the applicant by DM", async () => {
   let dm;
   const message = {
