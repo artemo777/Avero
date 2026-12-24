@@ -820,7 +820,7 @@ test("Creator Boost config panel displays server-specific channels and reviewer 
  
 test("Creator Boost slash commands contain creator-facing actions only", () => {
   const subcommands = creatorCommand.data.options.map((option) => option.name);
-  assert.deepEqual(subcommands, ["apply", "submit", "dashboard", "leaderboard", "privacy", "connect", "disconnect"]);
+  assert.deepEqual(subcommands, ["apply", "status", "withdraw", "submit", "dashboard", "leaderboard", "privacy", "connect", "disconnect"]);
   assert.ok(!subcommands.some((name) => ["overview", "milestones", "set-milestone", "revoke-reward"].includes(name)));
 
 });
