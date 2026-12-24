@@ -183,6 +183,9 @@ export function createGamePanel({ title, description, sections = [], sectionButt
   let lastTextDisplay = null;
   const breakTextRun = () => { lastTextDisplay = null; };
   const addTextDisplay = (content) => {
+    if (typeof content !== "string" || content.length > 4000) {
+      throw new RangeError("Avero text displays must contain no more than 4,000 characters.");
+    }
     if (lastTextDisplay && (lastTextDisplay.data.content.length + 2 + content.length) <= 4000) {
       lastTextDisplay.setContent(lastTextDisplay.data.content + "\\n\\n" + content);
       return;
