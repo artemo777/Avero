@@ -447,6 +447,7 @@ export async function renderWorkJobsPage(userId, page = 0) {
     description: "Browse five roles at a time. Apply with `/work apply` and select a career.",
     sections, sectionThumbnails: [null, null, null, null, null, professor.filename],
     buttons, footer: "PAGE " + (currentPage + 1) + " OF " + pageCount + " · " + WORK_JOBS.length + " CAREERS"
+    separators: "before-sections"
   }), [professor.file]);
 }
 export async function renderInventory(prisma, guildId, userId, page = 0) {
