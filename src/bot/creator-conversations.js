@@ -190,6 +190,7 @@ export async function handleCreatorApplicantDM(message, prisma) {
 }
 
 export async function handleCreatorStaffThreadMessage(message, prisma) {
+  if (!message.channel?.name?.startsWith("Creator · ")) return false;
   const application = await getOpenCreatorConversationByThread(prisma, message.channel.id);
   if (!application) return false;
   const settings = await getGuildSettings(prisma, application.guildId);
