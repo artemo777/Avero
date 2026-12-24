@@ -57,3 +57,41 @@ export async function recordCreatorVideo(prisma, { guildId, userId, platform, vi
     data: { guildId, userId, platform, videoUrl, title, channelId, messageId }
   });
 }
+
+
+export async function getCreatorApplication(prisma, applicationId, guildId) {
+  return prisma.creatorApplication.findFirst({ where: { id: applicationId, guildId } });
+}
+
+export async function setCreatorConversation(prisma, applicationId, guildId, threadId) {
+  return prisma.creatorApplication.updateMany({
+    where: { id: applicationId, guildId, conversationStatus: { not: "open" } },
+    data: {
+      conversationThreadId: threadId,
+      conversationStatus: "open",
+      conversationStartedAt: new Date(),
+      conversationClosedAt: null
+    }
+  });
+}
+
+export async function closeCreatorConversation(prisma, applicationId, guildId) {
+  return prisma.creatorApplication.updateMany({
+    where: { id: applicationId, guildId, conversationStatus: "open" },
+    data: { conversationStatus: "closed", conversationClosedAt: new Date() }
+  });
+}
+
+export async function getOpenCreatorConversationByThread(prisma, threadId) {
+  return prisma.creatorApplication.findFirst({
+    where: { conversationThreadId: threadId, conversationStatus: "open" }
+  });
+}
+
+export async function listOpenCreatorConversationsForUser(prisma, userId) {
+  return prisma.creatorApplication.findMany({
+    where: { userId, conversationStatus: "open", conversationThreadId: { not: null } },
+    orderBy: { conversationStartedAt: "desc" },
+    take: 10
+  });
+}
