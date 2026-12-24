@@ -137,8 +137,15 @@ export function showCreatorConversationReplyModal(interaction) {
 
 async function sendApplicantReplyToThread(application, client, authorName, content) {
   const thread = await client.channels.fetch(application.conversationThreadId).catch(() => null);
-  if (!thread?.isThread?.() || thread.archived) {
+  if (!thread?.isThread?.()) {
     return { sent: false, reason: "The staff conversation is no longer available." };
+  }
+  if (thread.archived) {
+    try {
+      await thread.setArchived(false);
+    } catch {
+      return { sent: false, reason: "The staff conversation could not be reopened. Ask a reviewer to reopen it." };
+    }
   }
   await thread.send({
     content: "**Applicant · " + escapeMarkdown(authorName).slice(0, 80) + "**\n" + escapeMarkdown(content).slice(0, 1800),
