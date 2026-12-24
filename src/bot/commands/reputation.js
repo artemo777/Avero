@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, LabelBuilder, MessageFlags,
   ModalBuilder, TextInputBuilder, TextInputStyle
 } from "discord.js";
 import {
@@ -262,11 +262,11 @@ export async function handleReputationPrefix(message, prisma) {
 export async function handleReputationComponent(interaction, prisma) {
   const [, action, targetId] = interaction.customId.split("|");
   if (action === "negative") {
-    const input = new TextInputBuilder().setCustomId("reason").setLabel("Why are you giving negative rep?")
+    const input = new TextInputBuilder().setCustomId("reason")
       .setStyle(TextInputStyle.Paragraph).setRequired(true).setMinLength(3).setMaxLength(180)
       .setPlaceholder("Keep it factual and respectful.");
     const modal = new ModalBuilder().setCustomId(repId("negative-submit", targetId)).setTitle("Give negative reputation")
-      .addComponents(new ActionRowBuilder().addComponents(input));
+      .addLabelComponents(new LabelBuilder().setLabel("Why give negative reputation?").setTextInputComponent(input));
     await interaction.showModal(modal);
     return;
   }
