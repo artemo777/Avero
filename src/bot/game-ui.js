@@ -1362,8 +1362,8 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
   });
   if (payload.promotionAnnouncement) {
     const announcement = payload.promotionAnnouncement;
-    if (typeof announcement.content === "string" && announcement.content.length) {
-      await interaction.followUp({
+    if (typeof announcement.content === "string" && announcement.content.length && interaction.channel?.send) {
+      await interaction.channel.send({
         content: announcement.content,
         ...(announcement.allowedMentions ? { allowedMentions: announcement.allowedMentions } : {})
       });
