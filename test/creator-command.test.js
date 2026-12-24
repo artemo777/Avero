@@ -32,7 +32,7 @@ test("Creator Boost reviewer role access supports cached and raw Discord member 
 
 
 test("Creator Boost keeps personal actions private and its leaderboard public", () => {
-  for (const action of ["apply", "submit", "dashboard", "privacy", "connect", "disconnect"]) {
+  for (const action of ["apply", "status", "withdraw", "submit", "dashboard", "privacy", "connect", "disconnect"]) {
     assert.equal(creatorResponseIsEphemeral(action), true, action + " should be private");
   }
   assert.equal(creatorResponseIsEphemeral("leaderboard"), false);
@@ -63,7 +63,7 @@ test("creator apply opens a private three-field Discord modal with no slash-comm
   assert.deepEqual(payload.components.map((label) => label.description), [
     "Select YouTube or TikTok.",
     "Paste your public creator profile link, not a video link.",
-    "Tell reviewers what you create and what you plan to share."
+    "Share your niche, style and what you would bring to the server (500 characters max)."
   ]);
 
   const apply = creatorCommand.data.options.find((option) => option.name === "apply");

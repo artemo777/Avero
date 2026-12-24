@@ -1,6 +1,6 @@
 # Avero Creator Boost setup
 
-Creator Boost is server-scoped. The application and manual submission workflow remains available, while connected accounts add automatic upload monitoring and platform metrics.
+Creator Boost is server-scoped. The application, application-status, withdrawal, manual submission, private dashboard, leaderboard, privacy controls and official platform connections are available to creators. Connected accounts add automatic upload monitoring and platform metrics.
 
 ## Discord bot requirements
 

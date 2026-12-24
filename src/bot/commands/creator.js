@@ -1,9 +1,9 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, LabelBuilder, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from "discord.js";
-import { createPanel, escapeMarkdown, maskedLink, THEME } from "../../../averoui/index.js";
+import { bold, createCollapsible, createPanel, discordTimestamp, escapeMarkdown, getAssetSymbol, getServerEmoji, maskedLink, THEME, userMention } from "../../../averoui/index.js";
 import { randomBytes } from "node:crypto";
 import {
-  createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, isApprovedCreator,
-  recordCreatorVideo, setCreatorApplicationMessage
+  createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, getLatestCreatorApplication,
+  isApprovedCreator, recordCreatorVideo, setCreatorApplicationMessage, withdrawPendingCreatorApplication
 } from "../../db/creator-repository.js";
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
 import { getCreatorDashboard, getCreatorLeaderboard } from "../../db/creator-complete-repository.js";
@@ -31,7 +31,52 @@ export function creatorResponseIsEphemeral(action) {
 }
 
 function creatorPanel({ eyebrow = "AVERO / CREATOR BOOST", title, description, sections = [], accentColor = THEME.colors.primary, footer = "Avero Creator Boost" }) {
-  return createPanel({ eyebrow, title, description, sections, accentColor, footer });
+  const brand = getServerEmoji("brand-mark-svg", "⚡");
+  return createPanel({
+    eyebrow: brand + "  " + eyebrow,
+    title,
+    description,
+    sections: sections.slice(0, 6),
+    accentColor,
+    footer
+  });
+}
+
+function creatorStatusLabel(status) {
+  const labels = {
+    pending: getServerEmoji("timer", "◷") + " Pending review",
+    approved: getServerEmoji("success", "✓") + " Approved",
+    rejected: getServerEmoji("error", "×") + " Not approved",
+    withdrawn: getServerEmoji("warning", "—") + " Withdrawn"
+  };
+  return labels[status] ?? "Unknown status";
+}
+
+function creatorMetric(label, value) {
+  return bold(label) + " · " + value;
+}
+
+function formatCreatorCount(value) {
+  const numeric = typeof value === "bigint"
+    ? value
+    : typeof value === "string" && /^\d+$/.test(value)
+      ? BigInt(value)
+      : Number(value ?? 0);
+  return new Intl.NumberFormat("en").format(numeric);
+}
+
+function creatorNotice(title, description, accentColor = THEME.colors.primary, footer = "Avero Creator Boost") {
+  return {
+    flags: MessageFlags.IsComponentsV2,
+    components: [creatorPanel({ title, description, accentColor, footer })]
+  };
+}
+
+function creatorEphemeralNotice(title, description, accentColor = THEME.colors.primary) {
+  return {
+    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    components: [creatorPanel({ title, description, accentColor })]
+  };
 }
 
 async function sendToChannel(channel, payload) {
@@ -69,15 +114,15 @@ export function showCreatorApplicationModal(interaction) {
     .setCustomId("about")
     .setStyle(TextInputStyle.Paragraph)
     .setRequired(true)
-    .setMaxLength(300)
-    .setPlaceholder("Tell the staff team about your videos and channel.");
+    .setMaxLength(500)
+    .setPlaceholder("Your niche, content style, audience and plans for the server.");
   const modal = new ModalBuilder()
     .setCustomId("avero-creator-apply|" + interaction.user.id)
     .setTitle("Creator Boost application")
     .addLabelComponents(
       new LabelBuilder().setLabel("Platform").setDescription("Select YouTube or TikTok.").setTextInputComponent(platform),
       new LabelBuilder().setLabel("Public profile URL").setDescription("Paste your public creator profile link, not a video link.").setTextInputComponent(profileUrl),
-      new LabelBuilder().setLabel("What content do you make?").setDescription("Tell reviewers what you create and what you plan to share.").setTextInputComponent(about)
+      new LabelBuilder().setLabel("Your content").setDescription("Share your niche, style and what you would bring to the server (500 characters max).").setTextInputComponent(about)
     );
   return interaction.showModal(modal);
 }
@@ -85,26 +130,26 @@ export function showCreatorApplicationModal(interaction) {
 export async function handleCreatorApplicationModal(interaction, prisma) {
   const [, ownerId] = interaction.customId.split("|");
   if (ownerId !== interaction.user.id) {
-    await interaction.reply({ content: "That Creator Boost form belongs to another member.", flags: MessageFlags.Ephemeral });
+    await interaction.reply(creatorEphemeralNotice("Form unavailable", "That Creator Boost form belongs to another member.", THEME.colors.danger));
     return true;
   }
   if (!interaction.guildId) {
-    await interaction.reply({ content: "Creator Boost applications are available inside a server.", flags: MessageFlags.Ephemeral });
+    await interaction.reply(creatorEphemeralNotice("Server required", "Creator Boost applications are available inside a server.", THEME.colors.warning));
     return true;
   }
   const platform = normalizeCreatorPlatform(interaction.fields.getTextInputValue("platform"));
   if (!platform) {
-    await interaction.reply({ content: "Choose YouTube or TikTok as your platform, then submit the form again.", flags: MessageFlags.Ephemeral });
+    await interaction.reply(creatorEphemeralNotice("Platform not supported", "Choose YouTube or TikTok, then submit the form again.", THEME.colors.warning));
     return true;
   }
   const profileUrl = interaction.fields.getTextInputValue("profile_url").trim();
   if (!validateCreatorUrl(profileUrl, platform)) {
-    await interaction.reply({ content: "That profile link doesn't match the selected platform. Use a public HTTPS YouTube or TikTok profile link.", flags: MessageFlags.Ephemeral });
+    await interaction.reply(creatorEphemeralNotice("Profile link not accepted", "Use a public HTTPS YouTube or TikTok profile link that matches your selected platform.", THEME.colors.warning));
     return true;
   }
   const about = interaction.fields.getTextInputValue("about").trim();
   if (!about) {
-    await interaction.reply({ content: "Please describe the content you make before submitting your application.", flags: MessageFlags.Ephemeral });
+    await interaction.reply(creatorEphemeralNotice("Content description required", "Add a short description of your niche, style and what you would bring to the server.", THEME.colors.warning));
     return true;
   }
 
@@ -112,18 +157,18 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
   const guildSettings = await getGuildSettings(prisma, interaction.guildId);
   const creatorSettings = guildSettings.creatorBoostSettings ?? {};
   if (creatorSettings.enabled === false) {
-    await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." });
+    await interaction.editReply(creatorNotice("Creator Boost is paused", "The server team has temporarily paused new applications and submissions.", THEME.colors.warning));
     return true;
   }
   const channel = creatorSettings.applicationChannelId
     ? await interaction.guild.channels.fetch(creatorSettings.applicationChannelId).catch(() => null)
     : null;
   if (!channel || channel.type !== ChannelType.GuildText) {
-    await interaction.editReply({ content: "No standard text application channel is configured. Ask server staff to choose a server text channel in /config → Creator Boost." });
+    await interaction.editReply(creatorNotice("Applications channel missing", "Staff must choose a private server text channel in /config → Creator Boost.", THEME.colors.warning));
     return true;
   }
   if (channel.permissionsFor(interaction.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) !== false) {
-    await interaction.editReply({ content: "The configured applications channel must be private so applications are only visible to staff." });
+    await interaction.editReply(creatorNotice("Applications channel must be private", "The configured channel is visible to @everyone. Staff must restrict it before applications can be accepted.", THEME.colors.warning));
     return true;
   }
 
@@ -131,24 +176,28 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
     guildId: interaction.guildId, userId: interaction.user.id, platform, profileUrl, about
   });
   if (!saved.created) {
-    await interaction.editReply({ content: saved.application.status === "approved"
-      ? "You're already an approved Creator Boost member. Use /creator submit to share a video."
-      : "You already have a pending Creator Boost application. Staff will review it soon." });
+    await interaction.editReply(creatorNotice(
+      saved.application.status === "approved" ? "Already approved" : "Application already pending",
+      saved.application.status === "approved"
+        ? "You are already an approved Creator Boost member. Use /creator submit to share a video."
+        : "You already have a pending application. Staff will review it soon. Use /creator status to check progress.",
+      THEME.colors.muted
+    ));
     return true;
   }
 
   const applicationPanel = creatorPanel({
     eyebrow: "STAFF REVIEW · NEW APPLICATION",
-    title: "Creator application",
-    description: "A member has applied to join Creator Boost. Review their public profile and content before making a decision.",
+    title: "New creator application",
+    description: "Review the creator profile and content, then approve, reject or ask a question.",
     sections: [
-      "**Applicant** · <@" + interaction.user.id + ">",
-      "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
-      "**Profile** · " + maskedLink("Open creator profile", profileUrl),
-      "**About their content**\n" + escapeMarkdown(about),
+      creatorMetric("Applicant", userMention(interaction.user.id)),
+      creatorMetric("Platform", platform === "youtube" ? "YouTube" : "TikTok"),
+      creatorMetric("Profile", maskedLink("Open profile", profileUrl)),
+      "**Content**\n" + escapeMarkdown(about),
       "**Application ID** · `" + saved.application.id + "`"
     ],
-    footer: "Staff only · use the controls below to review"
+    footer: "Private staff review · applicant is notified after a decision"
   });
   const controls = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("avero-creator|ask|" + saved.application.id).setLabel("Ask questions").setStyle(ButtonStyle.Primary),
@@ -166,10 +215,10 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
   } catch {
     if (applicationMessage) await applicationMessage.delete().catch(() => {});
     await deletePendingCreatorApplication(prisma, saved.application.id).catch(() => {});
-    await interaction.editReply({ content: "Avero couldn't deliver your application to the staff channel, so it wasn't kept as pending. Check the channel permissions and try /creator apply again." });
+    await interaction.editReply(creatorNotice("Application not sent", "Avero could not post the review card, so the pending application was removed. Staff should check channel permissions before you try again.", THEME.colors.danger));
     return true;
   }
-  await interaction.editReply({ content: "Your application was saved and sent to the staff team in " + channel.toString() + ". You'll receive a DM when it's reviewed." });
+  await interaction.editReply(creatorNotice("Application submitted", "Your application was sent to " + channel.toString() + ". You will receive a DM when staff review it.", THEME.colors.success, "Use /creator status to check progress"));
   return true;
 }
 
@@ -186,11 +235,11 @@ export function canReviewCreatorApplication(member, reviewerRoleIds = [], member
 export async function handleCreatorReviewButton(interaction, prisma) {
   const [, action, applicationId] = interaction.customId.split("|");
   if (!["ask", "approve", "reject", "close"].includes(action) || !applicationId) return false;
-  if (!interaction.guildId) { await interaction.reply({ content: "Creator Boost reviews are only available inside a server.", flags: MessageFlags.Ephemeral }); return true; }
+  if (!interaction.guildId) { await interaction.reply(creatorEphemeralNotice("Server required", "Creator Boost reviews are only available inside a server.", THEME.colors.warning)); return true; }
   const settings = await getGuildSettings(prisma, interaction.guildId);
   const reviewerRoleIds = settings.creatorBoostSettings?.reviewerRoleIds ?? [];
   if (!canReviewCreatorApplication(interaction.member, reviewerRoleIds, interaction.memberPermissions)) {
-    await interaction.reply({ content: reviewerRoleIds.length ? "You need one of the configured Creator Boost reviewer roles to review applications." : "Only members with Manage Server can review Creator Boost applications until reviewer roles are configured.", flags: MessageFlags.Ephemeral }); return true;
+    await interaction.reply(creatorEphemeralNotice("Reviewer access required", reviewerRoleIds.length ? "You need one of the configured Creator Boost reviewer roles to review applications." : "Only members with Manage Server can review Creator Boost applications until reviewer roles are configured.", THEME.colors.warning)); return true;
   }
   if (action === "ask") {
     await interaction.deferUpdate();
@@ -218,7 +267,7 @@ export async function handleCreatorReviewButton(interaction, prisma) {
   if (action === "close") {
     const application = await getCreatorApplication(prisma, applicationId, interaction.guildId);
     if (!application || application.conversationThreadId !== interaction.channelId || application.conversationStatus !== "open") {
-      await interaction.reply({ content: "That Creator Boost conversation is no longer active.", flags: MessageFlags.Ephemeral });
+      await interaction.reply(creatorEphemeralNotice("Conversation closed", "That Creator Boost conversation is no longer active.", THEME.colors.muted));
       return true;
     }
     await interaction.deferUpdate();
@@ -302,9 +351,11 @@ export async function handleCreatorReviewButton(interaction, prisma) {
 export const creatorCommand = Object.freeze({
   data: Object.freeze({
     name: "creator",
-    description: "Apply for Creator Boost or share a new creator video.",
+    description: "Creator applications, submissions and insights.",
     options: [
-      { type: 1, name: "apply", description: "Open the Creator Boost application form." },
+      { type: 1, name: "apply", description: "Apply to join this server’s Creator Boost programme." },
+      { type: 1, name: "status", description: "Check your Creator Boost application status and next steps." },
+      { type: 1, name: "withdraw", description: "Withdraw your pending Creator Boost application." },
       { type: 1, name: "submit", description: "Post a new video in the creator showcase.", options: [
         { type: 3, name: "platform", description: "Where was the video published?", required: true, choices: [
           { name: "YouTube", value: "youtube" }, { name: "TikTok", value: "tiktok" }
@@ -345,32 +396,93 @@ export const creatorCommand = Object.freeze({
     }
     await interaction.deferReply(creatorResponseIsEphemeral(action) ? { flags: MessageFlags.Ephemeral } : {});
     if (!interaction.guildId) {
-      await interaction.editReply({ content: "Creator Boost applications are available inside a server." });
+      await interaction.editReply(creatorNotice("Server required", "Creator Boost is available inside a server.", THEME.colors.warning));
       return;
     }
     const guildSettings = await getGuildSettings(prisma, interaction.guildId);
     const creatorSettings = guildSettings.creatorBoostSettings ?? {};
-    if (creatorSettings.enabled === false && !["disconnect", "privacy", "dashboard", "leaderboard"].includes(action)) { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
+    if (creatorSettings.enabled === false && !["disconnect", "privacy", "dashboard", "leaderboard", "status", "withdraw"].includes(action)) { await interaction.editReply(creatorNotice("Creator Boost is paused", "The server team has temporarily paused this feature.", THEME.colors.warning)); return; }
+    if (action === "status") {
+      const application = await getLatestCreatorApplication(prisma, interaction.guildId, interaction.user.id);
+      if (!application) {
+        await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [creatorPanel({
+          title: "No application yet", description: "You have not applied to Creator Boost in this server.",
+          sections: ["Use **/creator apply** to send your profile to the staff team."],
+          footer: "Your application and creator data stay scoped to this server"
+        })] });
+        return;
+      }
+      const sections = [
+        creatorMetric("Status", creatorStatusLabel(application.status)),
+        creatorMetric("Submitted", discordTimestamp(application.createdAt, "R")),
+        creatorMetric("Platform", application.platform === "youtube" ? "YouTube" : "TikTok"),
+        creatorMetric("Profile", maskedLink("Open your profile", application.profileUrl))
+      ];
+      if (application.reviewedAt) sections.push(creatorMetric("Last update", discordTimestamp(application.reviewedAt, "R")));
+      if (application.status === "rejected" && application.reviewReason && application.reviewReason !== "Withdrawn by applicant") sections.push("**Staff feedback**\n" + escapeMarkdown(application.reviewReason).slice(0, 700));
+      if (application.status === "approved") sections.push("**Next step**\nUse /creator submit to share a public video in the server showcase.");
+      if (application.status === "pending") sections.push("**While you wait**\nStaff can ask follow-up questions by DM. Use /creator withdraw if you no longer want to apply.");
+      await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [creatorPanel({
+        title: "Your application", description: "Creator Boost · " + creatorStatusLabel(application.status), sections,
+        accentColor: application.status === "approved" ? THEME.colors.success : application.status === "rejected" ? THEME.colors.danger : THEME.colors.primary,
+        footer: "Use /creator status any time to check this application"
+      })] });
+      return;
+    }
+    if (action === "withdraw") {
+      const result = await withdrawPendingCreatorApplication(prisma, interaction.guildId, interaction.user.id);
+      if (!result.withdrawn) {
+        const status = result.application?.status;
+        const description = !result.application ? "You do not have a Creator Boost application to withdraw."
+          : status === "approved" ? "Your application is already approved. Contact server staff if you want to leave Creator Boost."
+          : status === "pending" ? "Your application changed while this request was being processed. Run /creator status and try again."
+          : "There is no pending application to withdraw. Current status: **" + (status ?? "unknown") + "**.";
+        await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [creatorPanel({ title: "Nothing to withdraw", description, accentColor: THEME.colors.muted })] });
+        return;
+      }
+      const application = result.application;
+      if (application.applicationChannelId && application.applicationMessageId) {
+        const channel = await interaction.guild.channels.fetch(application.applicationChannelId).catch(() => null);
+        const message = await channel?.messages?.fetch(application.applicationMessageId).catch(() => null);
+        if (message) await message.edit({ flags: MessageFlags.IsComponentsV2, components: [creatorPanel({
+          eyebrow: "STAFF REVIEW · CLOSED", title: "Application withdrawn",
+          description: "The applicant withdrew this Creator Boost application.",
+          sections: [creatorMetric("Applicant", userMention(application.userId)), creatorMetric("Status", creatorStatusLabel("withdrawn"))],
+          accentColor: THEME.colors.muted, footer: "Review controls removed"
+        })] }).catch(() => {});
+      }
+      await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [creatorPanel({
+        title: "Application withdrawn",
+        description: "Your pending Creator Boost application has been withdrawn. You can apply again whenever you are ready.",
+        accentColor: THEME.colors.muted, footer: "Use /creator apply to start a new application"
+      })] });
+      return;
+    }
     if (action === "dashboard") {
       await processCreatorMilestoneRewards(interaction.guild, prisma, interaction.user.id);
       const stats = await getCreatorDashboard(prisma, interaction.guildId, interaction.user.id);
-      const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + count + "**").join(" · ") || "No videos yet";
+      const number = formatCreatorCount;
+      const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + number(count) + "**").join(" · ") || "No videos yet";
       const inviteTrackingLabel = process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED !== "true" ? "Server disabled" : !stats.approved ? "Not active" : stats.inviteTrackingOptOut ? "Off" : "On";
-      const progress = stats.milestones.map((item) => (item.reached ? "✓ " : "• ") + escapeMarkdown(item.name) + " — " + item.current + "/" + item.threshold + " " + item.metric).join("\n") || "No milestones configured by this server.";
-      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "**" + escapeMarkdown(item.milestoneName) + "** · " + (item.revokedAt ? "Revoked" : "Earned") + (item.coins ? " · " + item.coins + " coins" : " · role reward")).join("\n") : "No rewards earned yet.";
+      const progress = stats.milestones.map((item) => (item.reached ? getServerEmoji("success", "✓") : "•") + " " + escapeMarkdown(item.name) + " — " + number(item.current) + "/" + number(item.threshold) + " " + item.metric).join("\n") || "No milestones configured by this server.";
+      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "**" + escapeMarkdown(item.milestoneName) + "** · " + (item.revokedAt ? "Revoked" : "Earned") + (item.coins ? " · " + getAssetSymbol("coin") + " " + number(item.coins) : " · role reward")).join("\n") : "No rewards earned yet.";
       const dashboard = creatorPanel({
-        eyebrow: "PRIVATE CREATOR DASHBOARD · ALL TIME",
-        title: "Your Creator Boost overview",
-        description: stats.approved ? "Creator status: **Approved**" : "Creator status: **Not approved yet**",
+        eyebrow: "PRIVATE CREATOR DASHBOARD",
+        title: "Creator overview",
+        description: stats.approved ? getServerEmoji("success", "✓") + " Creator status: **Approved**" + (stats.approvedAt ? " · " + discordTimestamp(stats.approvedAt, "D") : "") : getServerEmoji("info", "ℹ️") + " Creator status: **Not approved yet**",
         sections: [
-          "**Video submissions** · " + stats.videoCount + "\n" + platformCounts,
-          "**Attributed invites** · " + stats.inviteCount + "\nTracking: " + inviteTrackingLabel,
-          "**Platform performance** · " + stats.views.toString() + " views\n" + stats.likes + " likes · " + stats.comments + " comments",
-          "**Milestone progress**\n" + progress.slice(0, 900),
-          "**Rewards**\n" + rewardText.slice(0, 900)
+          creatorMetric("Video submissions", number(stats.videoCount)) + "\n" + platformCounts,
+          creatorMetric("Attributed invites", number(stats.inviteCount)) + "\nTracking: " + inviteTrackingLabel,
+          creatorMetric("Platform performance", number(stats.views) + " views") + "\n" + number(stats.likes) + " likes · " + number(stats.comments) + " comments · " + number(stats.shares) + " shares"
         ],
-        footer: "Private to you · /creator privacy controls invite attribution"
-      });
+        footer: "Private to you · /creator status · /creator privacy · /creator leaderboard"
+      }).toJSON();
+      dashboard.components.push(createCollapsible({
+        items: [
+          { label: "Milestone progress", description: "Current progress toward server rewards", components: [{ type: 10, content: progress.slice(0, 3500) }] },
+          { label: "Earned rewards", description: "Creator Boost rewards and their status", components: [{ type: 10, content: rewardText.slice(0, 3500) }] }
+        ]
+      }));
       await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [dashboard] });
       return;
     }
@@ -380,7 +492,7 @@ export const creatorCommand = Object.freeze({
       const days = period === "7_days" ? 7 : period === "30_days" ? 30 : null;
       const since = days ? new Date(Date.now() - days * 24 * 60 * 60 * 1000) : null;
       const rows = await getCreatorLeaderboard(prisma, interaction.guildId, metric, 10, since);
-      const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** <@" + row.userId + "> — " + row.score + (metric === "videos" ? " videos" : metric === "invites" ? " invites" : " views")).join("\n") : "No Creator Boost activity has been recorded yet.";
+      const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** " + userMention(row.userId) + " — " + formatCreatorCount(row.score) + (metric === "videos" ? " videos" : metric === "invites" ? " invites" : " views")).join("\n") : "No Creator Boost activity has been recorded yet.";
       const leaderboard = creatorPanel({
         eyebrow: "AVERO / CREATOR BOOST · PUBLIC RANKINGS",
         title: metric === "videos" ? "Video leaderboard" : metric === "invites" ? "Invite leaderboard" : "Platform views leaderboard",
@@ -395,17 +507,21 @@ export const creatorCommand = Object.freeze({
       const trackInvites = interaction.options.getBoolean("track_invites");
       const result = await setCreatorInviteTrackingOptOut(prisma, interaction.guildId, interaction.user.id, !trackInvites);
       if (!result.updated) {
-        await interaction.editReply({ content: "Invite tracking preferences are available after your Creator Boost application is approved." });
+        await interaction.editReply(creatorNotice("Approval required", "Invite tracking preferences become available after your Creator Boost application is approved.", THEME.colors.warning));
       } else {
-        await interaction.editReply({ content: trackInvites
-          ? "Invite attribution is enabled. New qualifying joins can count toward your Creator Boost stats and milestones."
-          : "Invite attribution is disabled. Avero deleted your previously stored invite-attribution records. Previously earned rewards remain unless staff revoke them; video submissions and platform metrics are unchanged." });
+        await interaction.editReply(creatorNotice(
+          trackInvites ? "Invite attribution enabled" : "Invite attribution disabled",
+          trackInvites
+            ? "New qualifying joins can count toward your Creator Boost stats and milestones."
+            : "Previously stored invite-attribution records were deleted. Earned rewards remain unless staff revoke them; video submissions and platform metrics are unchanged.",
+          trackInvites ? THEME.colors.success : THEME.colors.muted
+        ));
       }
       return;
     }
     if (action === "connect") {
       if (!await isApprovedCreator(prisma, interaction.guildId, interaction.user.id)) {
-        await interaction.editReply({ content: "Your Creator Boost application must be approved before connecting an automatic upload source." });
+        await interaction.editReply(creatorNotice("Approval required", "Your Creator Boost application must be approved before connecting an automatic upload source.", THEME.colors.warning));
         return;
       }
       const platform = interaction.options.getString("platform");
@@ -415,41 +531,54 @@ export const creatorCommand = Object.freeze({
         state, guildId: interaction.guildId, userId: interaction.user.id, platform,
         expiresAt: new Date(Date.now() + 10 * 60 * 1000)
       });
-      await interaction.editReply({ content: "Connect your " + (platform === "youtube" ? "YouTube" : "TikTok") + " account using this official authorization link. The link expires in 10 minutes.\n" + authorizationUrl });
+      await interaction.editReply({
+        flags: MessageFlags.IsComponentsV2,
+        components: [creatorPanel({
+          title: "Connect " + (platform === "youtube" ? "YouTube" : "TikTok"),
+          description: "Continue with the platform’s official authorization page. This one-time link expires in 10 minutes.",
+          sections: [maskedLink("Authorize " + (platform === "youtube" ? "YouTube" : "TikTok"), authorizationUrl)],
+          footer: "Avero never asks for your platform password",
+          accentColor: THEME.colors.primary
+        })]
+      });
       return;
     }
     if (action === "disconnect") {
       const platform = interaction.options.getString("platform");
       const result = await revokeCreatorPlatformConnection(prisma, interaction.guildId, interaction.user.id, platform);
-      await interaction.editReply({ content: !result
-        ? "No connected " + platform + " account was found."
-        : result.revoked
-          ? "Your " + (platform === "youtube" ? "YouTube" : "TikTok") + " connection was revoked and its stored credentials were deleted."
-          : "Your stored " + platform + " credentials were deleted, but Avero could not confirm remote token revocation. Remove Avero from the platform's connected-app settings as well." });
+      await interaction.editReply(creatorNotice(
+        !result ? "No connection found" : result.revoked ? "Account disconnected" : "Local connection removed",
+        !result
+          ? "No connected " + platform + " account was found."
+          : result.revoked
+            ? "Your " + (platform === "youtube" ? "YouTube" : "TikTok") + " authorization was revoked and its stored credentials were deleted."
+            : "Your stored credentials were deleted, but Avero could not confirm remote token revocation. Also remove Avero from the platform’s connected-app settings.",
+        !result ? THEME.colors.muted : result.revoked ? THEME.colors.success : THEME.colors.warning
+      ));
       return;
     }
     const platform = interaction.options.getString("platform");
     if (action === "submit") {
       const videoUrl = interaction.options.getString("video_url")?.trim();
       if (!validateCreatorUrl(videoUrl, platform)) {
-        await interaction.editReply({ content: "That video link doesn't match the selected platform. Use a public HTTPS YouTube or TikTok video link." });
+        await interaction.editReply(creatorNotice("Video link not accepted", "Use a public HTTPS YouTube or TikTok video link that matches the selected platform.", THEME.colors.warning));
         return;
       }
       if (!await isApprovedCreator(prisma, interaction.guildId, interaction.user.id)) {
-        await interaction.editReply({ content: "Video submissions are available after staff approve your Creator Boost application. Use /creator apply to get started." });
+        await interaction.editReply(creatorNotice("Approval required", "Video submissions unlock after staff approve your application. Use /creator apply to get started.", THEME.colors.warning));
         return;
       }
       const title = interaction.options.getString("title").trim();
       const channel = creatorSettings.showcaseChannelId ? await interaction.guild.channels.fetch(creatorSettings.showcaseChannelId).catch(() => null) : null;
-      if (!channel) { await interaction.editReply({ content: "No showcase channel is configured. Ask server staff to set one in /config → Creator Boost." }); return; }
+      if (!channel) { await interaction.editReply(creatorNotice("Showcase channel missing", "Staff must set a text or announcement channel in /config → Creator Boost.", THEME.colors.warning)); return; }
       const showcasePanel = creatorPanel({
         eyebrow: "AVERO / CREATOR BOOST · NEW VIDEO",
         title: escapeMarkdown(title),
-        description: "A new Creator Boost video is live. Check it out and support the creator!",
+        description: "New creator submission · support their latest work.",
         sections: [
-          "**Creator** · <@" + interaction.user.id + ">",
+          creatorMetric("Creator", userMention(interaction.user.id)),
           "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
-          "**Watch** · " + maskedLink("Open video", videoUrl)
+          creatorMetric("Watch", maskedLink("Open video", videoUrl))
         ],
         footer: "Shared with the server · Creator Boost"
       });
@@ -465,15 +594,15 @@ export const creatorCommand = Object.freeze({
       } catch (error) {
         await message.delete().catch(() => {});
         if (error?.code === "P2002") {
-          await interaction.editReply({ content: "That video has already been submitted to this server's Creator Boost showcase." });
+          await interaction.editReply(creatorNotice("Already submitted", "That video is already listed in this server’s Creator Boost showcase.", THEME.colors.warning));
           return;
         }
         throw error;
       }
       await processCreatorMilestoneRewards(interaction.guild, prisma, interaction.user.id);
-      await interaction.editReply({ content: "Your video was shared in " + channel.toString() + " and added to your Creator Boost submission history." });
+      await interaction.editReply(creatorNotice("Video shared", "Your video was posted in " + channel.toString() + " and added to your submission history.", THEME.colors.success));
       return;
     }
-    await interaction.editReply({ content: "Choose Apply or Submit." });
+    await interaction.editReply(creatorNotice("Choose a creator action", "Use /creator apply to join Creator Boost or /creator submit to share a video.", THEME.colors.muted));
   }
 });

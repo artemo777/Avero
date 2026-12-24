@@ -2,12 +2,25 @@ import {
   ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, LabelBuilder, MessageFlags,
   ModalBuilder, TextInputBuilder, TextInputStyle
 } from "discord.js";
-import { createPanel, THEME, escapeMarkdown } from "../../averoui/index.js";
+import { createPanel, THEME, escapeMarkdown, getServerEmoji } from "../../averoui/index.js";
 import {
   closeCreatorConversation, getOpenCreatorConversationByThread,
   getCreatorApplication, listOpenCreatorConversationsForUser
 } from "../db/creator-repository.js";
 import { getGuildSettings } from "../db/guild-settings-repository.js";
+
+function conversationNotice(title, description, accentColor = THEME.colors.primary) {
+  return {
+    flags: MessageFlags.IsComponentsV2 | MessageFlags.Ephemeral,
+    components: [createPanel({
+      eyebrow: getServerEmoji("brand-mark-svg", "⚡") + "  AVERO / CREATOR BOOST",
+      title,
+      description,
+      accentColor,
+      footer: "Avero · Creator Boost"
+    })]
+  };
+}
 
 function conversationDmPanel(application, guildName, description = "The Creator Boost staff team would like to ask a few follow-up questions about your application. Reply here and your message will be delivered to the private staff conversation.") {
   const panel = createPanel({
@@ -86,19 +99,23 @@ export async function startCreatorConversation(interaction, prisma, application)
   try {
     await thread.members.add(interaction.user.id);
     if (created) {
+      const introduction = createPanel({
+        eyebrow: "AVERO / CREATOR BOOST · PRIVATE STAFF CHAT",
+        title: "Application conversation",
+        description: "Messages from this private thread are delivered to the applicant by DM. Applicant replies appear here.",
+        sections: ["Only configured reviewers can message the applicant.", "Never request passwords, login codes or other sensitive account information."],
+        accentColor: THEME.colors.primary,
+        footer: "Private staff conversation · use Close when finished"
+      });
+      introduction.addActionRowComponents(new ActionRowBuilder().addComponents(
+        new ButtonBuilder()
+          .setCustomId("avero-creator|close|" + application.id)
+          .setLabel("Close conversation")
+          .setStyle(ButtonStyle.Secondary)
+      ));
       await thread.send({
-        content: [
-          "**Creator Boost application conversation**",
-          "This is a private staff-only channel. Messages you send here are delivered to the applicant by DM.",
-          "Applicant replies sent to Avero's DMs appear here.",
-          "Do not share passwords, login codes, or other sensitive account information."
-        ].join("\n"),
-        components: [new ActionRowBuilder().addComponents(
-          new ButtonBuilder()
-            .setCustomId("avero-creator|close|" + application.id)
-            .setLabel("Close conversation")
-            .setStyle(ButtonStyle.Secondary)
-        )],
+        flags: MessageFlags.IsComponentsV2,
+        components: [introduction],
         allowedMentions: { parse: [] }
       });
     }
@@ -161,16 +178,16 @@ export async function handleCreatorConversationReplyModal(interaction, prisma) {
     where: { id: applicationId, userId: interaction.user.id, conversationStatus: "open" }
   });
   if (!application?.conversationThreadId) {
-    await interaction.editReply({ content: "This Creator Boost conversation is closed or unavailable." });
+    await interaction.editReply(conversationNotice("Conversation unavailable", "This Creator Boost conversation is closed or unavailable.", THEME.colors.muted));
     return true;
   }
   const content = interaction.fields.getTextInputValue("reply").trim();
   if (!content) {
-    await interaction.editReply({ content: "Write a message before sending your reply." });
+    await interaction.editReply(conversationNotice("Message required", "Write a message before sending your reply.", THEME.colors.warning));
     return true;
   }
   const result = await sendApplicantReplyToThread(application, interaction.client, interaction.user.username, content);
-  await interaction.editReply({ content: result.sent ? "Your reply was sent privately to the Creator Boost staff team." : result.reason });
+  await interaction.editReply(conversationNotice(result.sent ? "Reply sent" : "Reply not delivered", result.sent ? "Your message was sent privately to the Creator Boost staff team." : result.reason, result.sent ? THEME.colors.success : THEME.colors.warning));
   return true;
 }
 
@@ -227,7 +244,14 @@ export async function closeCreatorConversationAndNotify(application, interaction
   if (!result.count) return false;
   const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
   await applicant?.send({
-    content: "The Creator Boost staff conversation for application " + application.id + " has been closed. If you need further help, contact the server staff."
+    flags: MessageFlags.IsComponentsV2,
+    components: [createPanel({
+      eyebrow: "AVERO / CREATOR BOOST",
+      title: "Conversation closed",
+      description: "The staff conversation for application " + application.id + " has been closed. Contact server staff if you need further help.",
+      accentColor: THEME.colors.muted,
+      footer: "Avero · Creator Boost"
+    })]
   }).catch(() => {});
   return true;
 }
