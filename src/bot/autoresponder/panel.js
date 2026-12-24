@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, ButtonStyle, ChannelSelectMenuBuilder, MessageFlags, ModalBuilder,
+  ActionRowBuilder, ButtonStyle, ChannelSelectMenuBuilder, LabelBuilder, MessageFlags, ModalBuilder,
   RoleSelectMenuBuilder, StringSelectMenuBuilder, TextInputBuilder, TextInputStyle, UserSelectMenuBuilder
 } from "discord.js";
 import { THEME } from "../../../averoui/theme.js";
@@ -28,9 +28,9 @@ const RESPONSE_LABELS = Object.freeze({
   mention: "Mention the member", random: "Random response", dm: "Send a direct message"
 });
 const input = (id, label, value, style = TextInputStyle.Short, required = false, max = 1000) => {
-  const field = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(required).setMaxLength(max);
+  const field = new TextInputBuilder().setCustomId(id).setStyle(style).setRequired(required).setMaxLength(max);
   if (value !== undefined && value !== null && String(value).length) field.setValue(String(value).slice(0, max));
-  return new ActionRowBuilder().addComponents(field);
+  return new LabelBuilder().setLabel(label).setTextInputComponent(field);
 };
 const canManage = (i) => Boolean(i.memberPermissions?.has("ManageGuild") || i.memberPermissions?.has("Administrator"));
 
@@ -151,7 +151,7 @@ function memberTargetInputModal(ruleId, purpose, matchType, responseType, mode) 
   const modal = new ModalBuilder()
     .setCustomId(PREFIX + "member-target-save|" + ruleId + "|" + purpose + "|" + matchType + "|" + responseType)
     .setTitle(purpose === "trigger" ? "Set mention trigger member" : "Set response mention member");
-  modal.addComponents(input("member_target", mode === "mention" ? "Discord member mention" : "Discord user ID",
+  modal.addLabelComponents(input("member_target", mode === "mention" ? "Discord member mention" : "Discord user ID",
     "", TextInputStyle.Short, true, 32));
   return modal;
 }
@@ -214,7 +214,7 @@ export function ruleModal(ruleId, matchType, responseType, rule = null, mentionT
 
 function advancedRuleModal(rule) {
   const modal = new ModalBuilder().setCustomId(PREFIX + "advanced-save|" + rule.id).setTitle("Advanced rule settings");
-  modal.addComponents(
+  modal.addLabelComponents(
     input("cooldown", "Global cooldown seconds (0 = off)", rule.cooldownSeconds, TextInputStyle.Short, true, 6),
     input("user_cooldown", "Per-member cooldown seconds (0 = off)", rule.perUserCooldownSeconds, TextInputStyle.Short, true, 6),
     input("priority", "Priority (-100 to 100)", rule.priority, TextInputStyle.Short, true, 4),
@@ -237,7 +237,7 @@ export function parseMessageMilestoneThreshold(rawValue) {
 function milestoneModal(entry = null) {
   const modal = new ModalBuilder().setCustomId(PREFIX + "milestone-save")
     .setTitle(entry ? "Edit message milestone" : "Set message milestone");
-  modal.addComponents(
+  modal.addLabelComponents(
     input("threshold", "Threshold (5,000 to 100,000)", entry?.threshold?.toLocaleString("en-US") ?? "", TextInputStyle.Short, true, 7),
     input("response", "Announcement text (Markdown supported)", entry?.responseContent ?? "", TextInputStyle.Paragraph, true, 1800)
   );
