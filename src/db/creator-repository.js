@@ -14,6 +14,25 @@ export async function createCreatorApplication(prisma, { guildId, userId, platfo
   return { application, created: true };
 }
 
+export async function getLatestCreatorApplication(prisma, guildId, userId) {
+  return prisma.creatorApplication.findFirst({
+    where: { guildId, userId },
+    orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }]
+  });
+}
+
+export async function withdrawPendingCreatorApplication(prisma, guildId, userId) {
+  const application = await getLatestCreatorApplication(prisma, guildId, userId);
+  if (!application || application.status !== "pending") {
+    return { withdrawn: false, application };
+  }
+  const result = await prisma.creatorApplication.updateMany({
+    where: { id: application.id, guildId, userId, status: "pending" },
+    data: { status: "withdrawn", reviewedAt: new Date(), reviewReason: "Withdrawn by applicant" }
+  });
+  return { withdrawn: result.count === 1, application: result.count === 1 ? { ...application, status: "withdrawn" } : application };
+}
+
 export async function deletePendingCreatorApplication(prisma, applicationId) {
   return prisma.creatorApplication.deleteMany({
     where: { id: applicationId, status: "pending" }
