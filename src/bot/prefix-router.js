@@ -41,7 +41,7 @@ function optionValue(option, raw, message) {
   if (raw === undefined) return null;
   switch (option.type) {
     case 4: {
-      if (!/^-?\\d+$/.test(String(raw).trim())) return null;
+      if (!/^-?\d+$/.test(String(raw).trim())) return null;
       const value = Number(raw);
       return Number.isSafeInteger(value) ? value : null;
     }
@@ -57,7 +57,7 @@ function optionValue(option, raw, message) {
     case 7:
     case 8:
     case 9: {
-      const id = raw.match(/^<?[@#&]!?([0-9]{15,22})>?$/)?.[1] ?? raw;
+      const mention = raw.match(/^<@!?([0-9]{15,22})>$|^<@&([0-9]{15,22})>$|^<#([0-9]{15,22})>$/);\n      const id = mention?.[1] ?? mention?.[2] ?? mention?.[3] ?? raw;
       if (!/^[0-9]{15,22}$/.test(id)) return null;
       if (option.type === 6) return message.guild.members.cache.get(id)?.user ?? null;
       if (option.type === 7) return message.guild.channels.cache.get(id) ?? null;
