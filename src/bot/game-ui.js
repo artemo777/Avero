@@ -143,6 +143,9 @@ export function createGamePanel({ title, description, sections = [], sectionButt
   if (sections.some((section) => typeof section !== "string")) {
     throw new TypeError("Avero panel sections must contain only text.");
   }
+  if (sectionButtons.length > sections.length || sectionThumbnails.length > sections.length) {
+    throw new RangeError("Avero section buttons and thumbnails must correspond to an existing section.");
+  }
   if (buttons.some((button) => !button || typeof button !== "object" || Array.isArray(button))) {
     throw new TypeError("Avero panel buttons must be objects.");
   }
@@ -218,7 +221,8 @@ export function createGamePanel({ title, description, sections = [], sectionButt
     if (separators) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
     container.addTextDisplayComponents(new TextDisplayBuilder().setContent(subtext(footer)));
   }
-  return validateGamePanelPayload({ components: [container.toJSON()] }) && container;
+  validateGamePanelPayload({ components: [container.toJSON()] });
+  return container;
 }
 export function gamePayload(panel, files = []) {
   return {
