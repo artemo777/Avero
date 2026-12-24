@@ -62,7 +62,8 @@ test("game UI panels reject Components V2 container child overflow", () => {
   assert.throws(() => createGamePanel({
     title: "Too many children",
     description: "Test",
-    sections: Array.from({ length: 9 }, (_, index) => "Section " + index)
+    sections: Array.from({ length: 9 }, (_, index) => "Section " + index),
+    sectionThumbnails: Array.from({ length: 9 }, () => "thumbnail.png")
   }), /no more than 10 direct child components/);
 });
 
