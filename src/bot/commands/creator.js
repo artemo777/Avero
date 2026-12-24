@@ -167,9 +167,13 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
     guildId: interaction.guildId, userId: interaction.user.id, platform, profileUrl, about
   });
   if (!saved.created) {
-    await interaction.editReply({ content: saved.application.status === "approved"
-      ? "You're already an approved Creator Boost member. Use /creator submit to share a video."
-      : "You already have a pending Creator Boost application. Staff will review it soon." });
+    await interaction.editReply(creatorNotice(
+      saved.application.status === "approved" ? "Already approved" : "Application already pending",
+      saved.application.status === "approved"
+        ? "You are already an approved Creator Boost member. Use /creator submit to share a video."
+        : "You already have a pending application. Staff will review it soon. Use /creator status to check progress.",
+      THEME.colors.muted
+    ));
     return true;
   }
 
