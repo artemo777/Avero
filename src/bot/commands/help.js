@@ -17,7 +17,7 @@ const helpItems = [
     "**/setup** · Check server setup\n**/config** · Server settings (Administrator or assigned staff role)\n**/admin** · Owner administration tools\n**/autoresponder** · Automatic responses and milestones\n**/creator** · Creator Boost applications and dashboard\n**/ping** · Check bot latency\n**/help** · Open this command guide\n**Support** · Get help with Avero"
   )] },
   { label: "Avero AI", description: "Ask, learn and create", components: [text(
-    "**/ai ask** · Ask questions, get explanations, brainstorm or write.\\n**/convert** · Convert and edit media files.\n-# AI replies are private to you."
+    "**/ai ask** · Ask questions, get explanations, brainstorm or write.\n**/convert** · Convert and edit media files.\n-# AI replies are private to you."
   )] }
 ];
 
