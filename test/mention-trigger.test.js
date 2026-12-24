@@ -1,35 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isAveroMentionOrReply } from "../src/bot/mention-trigger.js";
+import { hasExplicitAveroMention } from "../src/bot/mention-trigger.js";
 
-test("explicit @Avero mention opens the intro", async () => {
+test("explicit @Avero mention opens the intro", () => {
   const message = { mentions: { users: { has: (id) => id === "avero-id" } } };
-  assert.equal(await isAveroMentionOrReply(message, "avero-id"), true);
+  assert.equal(hasExplicitAveroMention(message, "avero-id"), true);
 });
 
-test("a reply to Avero opens the intro even without a ping", async () => {
+test("a reply to Avero without an explicit mention does not open the intro", () => {
   const message = {
     reference: { messageId: "message-id" },
-    mentions: { users: { has: () => false } },
-    fetchReference: async () => ({ author: { id: "avero-id" } })
+    mentions: { users: { has: () => false }, repliedUser: { id: "avero-id" } }
   };
-  assert.equal(await isAveroMentionOrReply(message, "avero-id"), true);
+  assert.equal(hasExplicitAveroMention(message, "avero-id"), false);
 });
 
-test("a reply to another member does not open the intro", async () => {
+test("a reply to another member does not open the intro", () => {
   const message = {
     reference: { messageId: "message-id" },
-    mentions: { users: { has: () => false } },
-    fetchReference: async () => ({ author: { id: "another-user" } })
+    mentions: { users: { has: () => false }, repliedUser: { id: "another-user" } }
   };
-  assert.equal(await isAveroMentionOrReply(message, "avero-id"), false);
+  assert.equal(hasExplicitAveroMention(message, "avero-id"), false);
 });
 
-test("an unavailable referenced message safely does not open the intro", async () => {
+test("a reply that explicitly @mentions Avero still opens the intro", () => {
   const message = {
-    reference: { messageId: "deleted-message" },
-    mentions: { users: { has: () => false } },
-    fetchReference: async () => { throw new Error("Unknown message"); }
+    reference: { messageId: "message-id" },
+    mentions: { users: { has: (id) => id === "avero-id" }, repliedUser: { id: "another-user" } }
   };
-  assert.equal(await isAveroMentionOrReply(message, "avero-id"), false);
+  assert.equal(hasExplicitAveroMention(message, "avero-id"), true);
 });
