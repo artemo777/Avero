@@ -194,7 +194,7 @@ export function createGamePanel({ title, description, sections = [], sectionButt
     container.addTextDisplayComponents(lastTextDisplay);
   };
   addTextDisplay(subtext("AVERO / " + eyebrow) + "\n" + heading(title, 2) + "\n\n" + description);
-  if (separators && (sections.length || buttons.length)) {
+  if ((separators === true || separators === "before-sections") && (sections.length || buttons.length)) {
     breakTextRun();
     container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
   }
