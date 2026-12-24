@@ -1,7 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tokenizePrefixArguments } from "../src/bot/prefix-router.js";
+import { tokenizePrefixArguments, resolvePrefixCommandName, parseCommandArguments } from "../src/bot/prefix-router.js";
 import { answerAveroQuestion, resetAveroAiCooldownsForTests } from "../src/bot/ai.js";
+
+test("Avero reputation prefix aliases resolve to the registered /rep command", () => {
+  assert.equal(resolvePrefixCommandName("rep"), "rep");
+  assert.equal(resolvePrefixCommandName("reputation"), "rep");
+});
+
+test("Avero prefix integer arguments reject partial numeric strings", () => {
+  const command = {
+    data: { name: "example", options: [{ type: 4, name: "amount", required: true }] }
+  };
+  const message = { guild: { members: { cache: new Map() }, channels: { cache: new Map() }, roles: { cache: new Map() } } };
+  const parsed = parseCommandArguments(command, ["12coins"], message);
+  assert.equal(parsed.options.getInteger("amount"), null);
+});
 
 test("Avero prefix tokenizer preserves quoted multi-word arguments", () => {
   assert.deepEqual(tokenizePrefixArguments('config set "welcome channel" #general'), [
