@@ -47,8 +47,7 @@ test("Avero prefix integer arguments reject partial numeric strings", () => {
     data: { name: "example", options: [{ type: 4, name: "amount", required: true }] }
   };
   const message = { guild: { members: { cache: new Map() }, channels: { cache: new Map() }, roles: { cache: new Map() } } };
-  const parsed = parseCommandArguments(command, ["12coins"], message);
-  assert.equal(parsed.options.getInteger("amount"), null);
+  assert.throws(() => parseCommandArguments(command, ["12coins"], message), /Invalid value for amount/);
 });
 
 test("Avero prefix tokenizer preserves quoted multi-word arguments", () => {
