@@ -15,7 +15,7 @@ const helpItems = [
     "**/profile** · View your profile card\n**/profile-edit** · Update your bio or banner\n**/achievements** · View milestones\n**/titles** · Unlock and equip titles\n**/leaderboard** · Browse global rankings\n**/rep** · View or give reputation\n**/pet** · Adopt and care for a companion\n**/reminders** · Manage opt-in reminders"
   )] },
   { label: "Server tools", description: "Administration and automation", components: [text(
-    "**/setup** · Check server setup\n**/config** · Server settings (Administrator or assigned staff role)\n**/admin** · Owner administration tools\n**/autoresponder** · Automatic responses and milestones\n**/creator** · Creator Boost applications and dashboard\n**/ping** · Check bot latency\n**/help** · Open this command guide\n**Support** · Get help with Avero"
+    "**/setup** · Check server setup\n**/config** · Server settings (Administrator or assigned staff role)\n**/admin** · Owner administration tools\n**/autoresponder** · Automatic responses and milestones\n**/creator apply** · Apply to Creator Boost\n**/creator status** · Check your application\n**/creator withdraw** · Withdraw a pending application\n**/creator submit** · Share a video\n**/creator dashboard** · View stats and rewards\n**/creator leaderboard** · Browse creator rankings\n**/creator privacy** · Manage invite attribution\n**/creator connect / disconnect** · Manage platform links\n**/ping** · Check bot latency\n**/help** · Open this command guide\n**Support** · Get help with Avero"
   )] },
   { label: "Avero AI", description: "Ask, learn and create", components: [text(
     "**/ai ask** · Ask questions, get explanations, brainstorm or write.\n**/convert** · Convert and edit media files.\n-# AI replies are private to you."
