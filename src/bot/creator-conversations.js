@@ -34,7 +34,7 @@ function conversationDmPanel(application, guildName, description = "The Creator 
 export async function startCreatorConversation(interaction, prisma, application) {
   const guild = interaction.guild;
   const channel = interaction.channel;
-  if (!guild || !channel?.threads?.create) throw new TypeError("Open the application from its configured server channel.");
+  if (!guild || channel?.type !== ChannelType.GuildText || !channel?.threads?.create) throw new TypeError("Creator Boost conversations require a standard server text channel.");
   const botMember = guild.members.me ?? await guild.members.fetchMe();
   const permissions = channel.permissionsFor(botMember);
   const required = ["ViewChannel", "SendMessages", "CreatePrivateThreads", "SendMessagesInThreads", "ManageThreads"];
