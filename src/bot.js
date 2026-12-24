@@ -501,10 +501,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
     const settings = await getGuildSettings(prisma, interaction.guildId);
     if (!isAveroCommandAllowed(settings, interaction.member, interaction.commandName, interaction.guild?.ownerId, interaction.memberPermissions)) {
       const denied = { content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config.", flags: MessageFlags.Ephemeral };
-      if (interaction.commandName === "pet") {
+      if (interaction.commandName === "pet" || interaction.commandName === "profile") {
+        const isPet = interaction.commandName === "pet";
         await commandInteraction.editReply(gamePayload(createGamePanel({
           title: "Command unavailable",
-          eyebrow: "AVERO / PET CLUB",
+          eyebrow: isPet ? "AVERO / PET CLUB" : "AVERO / PROFILE",
           description: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config."
         })));
       } else if (commandInteraction.deferred || commandInteraction.replied) await commandInteraction.editReply(denied);
@@ -549,11 +550,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     // Replace a deferred placeholder instead of leaving "thinking..." visible
     // and sending a second message. Only new replies/follow-ups need Ephemeral.
-    if (interaction.commandName === "pet" && interaction.deferred) {
+    if ((interaction.commandName === "pet" || interaction.commandName === "profile") && interaction.deferred) {
+      const isPet = interaction.commandName === "pet";
       await interaction.editReply(gamePayload(createGamePanel({
-        title: "Pet feature unavailable",
-        eyebrow: "AVERO / PET CLUB",
-        description: "Avero couldn't complete that pet action. Please open /pet view and try again."
+        title: isPet ? "Pet feature unavailable" : "Profile unavailable",
+        eyebrow: isPet ? "AVERO / PET CLUB" : "AVERO / PROFILE",
+        description: isPet
+          ? "Avero couldn't complete that pet action. Please open /pet view and try again."
+          : "Avero couldn't load that profile. Please try again in a moment."
       }))).catch(() => {});
     } else if (interaction.deferred) {
       await interaction.editReply(payload).catch(() => {});
