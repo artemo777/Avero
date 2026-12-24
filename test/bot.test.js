@@ -390,7 +390,7 @@ test("help command groups the real commands into a compact Components V2 panel",
   assert.match(text, /Avero commands/);
   assert.match(text, /collections/);
   assert.ok(text.includes("/balance"));
-  assert.match(text, /\\/leaderboard/);
+  assert.match(text, /\/leaderboard/);
   assert.match(text, /achievements/);
   assert.match(text, /vault/);
   assert.match(text, /Administrator or assigned staff role/);
