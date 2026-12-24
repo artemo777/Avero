@@ -14,6 +14,22 @@ test("Avero reputation prefix aliases resolve to the registered /rep command", (
   assert.equal(resolvePrefixCommandName("reputation"), "rep");
 });
 
+test("Avero prefix mentionable options resolve either a member or role", () => {
+  const role = { id: "12345678901234567", name: "Staff" };
+  const message = {
+    guild: {
+      members: { cache: new Map() },
+      channels: { cache: new Map() },
+      roles: { cache: new Map([[role.id, role]]) }
+    }
+  };
+  const command = {
+    data: { name: "example", options: [{ type: 9, name: "target", required: true }] }
+  };
+  const parsed = parseCommandArguments(command, ["<@&" + role.id + ">"], message);
+  assert.equal(parsed.options.getMentionable("target"), role);
+});
+
 test("Avero prefix parser rejects invalid required choices and booleans", () => {
   const message = { guild: { members: { cache: new Map() }, channels: { cache: new Map() }, roles: { cache: new Map() } } };
   const platformCommand = {
