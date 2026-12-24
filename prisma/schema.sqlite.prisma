@@ -485,6 +485,10 @@ model CreatorApplication {
   reviewedAt           DateTime?
   reviewReason         String?
   inviteTrackingOptOut Boolean  @default(false)
+  conversationThreadId String?
+  conversationStatus String @default("not_started")
+  conversationStartedAt DateTime?
+  conversationClosedAt DateTime?
   createdAt            DateTime @default(now())
   updatedAt            DateTime @updatedAt
 
