@@ -165,6 +165,19 @@ Overflow-menu action items in ordinary messages send component interactions with
 
 These helpers produce API payloads; the caller must still send them in a Components V2 message with `MessageFlags.IsComponentsV2` (or the raw equivalent flag `1 << 15`). Overflow menus must be placed in an Action Row or a Section accessory. Do not nest collapsibles.
 
+## Creator Boost response pattern
+
+Creator Boost uses the shared AveroUI system for every rich response surface:
+
+- `createPanel` for application cards, review outcomes, private status, dashboards, leaderboards and showcase posts.
+- `THEME.colors` for consistent primary, success, warning, muted and danger states.
+- `escapeMarkdown`, `maskedLink` and the mention helpers for safe user-supplied descriptions, validated platform links and display-only Discord references.
+- `discordTimestamp` for relative application and review times.
+- `getServerEmoji` and `getAssetSymbol` for available server emoji and the registered Avero coin symbol, with text fallbacks.
+- Components V2 is used for structured panels; interaction follow-ups remain ordinary compatible responses where Discord's webhook endpoint requires it.
+
+Keep Creator Boost panels to one clear title, one short explanation, a few high-value details and a concise footer. Do not add decorative separators to every section. Private application and dashboard details must remain ephemeral; public leaderboards and showcase announcements must suppress unintended mention notifications.
+
 ## Official references
 
 - Discord Support — Markdown Text 101: https://support.discord.com/hc/en-us/articles/210298617-Markdown-Text-101-Chat-Formatting-Bold-Italic-Underline
