@@ -399,9 +399,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await interaction.reply({ content: "Profile customization is available inside a server.", flags: MessageFlags.Ephemeral });
         return;
       }
+      const acknowledgedInteraction = await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral);
       const prisma = getPrismaClient();
       const settings = await getGuildSettings(prisma, interaction.guildId);
-      await handleProfileAccentModal(interaction, prisma, settings);
+      await handleProfileAccentModal(acknowledgedInteraction, prisma, settings);
     } catch (error) {
       console.error("Profile accent update failed:", error);
       const payload = { content: "Avero couldn't save your profile accent. Please try again.", flags: MessageFlags.Ephemeral };
@@ -416,9 +417,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await interaction.reply({ content: "Profile customization is available inside a server.", flags: MessageFlags.Ephemeral });
         return;
       }
+      const acknowledgedInteraction = await acknowledgeComponentUpdate(interaction);
       const prisma = getPrismaClient();
       const settings = await getGuildSettings(prisma, interaction.guildId);
-      await handleProfileBioModal(interaction, prisma, settings);
+      await handleProfileBioModal(acknowledgedInteraction, prisma, settings);
     } catch (error) {
       console.error("Profile bio update failed:", error);
       const payload = { content: "Avero couldn't save your profile bio. Please try again.", flags: MessageFlags.Ephemeral };
@@ -428,22 +430,27 @@ client.on(Events.InteractionCreate, async (interaction) => {
     return;
   }
   if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-autoresponder|")) {
-    try { await handleAutoresponderPanelModal(interaction, getPrismaClient()); }
-    catch (error) {
+    try {
+      const acknowledgedInteraction = await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral);
+      await handleAutoresponderPanelModal(acknowledgedInteraction, getPrismaClient());
+    } catch (error) {
       console.error("Autoresponder panel modal failed:", error);
       const payload = { content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't save that autoresponder setting.", flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;
   }
   if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-config-modal|")) {
     try {
-      await handleConfigModal(interaction, getPrismaClient());
+      const acknowledgedInteraction = await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral);
+      await handleConfigModal(acknowledgedInteraction, getPrismaClient());
     } catch (error) {
       const message = error instanceof TypeError || error instanceof RangeError ? error.message : "Settings could not be saved. Check the values and try again.";
       const payload = { content: message, flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;
