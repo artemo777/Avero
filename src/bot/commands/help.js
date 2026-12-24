@@ -1,3 +1,4 @@
+import { MessageFlags } from "discord.js";
 import { sendRawComponentsV2Reply, DISCORD_COMPONENT_TYPES as T } from "../discord-new-components.js";
 import { createCollapsible, createOverflowMenu, createOverflowMenuRow } from "../../../averoui/index.js";
 
@@ -45,6 +46,10 @@ export const helpCommand = Object.freeze({
         text("-# AVERO • COMMAND GUIDE")
       ]
     }];
+    if (!interaction.token) {
+      await interaction.reply({ flags: MessageFlags.IsComponentsV2, components });
+      return;
+    }
     await sendRawComponentsV2Reply(interaction, components);
   }
 });
