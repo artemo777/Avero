@@ -2,7 +2,7 @@ name: Test Avero
 
 on:
   pull_request:
-    branches: [main, "feat/**", "feature/**", "fix/**", "improve/**", "skatesum/**", "docs/**"]
+    branches: [main, "feat/**", "feature/**", "fix/**", "improve/**", "skatesum/**", "docs/**", "audit/**"]
   push:
     branches: [main, "migration/**"]
   workflow_dispatch:
