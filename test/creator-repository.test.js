@@ -121,5 +121,6 @@ test("Creator Boost conversation persistence is scoped to the application and op
   assert.equal((await closeCreatorConversation(prisma, "application-1", "guild-1")).count, 1);
   assert.equal(await getOpenCreatorConversationByThread(prisma, "thread-1"), row);
   assert.deepEqual(await listOpenCreatorConversationsForUser(prisma, "user-1"), [row]);
+  assert.equal(calls[4][1].take, 2, "two rows are enough to detect ambiguous active conversations");
   assert.deepEqual(calls[2][1].where, { id: "application-1", guildId: "guild-1", conversationStatus: "open" });
 });
