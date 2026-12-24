@@ -184,3 +184,11 @@ test("member mention trigger can target one exact user ID or Discord mention", (
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "" }), msg), false);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention" }), message("no ping")), false);
 });
+
+test("member-mention trigger requires an explicit user mention, not a reply reference", () => {
+  const replyOnly = message("", {
+    reference: { messageId: "message-id" },
+    mentions: { users: { size: 0, has: () => false }, repliedUser: { id: "111111111111111111" } }
+  });
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "111111111111111111" }), replyOnly), false);
+});
