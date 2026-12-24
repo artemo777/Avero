@@ -67,6 +67,7 @@ function normalizeMenuItem(item, { linkOnly = false } = {}) {
   if (style === "link" || style === MENU_ACTION_STYLES.LINK) {
     result.style = MENU_ACTION_STYLES.LINK;
     result.url = safeHttpsUrl(item.url);
+    if (result.url.length > 512) throw new RangeError("Menu item URL must be no more than 512 characters.");
     if (item.customId !== undefined || item.custom_id !== undefined) {
       throw new TypeError("Link menu items cannot have a custom ID.");
     }
@@ -111,6 +112,9 @@ export function createCollapsible({ items } = {}) {
       }
       if (!Array.isArray(item.components) || item.components.length === 0) {
         throw new RangeError("Collapsible item " + (index + 1) + " must contain at least one child component.");
+      }
+      if (item.components.length > 40) {
+        throw new RangeError("A collapsible item can contain no more than 40 child components.");
       }
       const components = item.components.map((component, componentIndex) => {
         const value = toComponentJSON(component, "Collapsible child " + (componentIndex + 1));
