@@ -61,7 +61,7 @@ test("help documents free game rules and the complete command guide", async () =
   });
   const text = panelText(response);
   assert.match(text, /free mini-games|free to play/);
-  assert.doesNotMatch(text, /\/(?:leaderboard|rank|activity)\b/i);
+  assert.match(text, /\\/leaderboard/);
   assert.match(text, /achievements/);
 });
 
