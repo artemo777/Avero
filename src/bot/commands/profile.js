@@ -1,6 +1,6 @@
 import {
   ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MediaGalleryBuilder,
-  MediaGalleryItemBuilder, MessageFlags, ModalBuilder, SectionBuilder, StringSelectMenuBuilder,
+  MediaGalleryItemBuilder, LabelBuilder, MessageFlags, ModalBuilder, SectionBuilder, StringSelectMenuBuilder,
   TextDisplayBuilder, TextInputBuilder, TextInputStyle, ThumbnailBuilder
 } from "discord.js";
 import { loadImage } from "@napi-rs/canvas";
@@ -308,7 +308,6 @@ export const profileEditCommand = Object.freeze({
 export function showProfileBioModal(interaction) {
   const input = new TextInputBuilder()
     .setCustomId("bio")
-    .setLabel("Profile bio")
     .setStyle(TextInputStyle.Paragraph)
     .setRequired(false)
     .setMaxLength(120)
@@ -316,7 +315,7 @@ export function showProfileBioModal(interaction) {
   const modal = new ModalBuilder()
     .setCustomId("avero-profile-bio|" + interaction.user.id)
     .setTitle("Customize your profile bio")
-    .addComponents(new ActionRowBuilder().addComponents(input));
+    .addLabelComponents(new LabelBuilder().setLabel("Profile bio").setTextInputComponent(input));
   return interaction.showModal(modal);
 }
 
