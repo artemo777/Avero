@@ -59,6 +59,10 @@ function roleSelectRow(customId, placeholder) {
     new RoleSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(1).setMaxValues(1)
   );
 }
+
+function selectedUserId(interaction) {
+  return interaction.users?.first()?.id ?? interaction.values?.[0] ?? null;
+}
 function reactionEmojiModal(roleId) {
   const input = new TextInputBuilder()
     .setCustomId("reactionEmoji")
@@ -1061,7 +1065,7 @@ export async function handleConfigSelect(interaction, prisma) {
     return true;
   }
   if (action === "creator-boost-revoke-user") {
-    const userId = interaction.values?.[0];
+    const userId = selectedUserId(interaction);
     const milestones = await listCreatorRewardMilestones(prisma, interaction.guildId);
     if (!milestones.length) { await interaction.reply({ content: "No milestones are configured.", flags: MessageFlags.Ephemeral }); return true; }
     const menu = new StringSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-revoke-milestone|" + userId)
@@ -1186,7 +1190,7 @@ export async function handleConfigSelect(interaction, prisma) {
     return true;
   }
   if (action === "bonus-role" || action === "bonus-user") {
-    const targetId = interaction.values?.[0];
+    const targetId = action === "bonus-user" ? selectedUserId(interaction) : interaction.values?.[0];
     const mode = extra;
     if (!["edit", "remove"].includes(mode) || !ROLE_ID_PATTERN.test(targetId || "")) {
       const finish = interaction.deferred ? interaction.editReply.bind(interaction) : interaction.update.bind(interaction);
@@ -1276,7 +1280,7 @@ export async function handleConfigSelect(interaction, prisma) {
 
   if (action === "reaction-user") {
     const mode = extra;
-    const userId = interaction.values?.[0];
+    const userId = selectedUserId(interaction);
     if (!["add", "remove"].includes(mode) || !ROLE_ID_PATTERN.test(userId || "")) {
       await interaction.update({ content: "That member selection was invalid.", components: [] }); return true;
     }
