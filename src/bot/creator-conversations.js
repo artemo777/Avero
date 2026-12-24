@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, MessageFlags,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, LabelBuilder, MessageFlags,
   ModalBuilder, TextInputBuilder, TextInputStyle
 } from "discord.js";
 import { createPanel, THEME, escapeMarkdown } from "../../averoui/index.js";
@@ -37,7 +37,7 @@ export async function startCreatorConversation(interaction, prisma, application)
   if (!guild || !channel?.threads?.create) throw new TypeError("Open the application from its configured server channel.");
   const botMember = guild.members.me ?? await guild.members.fetchMe();
   const permissions = channel.permissionsFor(botMember);
-  const required = ["ViewChannel", "SendMessages", "CreatePrivateThreads", "SendMessagesInThreads"];
+  const required = ["ViewChannel", "SendMessages", "CreatePrivateThreads", "SendMessagesInThreads", "ManageThreads"];
   if (!permissions?.has(required)) {
     throw new RangeError("Avero needs View Channel, Send Messages, Create Private Threads, and Send Messages in Threads in the applications channel.");
   }
@@ -54,7 +54,7 @@ export async function startCreatorConversation(interaction, prisma, application)
     }
     thread = await channel.threads.create({
       name: ("Creator · " + application.id.slice(0, 8)).slice(0, 100),
-      type: 12,
+      type: ChannelType.PrivateThread,
       invitable: false,
       autoArchiveDuration: 1440,
       reason: "Private Creator Boost application follow-up"
@@ -83,38 +83,38 @@ export async function startCreatorConversation(interaction, prisma, application)
     }
   }
 
-  await thread.members.add(interaction.user.id);
-  if (created) {
-    await thread.send({
-      content: [
-        "**Creator Boost application conversation**",
-        "This is a private staff-only channel. Messages you send here are delivered to the applicant by DM.",
-        "Applicant replies sent to Avero's DMs appear here.",
-        "Do not share passwords, login codes, or other sensitive account information."
-      ].join("\n"),
-      components: [new ActionRowBuilder().addComponents(
-        new ButtonBuilder()
-          .setCustomId("avero-creator|close|" + application.id)
-          .setLabel("Close conversation")
-          .setStyle(ButtonStyle.Secondary)
-      )],
-      allowedMentions: { parse: [] }
-    });
-  }
-
-  const applicant = await interaction.client.users.fetch(application.userId);
   try {
+    await thread.members.add(interaction.user.id);
+    if (created) {
+      await thread.send({
+        content: [
+          "**Creator Boost application conversation**",
+          "This is a private staff-only channel. Messages you send here are delivered to the applicant by DM.",
+          "Applicant replies sent to Avero's DMs appear here.",
+          "Do not share passwords, login codes, or other sensitive account information."
+        ].join("\n"),
+        components: [new ActionRowBuilder().addComponents(
+          new ButtonBuilder()
+            .setCustomId("avero-creator|close|" + application.id)
+            .setLabel("Close conversation")
+            .setStyle(ButtonStyle.Secondary)
+        )],
+        allowedMentions: { parse: [] }
+      });
+    }
+    const applicant = await interaction.client.users.fetch(application.userId);
     await applicant.send({
       flags: MessageFlags.IsComponentsV2,
       components: [conversationDmPanel(application, guild.name)],
       allowedMentions: { parse: [] }
     });
-  } catch {
+  } catch (error) {
     if (created) {
       await closeCreatorConversation(prisma, application.id, application.guildId).catch(() => {});
-      await thread.delete("Applicant DMs are unavailable").catch(() => {});
+      await thread.delete("Creator Boost conversation setup failed").catch(() => {});
     }
-    throw new RangeError("Avero couldn't DM the applicant. Ask them to enable server-member DMs, then try again.");
+    if (error instanceof RangeError || error instanceof TypeError) throw error;
+    throw new RangeError("Avero couldn't start the private DM conversation. Check the applicant's DM settings and the bot's thread permissions, then try again.");
   }
   return { thread, created };
 }
