@@ -181,9 +181,11 @@ function ruleResponsePanel(ruleId, matchType, currentResponse = "text", mentionT
   );
 }
 
-function ruleModal(ruleId, matchType, responseType, rule = null, mentionTarget = "") {
+export function ruleModal(ruleId, matchType, responseType, rule = null, mentionTarget = "") {
   const decoded = rule ? decodeAutoResponseContent(rule.responseContent) : { content: "", media: null };
-  const label = (name, description, component) => ({ type: 18, label: name, description, component });
+  const label = (name, description, component) => ({
+    type: 18, label: name, description: String(description ?? "").slice(0, 100), component
+  });
   const text = (customId, style, maxLength, required, value) => ({
     type: 4, custom_id: customId, style, min_length: 0, max_length: maxLength, required,
     ...(value ? { value: String(value).slice(0, maxLength) } : {})
@@ -220,11 +222,23 @@ function advancedRuleModal(rule) {
   );
   return modal;
 }
+export function parseMessageMilestoneThreshold(rawValue) {
+  const raw = String(rawValue ?? "").trim();
+  if (!/^(?:\\d{1,6}|\\d{1,3}(?:,\\d{3})+)$/.test(raw)) {
+    throw new RangeError("Enter a whole message count, such as 5,000 or 100,000.");
+  }
+  const threshold = Number(raw.replace(/,/g, ""));
+  if (!isValidMessageMilestone(threshold)) {
+    throw new RangeError("Choose a milestone from 5,000 to 100,000 in steps of 5,000.");
+  }
+  return threshold;
+}
+
 function milestoneModal(entry = null) {
   const modal = new ModalBuilder().setCustomId(PREFIX + "milestone-save")
     .setTitle(entry ? "Edit message milestone" : "Set message milestone");
   modal.addComponents(
-    input("threshold", "Threshold (5,000 to 100,000)", entry?.threshold ?? "", TextInputStyle.Short, true, 6),
+    input("threshold", "Threshold (5,000 to 100,000)", entry?.threshold?.toLocaleString("en-US") ?? "", TextInputStyle.Short, true, 7),
     input("response", "Announcement text (Markdown supported)", entry?.responseContent ?? "", TextInputStyle.Paragraph, true, 1800)
   );
   return modal;
@@ -686,7 +700,7 @@ export async function handleAutoresponderPanelModal(i, prisma) {
     return true;
   }
   if (action === "milestone-save") {
-    const threshold = Number(i.fields.getTextInputValue("threshold").trim());
+    const threshold = parseMessageMilestoneThreshold(i.fields.getTextInputValue("threshold"));
     const response = i.fields.getTextInputValue("response").trim();
     if (!isValidMessageMilestone(threshold)) throw new RangeError("Choose a milestone from 5,000 to 100,000 in steps of 5,000.");
     if (!response || response.length > 1800) throw new RangeError("Enter an announcement between 1 and 1,800 characters.");
