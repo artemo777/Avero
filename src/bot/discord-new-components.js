@@ -11,12 +11,73 @@ export const DISCORD_COMPONENT_TYPES = Object.freeze({
   LABEL: 18
 });
 
+function countMessageComponents(node) {
+  if (!node || typeof node !== "object") return 0;
+  let count = 1;
+  for (const child of node.components ?? []) count += countMessageComponents(child);
+  for (const item of node.items ?? []) {
+    for (const child of item.components ?? []) count += countMessageComponents(child);
+  }
+  for (const group of node.groups ?? []) {
+    for (const child of group.components ?? []) count += countMessageComponents(child);
+  }
+  if (node.accessory) count += countMessageComponents(node.accessory);
+  return count;
+}
+
+function collectMessageCustomIds(node, ids = []) {
+  if (!node || typeof node !== "object") return ids;
+  if (typeof node.custom_id === "string") ids.push(node.custom_id);
+  for (const child of node.components ?? []) collectMessageCustomIds(child, ids);
+  for (const item of node.items ?? []) {
+    for (const child of item.components ?? []) collectMessageCustomIds(child, ids);
+  }
+  for (const group of node.groups ?? []) {
+    for (const child of group.components ?? []) collectMessageCustomIds(child, ids);
+  }
+  if (node.accessory) collectMessageCustomIds(node.accessory, ids);
+  return ids;
+}
+
+function validateComponentsV2Message(components) {
+  if (!Array.isArray(components) || components.length === 0) {
+    throw new TypeError("A Components V2 message needs at least one component.");
+  }
+  const total = components.reduce((count, component) => count + countMessageComponents(component), 0);
+  if (total > 40) throw new RangeError("A Components V2 message may contain no more than 40 components.");
+  const ids = collectMessageCustomIds(components);
+  if (new Set(ids).size !== ids.length) {
+    throw new RangeError("A Components V2 message cannot contain duplicate custom IDs.");
+  }
+  const visit = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (node.type === DISCORD_COMPONENT_TYPES.CONTAINER &&
+        (!Array.isArray(node.components) || node.components.length > 10)) {
+      throw new RangeError("A Components V2 container may contain no more than 10 direct child components.");
+    }
+    if (node.type === DISCORD_COMPONENT_TYPES.TEXT_DISPLAY &&
+        (typeof node.content !== "string" || node.content.length > 4000)) {
+      throw new RangeError("A Components V2 Text Display must contain no more than 4,000 characters.");
+    }
+    if (node.type === DISCORD_COMPONENT_TYPES.ACTION_ROW &&
+        (!Array.isArray(node.components) || node.components.length < 1 || node.components.length > 5)) {
+      throw new RangeError("A Components V2 Action Row must contain between 1 and 5 components.");
+    }
+    for (const child of node.components ?? []) visit(child);
+    for (const item of node.items ?? []) for (const child of item.components ?? []) visit(child);
+    for (const group of node.groups ?? []) for (const child of group.components ?? []) visit(child);
+    if (node.accessory) visit(node.accessory);
+  };
+  for (const component of components) visit(component);
+}
+
 /**
  * Send a Components V2 interaction callback without builder serialization.
  * This keeps new Discord component types usable while discord.js builders
  * catch up with the API. Only use with validated API component payloads.
  */
 export async function sendRawComponentsV2Reply(interaction, components, { ephemeral = false } = {}) {
+  validateComponentsV2Message(components);
   const flags = 1 << 15 | (ephemeral ? 1 << 6 : 0);
   return interaction.client.rest.post(
     Routes.interactionCallback(interaction.id, interaction.token),
