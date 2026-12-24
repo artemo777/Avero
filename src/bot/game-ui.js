@@ -171,7 +171,7 @@ export function createGamePanel({ title, description, sections = [], sectionButt
       }
     }
   }
-  const customIds = [...sectionButtons.flat(), ...buttons].map((entry) => entry.customId).filter(Boolean)
+  const customIds = [...sectionButtons.flat(), ...buttons].map((entry) => entry?.customId).filter(Boolean)
     .concat(selectMenus.flatMap((row) => {
       const value = typeof row?.toJSON === "function" ? row.toJSON() : row;
       return value.components.map((component) => component.custom_id).filter(Boolean);
