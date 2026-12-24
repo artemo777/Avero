@@ -13,7 +13,7 @@ function fakeThread() {
     isThread: () => true,
     members: { add: async () => {} },
     send: async (payload) => { sent.push(payload); return payload; },
-    setArchived: async (value) => { this.archived = value; },
+    setArchived: async function (value) { this.archived = value; },
     delete: async () => {}
   };
 }
@@ -45,7 +45,7 @@ test("Creator Boost staff can start a private DM conversation from an applicatio
   assert.equal(saved.data.conversationThreadId, "thread-1");
   assert.equal(thread.sent.length, 1);
   assert.equal(dm.flags & (1 << 15), 1 << 15);
-  assert.equal(dm.components[0].components.at(-1).components[0].custom_id, "avero-creator-dm|reply|application-1");
+  assert.equal(dm.components[0].toJSON().components.at(-1).components[0].custom_id, "avero-creator-dm|reply|application-1");
 });
 
 test("Creator Boost conversation startup rejects missing private-thread permissions", async () => {
@@ -65,7 +65,7 @@ test("applicant DM reply button opens a modal tied to its application", async ()
     showModal: async (value) => { modal = value; }
   };
   await showCreatorConversationReplyModal(interaction);
-  assert.equal(modal.data.custom_id, "avero-creator-dm-reply|application-1");
+  assert.equal(modal.toJSON().custom_id, "avero-creator-dm-reply|application-1");
 });
 
 test("applicant modal replies are delivered only to their own active application thread", async () => {
