@@ -13,7 +13,7 @@ const PREFIX_COMMAND_ALIASES = Object.freeze({
   careers: "work", job: "work",
   mini: "games", play: "games",
   store: "shop", market: "shop",
-  rep: "reputation", reputation: "reputation",
+  rep: "rep", reputation: "rep",
   helpme: "help", commands: "help",
   flip: "coinflip", cf: "coinflip",
   rockpaper: "rps", rockpaperscissors: "rps"
@@ -41,7 +41,8 @@ function optionValue(option, raw, message) {
   if (raw === undefined) return null;
   switch (option.type) {
     case 4: {
-      const value = Number.parseInt(raw, 10);
+      if (!/^-?\\d+$/.test(String(raw).trim())) return null;
+      const value = Number(raw);
       return Number.isSafeInteger(value) ? value : null;
     }
     case 10: {
@@ -171,6 +172,11 @@ function prefixInteraction(message, options) {
     async deferReply() {
       this.deferred = true;
       await message.channel.sendTyping().catch(() => {});
+    },
+    async showModal() {
+      return this.reply({
+        content: "This action needs a Discord form. Open the matching slash command from Discord's command menu to continue."
+      });
     },
     async editReply(payload) {
       if (responseMessage) return responseMessage.edit(payload);
