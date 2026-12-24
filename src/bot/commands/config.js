@@ -607,7 +607,7 @@ export async function handleConfigButton(interaction, prisma) {
   }
   if (action === "creator-boost-application-channel" || action === "creator-boost-showcase-channel") {
     const key = action.endsWith("application-channel") ? "applicationChannelId" : "showcaseChannelId";
-    await interaction.reply({ content: "Choose the " + (key === "applicationChannelId" ? "private staff application" : "creator showcase") + " channel.", components: [new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-channel|" + key).setPlaceholder("Choose a text channel").setMinValues(1).setMaxValues(1).setChannelTypes([ChannelType.GuildText, ChannelType.GuildAnnouncement]))], flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: "Choose the " + (key === "applicationChannelId" ? "private staff application" : "creator showcase") + " channel.", components: [new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-channel|" + key).setPlaceholder("Choose a text channel").setMinValues(1).setMaxValues(1).setChannelTypes(key === "applicationChannelId" ? [ChannelType.GuildText] : [ChannelType.GuildText, ChannelType.GuildAnnouncement]))], flags: MessageFlags.Ephemeral });
     return true;
   }
 
