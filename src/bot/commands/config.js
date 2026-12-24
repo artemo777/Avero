@@ -507,20 +507,14 @@ export function buildConfigPanel(settings, guildName) {
       "**CREATOR BOOST**\n" + (settings.creatorBoostSettings?.enabled === false ? "Paused" : "Enabled") + " · " + (settings.creatorBoostSettings?.reviewerRoleIds?.length ?? 0) + " reviewer role(s)",
       "**SERVER IDENTITY & APPEARANCE**\nName: " + profileName + " · Theme: **" + themeLabel + "**\n" + profileBio
     ],
-    sectionButtons: [
-      [
-        { customId: "avero-config|toggle-games", label: settings.gamesEnabled ? "Pause games" : "Enable games" },
-        { customId: "avero-config|toggle-currency", label: settings.currencyEnabled ? "Pause currency" : "Enable currency" }
-      ],
-      [{ customId: "avero-config|games", label: "Edit reward amounts" }],
-      [
-        { customId: "avero-config|role-bonuses", label: "Configure role bonuses" },
-        { customId: "avero-config|live-boards", label: "Live leaderboards" },
-        { customId: "avero-config|reaction-perks", label: "Reaction perks" }
-      ],
-      themeButtons
-    ],
     buttons: [
+      { customId: "avero-config|toggle-games", label: settings.gamesEnabled ? "Pause games" : "Enable games" },
+      { customId: "avero-config|toggle-currency", label: settings.currencyEnabled ? "Pause currency" : "Enable currency" },
+      { customId: "avero-config|games", label: "Edit reward amounts" },
+      { customId: "avero-config|role-bonuses", label: "Configure role bonuses" },
+      { customId: "avero-config|live-boards", label: "Live leaderboards" },
+      { customId: "avero-config|reaction-perks", label: "Reaction perks" },
+      ...themeButtons,
       { customId: "avero-config|permissions-open", label: "Roles & permissions", style: ButtonStyle.Secondary },
       { customId: "avero-config|creator-boost", label: "Creator Boost settings", style: ButtonStyle.Secondary },
       { customId: "avero-config|profile", label: "Edit server identity" },
