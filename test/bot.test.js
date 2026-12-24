@@ -11,6 +11,7 @@ import { profileCommand, profileEditCommand, handleProfileBioModal } from "../sr
 import { commands } from "../src/bot/commands/index.js";
 import { createGamePanel, handleGameComponent, readComponentId, renderCollectionSets, renderGames, renderInventory, runCoinflip, runRps } from "../src/bot/game-ui.js";
 import { buildConfigPanel, buildCreatorBoostConfigPanel } from "../src/bot/commands/config.js";
+import { acknowledgeComponentUpdate } from "../src/bot/interaction-ack.js";
 import { creatorCommand } from "../src/bot/commands/creator.js";
 
 test("bot configuration requires a token without exposing its value", () => {
@@ -858,4 +859,35 @@ test("profile command blocks bio and banner edits while currency is paused but l
     content: "Currency is paused by this server's admins. Profile customization is unavailable right now.",
     flags: MessageFlags.Ephemeral
   });
+});
+
+
+test("acknowledged Components V2 game updates edit the original response instead of following up", async () => {
+  let deferred = 0;
+  let edited;
+  let followedUp = 0;
+  const interaction = {
+    deferred: false,
+    replied: false,
+    message: { flags: { has: (flag) => flag === MessageFlags.IsComponentsV2 } },
+    deferUpdate: async () => { deferred += 1; interaction.deferred = true; },
+    editReply: async (payload) => { edited = payload; },
+    followUp: async () => { followedUp += 1; }
+  };
+
+  const acknowledged = await acknowledgeComponentUpdate(interaction);
+  await acknowledged.update({
+    flags: MessageFlags.IsComponentsV2,
+    components: [{ type: 17 }],
+    files: [],
+    attachments: []
+  });
+
+  assert.equal(deferred, 1);
+  assert.equal(followedUp, 0);
+  assert.equal(edited.flags, MessageFlags.IsComponentsV2);
+  assert.deepEqual(edited.components, [{ type: 17 }]);
+  assert.equal(edited.content, null);
+  assert.deepEqual(edited.embeds, []);
+  assert.deepEqual(edited.attachments, []);
 });
