@@ -17,6 +17,7 @@ test("component interactions are acknowledged before work and map updates to edi
   assert.deepEqual(calls, ["deferUpdate"]);
   await acknowledged.reply({ content: "private error" });
   await acknowledged.update({ content: "updated panel" });
+  await acknowledged.deferUpdate();
   assert.deepEqual(calls, [
     "deferUpdate",
     ["followUp", { content: "private error" }],
@@ -24,6 +25,20 @@ test("component interactions are acknowledged before work and map updates to edi
   ]);
   assert.equal(acknowledged.customId, interaction.customId);
   assert.equal(acknowledged.isButton(), true);
+});
+
+test("component acknowledgement does not defer an already acknowledged interaction twice", async () => {
+  const calls = [];
+  const interaction = {
+    deferred: true,
+    replied: false,
+    async deferUpdate() { calls.push("deferUpdate"); },
+    async followUp() {},
+    async editReply() {}
+  };
+  const acknowledged = await acknowledgeComponentUpdate(interaction);
+  await acknowledged.deferUpdate();
+  assert.deepEqual(calls, []);
 });
 
 test("component acknowledgement rejects missing interaction objects", async () => {
