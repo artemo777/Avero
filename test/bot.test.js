@@ -58,6 +58,41 @@ test("game UI Components V2 panels honor the requested accent color", () => {
   assert.equal(panel.accent_color, THEME.colors.success);
 });
 
+test("game UI panels reject Components V2 container child overflow", () => {
+  assert.throws(() => createGamePanel({
+    title: "Too many children",
+    description: "Test",
+    sections: Array.from({ length: 9 }, (_, index) => "Section " + index)
+  }), /no more than 10 direct child components/);
+});
+
+test("game UI panels reject overlong text displays", () => {
+  assert.throws(() => createGamePanel({
+    title: "Long text",
+    description: "x".repeat(4001)
+  }), /4,000 characters/);
+});
+
+test("game UI panels reject malformed select menu rows", () => {
+  assert.throws(() => createGamePanel({
+    title: "Invalid selector row",
+    description: "Test",
+    selectMenus: [{ type: 1, components: [{ type: 3 }, { type: 3 }] }]
+  }), /own Action Row/);
+});
+
+test("game UI panels reject section button rows over Discord's five-button limit", () => {
+  assert.throws(() => createGamePanel({
+    title: "Too many section buttons",
+    description: "Test",
+    sections: ["Section"],
+    sectionButtons: [[1, 2, 3, 4, 5, 6].map((index) => ({
+      customId: "section-" + index,
+      label: "Button " + index
+    }))]
+  }), /between 1 and 5 buttons/);
+});
+
 test("ping command uses a compact shared AveroUI Components V2 panel", async () => {
   let response;
   await pingCommand.execute({
