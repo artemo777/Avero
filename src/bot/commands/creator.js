@@ -56,6 +56,15 @@ function creatorMetric(label, value) {
   return bold(label) + " · " + value;
 }
 
+function formatCreatorCount(value) {
+  const numeric = typeof value === "bigint"
+    ? value
+    : typeof value === "string" && /^\\d+$/.test(value)
+      ? BigInt(value)
+      : Number(value ?? 0);
+  return new Intl.NumberFormat("en").format(numeric);
+}
+
 function creatorNotice(title, description, accentColor = THEME.colors.primary, footer = "Avero Creator Boost") {
   return {
     flags: MessageFlags.IsComponentsV2,
@@ -342,7 +351,7 @@ export async function handleCreatorReviewButton(interaction, prisma) {
 export const creatorCommand = Object.freeze({
   data: Object.freeze({
     name: "creator",
-    description: "Apply for Creator Boost or share a new creator video.",
+    description: "Creator applications, submissions and insights.",
     options: [
       { type: 1, name: "apply", description: "Apply to join this server’s Creator Boost programme." },
       { type: 1, name: "status", description: "Check your Creator Boost application status and next steps." },
@@ -452,7 +461,7 @@ export const creatorCommand = Object.freeze({
     if (action === "dashboard") {
       await processCreatorMilestoneRewards(interaction.guild, prisma, interaction.user.id);
       const stats = await getCreatorDashboard(prisma, interaction.guildId, interaction.user.id);
-      const number = (value) => new Intl.NumberFormat("en").format(Number(value ?? 0));
+      const number = formatCreatorCount;
       const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + number(count) + "**").join(" · ") || "No videos yet";
       const inviteTrackingLabel = process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED !== "true" ? "Server disabled" : !stats.approved ? "Not active" : stats.inviteTrackingOptOut ? "Off" : "On";
       const progress = stats.milestones.map((item) => (item.reached ? getServerEmoji("success", "✓") : "•") + " " + escapeMarkdown(item.name) + " — " + number(item.current) + "/" + number(item.threshold) + " " + item.metric).join("\n") || "No milestones configured by this server.";
@@ -483,7 +492,7 @@ export const creatorCommand = Object.freeze({
       const days = period === "7_days" ? 7 : period === "30_days" ? 30 : null;
       const since = days ? new Date(Date.now() - days * 24 * 60 * 60 * 1000) : null;
       const rows = await getCreatorLeaderboard(prisma, interaction.guildId, metric, 10, since);
-      const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** " + userMention(row.userId) + " — " + new Intl.NumberFormat("en").format(Number(row.score)) + (metric === "videos" ? " videos" : metric === "invites" ? " invites" : " views")).join("\n") : "No Creator Boost activity has been recorded yet.";
+      const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** " + userMention(row.userId) + " — " + formatCreatorCount(row.score) + (metric === "videos" ? " videos" : metric === "invites" ? " invites" : " views")).join("\n") : "No Creator Boost activity has been recorded yet.";
       const leaderboard = creatorPanel({
         eyebrow: "AVERO / CREATOR BOOST · PUBLIC RANKINGS",
         title: metric === "videos" ? "Video leaderboard" : metric === "invites" ? "Invite leaderboard" : "Platform views leaderboard",
