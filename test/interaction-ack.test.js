@@ -67,3 +67,33 @@ test("profile command is acknowledged before work and prevents duplicate deferra
   ]);
   assert.equal(acknowledged.deferred, true);
 });
+
+for (const [label, typeMethod] of [
+  ["string", "isStringSelectMenu"],
+  ["channel", "isChannelSelectMenu"],
+  ["role", "isRoleSelectMenu"],
+  ["user", "isUserSelectMenu"]
+]) {
+  test(typeMethod + " selections use the shared acknowledgement and edit path", async () => {
+    const calls = [];
+    const interaction = {
+      deferred: false,
+      replied: false,
+      customId: "avero-config-select|test",
+      values: ["selected-id"],
+      async deferUpdate() { calls.push("deferUpdate"); this.deferred = true; },
+      async followUp(payload) { calls.push(["followUp", payload]); },
+      async editReply(payload) { calls.push(["editReply", payload]); },
+      [typeMethod]() { return true; }
+    };
+    const acknowledged = await acknowledgeComponentUpdate(interaction);
+    await acknowledged.update({ content: label + " selection handled" });
+    assert.deepEqual(calls, [
+      "deferUpdate",
+      ["editReply", { content: label + " selection handled" }]
+    ]);
+    assert.equal(acknowledged.customId, interaction.customId);
+    assert.deepEqual(acknowledged.values, ["selected-id"]);
+    assert.equal(acknowledged[typeMethod](), true);
+  });
+}
