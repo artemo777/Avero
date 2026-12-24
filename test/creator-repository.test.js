@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, isApprovedCreator,
-  recordCreatorVideo, setCreatorApplicationMessage
+  getLatestCreatorApplication, recordCreatorVideo, setCreatorApplicationMessage, withdrawPendingCreatorApplication
 } from "../src/db/creator-repository.js";
 
 test("creator applications are saved and pending or approved applications cannot be duplicated", async () => {
@@ -123,4 +123,44 @@ test("Creator Boost conversation persistence is scoped to the application and op
   assert.deepEqual(await listOpenCreatorConversationsForUser(prisma, "user-1"), [row]);
   assert.equal(calls[4][1].take, 2, "two rows are enough to detect ambiguous active conversations");
   assert.deepEqual(calls[2][1].where, { id: "application-1", guildId: "guild-1", conversationStatus: "open" });
+});
+
+test("Creator Boost status lookup is scoped to the current server and member", async () => {
+  let args;
+  const application = { id: "application-1", status: "pending" };
+  const prisma = { creatorApplication: { findFirst: async (value) => { args = value; return application; } } };
+  assert.equal(await getLatestCreatorApplication(prisma, "guild-1", "user-1"), application);
+  assert.deepEqual(args, {
+    where: { guildId: "guild-1", userId: "user-1" },
+    orderBy: [{ updatedAt: "desc" }, { createdAt: "desc" }]
+  });
+});
+
+test("Creator Boost withdrawal closes only the applicant's pending application", async () => {
+  const calls = [];
+  const application = { id: "application-1", guildId: "guild-1", userId: "user-1", status: "pending" };
+  const prisma = {
+    creatorApplication: {
+      findFirst: async () => application,
+      updateMany: async (args) => { calls.push(args); return { count: 1 }; }
+    }
+  };
+  const result = await withdrawPendingCreatorApplication(prisma, "guild-1", "user-1");
+  assert.equal(result.withdrawn, true);
+  assert.equal(result.application.status, "withdrawn");
+  assert.deepEqual(calls[0].where, {
+    id: "application-1", guildId: "guild-1", userId: "user-1", status: "pending"
+  });
+  assert.equal(calls[0].data.status, "withdrawn");
+  assert.equal(calls[0].data.reviewReason, "Withdrawn by applicant");
+});
+
+test("Creator Boost cannot withdraw an approved or missing application", async () => {
+  const approved = { id: "application-2", status: "approved" };
+  const prisma = { creatorApplication: { findFirst: async () => approved, updateMany: async () => { throw new Error("must not update"); } } };
+  const result = await withdrawPendingCreatorApplication(prisma, "guild-1", "user-1");
+  assert.equal(result.withdrawn, false);
+  assert.equal(result.application, approved);
+  const missing = await withdrawPendingCreatorApplication({ creatorApplication: { findFirst: async () => null } }, "guild-1", "user-1");
+  assert.deepEqual(missing, { withdrawn: false, application: null });
 });
