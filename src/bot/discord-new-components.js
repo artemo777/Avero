@@ -26,6 +26,10 @@ function countMessageComponents(node) {
 }
 
 function collectMessageCustomIds(node, ids = []) {
+  if (Array.isArray(node)) {
+    for (const child of node) collectMessageCustomIds(child, ids);
+    return ids;
+  }
   if (!node || typeof node !== "object") return ids;
   if (typeof node.custom_id === "string") ids.push(node.custom_id);
   for (const child of node.components ?? []) collectMessageCustomIds(child, ids);
