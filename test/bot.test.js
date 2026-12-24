@@ -783,7 +783,7 @@ test("config dashboard groups compact monochrome controls inside its Components 
   assert.equal(panel.type, 17);
   assert.equal(panel.accent_color, THEME.colors.primary);
   const rows = panel.components.filter((component) => component.type === 1);
-  assert.equal(rows.length, 5);
+  assert.equal(rows.length, 3);
   const buttons = rows.flatMap((row) => row.components);
   assert.equal(buttons.length, 15);
   assert.ok(buttons.every((button) => button.style === 2));
