@@ -496,9 +496,13 @@ export const creatorCommand = Object.freeze({
       if (!result.updated) {
         await interaction.editReply(creatorNotice("Approval required", "Invite tracking preferences become available after your Creator Boost application is approved.", THEME.colors.warning));
       } else {
-        await interaction.editReply({ content: trackInvites
-          ? "Invite attribution is enabled. New qualifying joins can count toward your Creator Boost stats and milestones."
-          : "Invite attribution is disabled. Avero deleted your previously stored invite-attribution records. Previously earned rewards remain unless staff revoke them; video submissions and platform metrics are unchanged." });
+        await interaction.editReply(creatorNotice(
+          trackInvites ? "Invite attribution enabled" : "Invite attribution disabled",
+          trackInvites
+            ? "New qualifying joins can count toward your Creator Boost stats and milestones."
+            : "Previously stored invite-attribution records were deleted. Earned rewards remain unless staff revoke them; video submissions and platform metrics are unchanged.",
+          trackInvites ? THEME.colors.success : THEME.colors.muted
+        ));
       }
       return;
     }
@@ -514,17 +518,30 @@ export const creatorCommand = Object.freeze({
         state, guildId: interaction.guildId, userId: interaction.user.id, platform,
         expiresAt: new Date(Date.now() + 10 * 60 * 1000)
       });
-      await interaction.editReply({ content: "Connect your " + (platform === "youtube" ? "YouTube" : "TikTok") + " account using this official authorization link. The link expires in 10 minutes.\n" + authorizationUrl });
+      await interaction.editReply({
+        flags: MessageFlags.IsComponentsV2,
+        components: [creatorPanel({
+          title: "Connect " + (platform === "youtube" ? "YouTube" : "TikTok"),
+          description: "Continue with the platform’s official authorization page. This one-time link expires in 10 minutes.",
+          sections: [maskedLink("Authorize " + (platform === "youtube" ? "YouTube" : "TikTok"), authorizationUrl)],
+          footer: "Avero never asks for your platform password",
+          accentColor: THEME.colors.primary
+        })]
+      });
       return;
     }
     if (action === "disconnect") {
       const platform = interaction.options.getString("platform");
       const result = await revokeCreatorPlatformConnection(prisma, interaction.guildId, interaction.user.id, platform);
-      await interaction.editReply({ content: !result
-        ? "No connected " + platform + " account was found."
-        : result.revoked
-          ? "Your " + (platform === "youtube" ? "YouTube" : "TikTok") + " connection was revoked and its stored credentials were deleted."
-          : "Your stored " + platform + " credentials were deleted, but Avero could not confirm remote token revocation. Remove Avero from the platform's connected-app settings as well." });
+      await interaction.editReply(creatorNotice(
+        !result ? "No connection found" : result.revoked ? "Account disconnected" : "Local connection removed",
+        !result
+          ? "No connected " + platform + " account was found."
+          : result.revoked
+            ? "Your " + (platform === "youtube" ? "YouTube" : "TikTok") + " authorization was revoked and its stored credentials were deleted."
+            : "Your stored credentials were deleted, but Avero could not confirm remote token revocation. Also remove Avero from the platform’s connected-app settings.",
+        !result ? THEME.colors.muted : result.revoked ? THEME.colors.success : THEME.colors.warning
+      ));
       return;
     }
     const platform = interaction.options.getString("platform");
@@ -546,7 +563,7 @@ export const creatorCommand = Object.freeze({
         title: escapeMarkdown(title),
         description: "New creator submission · support their latest work.",
         sections: [
-          "**Creator** · <@" + interaction.user.id + ">",
+          creatorMetric("Creator", userMention(interaction.user.id)),
           "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
           creatorMetric("Watch", maskedLink("Open video", videoUrl))
         ],
@@ -573,6 +590,6 @@ export const creatorCommand = Object.freeze({
       await interaction.editReply(creatorNotice("Video shared", "Your video was posted in " + channel.toString() + " and added to your submission history.", THEME.colors.success));
       return;
     }
-    await interaction.editReply({ content: "Choose Apply or Submit." });
+    await interaction.editReply(creatorNotice("Choose a creator action", "Use /creator apply to join Creator Boost or /creator submit to share a video.", THEME.colors.muted));
   }
 });
