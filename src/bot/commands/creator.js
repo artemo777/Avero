@@ -36,7 +36,8 @@ async function sendToChannel(channel, payload) {
   if (!channel || !channel.isTextBased?.() || typeof channel.send !== "function") {
     throw new TypeError("Choose a text channel where Avero can post messages.");
   }
-  const permissions = channel.permissionsFor(channel.guild.members.me);
+  const botMember = channel.guild.members.me ?? await channel.guild.members.fetchMe().catch(() => null);
+  const permissions = botMember && channel.permissionsFor(botMember);
   if (!permissions?.has(["ViewChannel", "SendMessages"])) {
     throw new RangeError("Avero needs View Channel and Send Messages in that channel.");
   }

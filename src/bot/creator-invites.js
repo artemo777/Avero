@@ -25,6 +25,24 @@ export async function warmCreatorInviteCache(client, logger = console) {
   return results.filter(Boolean).length;
 }
 
+export function handleCreatorInviteCreate(invite) {
+  const guildId = invite?.guild?.id ?? invite?.guildId;
+  if (!guildId || !invite?.code) return false;
+  const snapshot = inviteSnapshots.get(guildId);
+  if (!snapshot) return false;
+  snapshot.set(invite.code, {
+    uses: Number.isInteger(invite.uses) ? invite.uses : null,
+    inviterId: invite.inviter?.id ?? null
+  });
+  return true;
+}
+
+export function handleCreatorInviteDelete(invite) {
+  const guildId = invite?.guild?.id ?? invite?.guildId;
+  if (!guildId || !invite?.code) return false;
+  return inviteSnapshots.get(guildId)?.delete(invite.code) ?? false;
+}
+
 export async function handleCreatorMemberJoin(member, prisma, logger = console) {
   if (!member?.guild || member.user?.bot) return { attributed: false, reason: "ignored" };
   const guildId = member.guild.id;

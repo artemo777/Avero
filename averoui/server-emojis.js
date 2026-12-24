@@ -1,6 +1,8 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
 /**
- * Runtime registry for custom emojis available to Avero across its shared servers.
- * Match complete name tokens so "common" never matches "uncommon".
+ * Per-guild emoji registry. A custom emoji ID from one server must never leak
+ * into messages sent in another server.
  */
 const PURPOSE_ALIASES = Object.freeze({
   coin: ["avero_coin_hand", "avero_piggy_bank", "avero_bank", "avero_payment", "avero_money_cycle", "avero_trend_up", "goldenspincoin", "coin", "coins", "currency", "money", "gold", "wallet"],
@@ -92,10 +94,22 @@ const PURPOSE_ALIASES = Object.freeze({
   vip: ["avero_star", "vipgif"],
 });
 
+const emojiContext = new AsyncLocalStorage();
+const guildEmojiRegistries = new Map();
 let availableEmojis = [];
 const normalize = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
 const tokens = (value) => normalize(value).split("_").filter(Boolean);
 const markup = (emoji) => "<" + (emoji.animated ? "a" : "") + ":" + emoji.name + ":" + emoji.id + ">";
+
+export function runWithGuildEmojiContext(guildId, callback) {
+  if (typeof callback !== "function") throw new TypeError("An emoji context callback is required.");
+  return emojiContext.run(typeof guildId === "string" && guildId ? guildId : null, callback);
+}
+
+function currentEmojiRegistry() {
+  const guildId = emojiContext.getStore();
+  return guildId ? (guildEmojiRegistries.get(guildId) ?? []) : availableEmojis;
+}
 
 function sequenceIndex(haystack, needle) {
   if (!needle.length || needle.length > haystack.length) return -1;
@@ -105,17 +119,24 @@ function sequenceIndex(haystack, needle) {
   return -1;
 }
 
-export function setServerEmojis(emojis) {
-  availableEmojis = [...(emojis ?? [])]
+export function setServerEmojis(emojis, guildId = emojiContext.getStore()) {
+  const normalized = [...(emojis ?? [])]
     .filter((emoji) => emoji && emoji.available !== false && emoji.id && emoji.name)
     .map((emoji) => ({ id: String(emoji.id), name: String(emoji.name), animated: Boolean(emoji.animated), normalized: normalize(emoji.name) }))
     .filter((emoji, index, all) => all.findIndex((candidate) => candidate.id === emoji.id) === index);
-  return availableEmojis.length;
+  if (typeof guildId === "string" && guildId) guildEmojiRegistries.set(guildId, normalized);
+  else availableEmojis = normalized;
+  return normalized.length;
+}
+
+export function removeServerEmojis(guildId) {
+  if (typeof guildId !== "string" || !guildId) return false;
+  return guildEmojiRegistries.delete(guildId);
 }
 
 export function getServerEmoji(purpose, fallback = "") {
   const aliases = PURPOSE_ALIASES[purpose] ?? [normalize(purpose)];
-  const ranked = availableEmojis.map((emoji) => {
+  const ranked = currentEmojiRegistry().map((emoji) => {
     const emojiTokens = tokens(emoji.normalized);
     let score = 0;
     for (const [aliasIndex, value] of aliases.entries()) {
@@ -146,5 +167,5 @@ export function getFlaticonEmoji(name, fallback = "") {
 }
 
 export function listServerEmojis() {
-  return availableEmojis.map(({ id, name, animated }) => ({ id, name, animated }));
+  return currentEmojiRegistry().map(({ id, name, animated }) => ({ id, name, animated }));
 }

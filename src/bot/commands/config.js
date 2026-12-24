@@ -449,6 +449,26 @@ export function buildCreatorBoostConfigPanel(settings, guildName) {
   }));
 }
 
+export function getLiveLeaderboardChannelPermissionError(channel, botMember) {
+  const required = [
+    ["View Channel", PermissionFlagsBits.ViewChannel],
+    ["Send Messages", PermissionFlagsBits.SendMessages],
+    ["Read Message History", PermissionFlagsBits.ReadMessageHistory]
+  ];
+  const permissions = channel?.permissionsFor?.(botMember);
+  const missing = permissions
+    ? required.filter(([, flag]) => !permissions.has(flag)).map(([name]) => name)
+    : required.map(([name]) => name);
+  if (!missing.length) return null;
+  const channelLabel = channel?.name ? "#" + channel.name : "the selected channel";
+  return "Avero is missing " + missing.join(", ") + " in " + channelLabel +
+    ". Check this channel's permission overrides for Avero's bot role.";
+}
+
+export function selectedConfigUserId(interaction) {
+  return interaction.users?.first()?.id ?? interaction.values?.[0] ?? null;
+}
+
 export function getCreatorBoostChannelPermissionError(channel, botMember) {
   const required = [
     ["View Channel", PermissionFlagsBits.ViewChannel],
@@ -462,7 +482,7 @@ export function getCreatorBoostChannelPermissionError(channel, botMember) {
   if (!missing.length) return null;
   const channelLabel = channel?.name ? "#" + channel.name : "the selected channel";
   return "Avero is missing " + missing.join(", ") + " in " + channelLabel +
-    ". Check this channel's permission overrides for Avero (SYSTEM III), not just the role's server-wide permissions.";
+    ". Check this channel's permission overrides for Avero's bot role, not just its server-wide role permissions.";
 }
 
 export async function finishCreatorBoostSelection(interaction, response, confirmation) {
@@ -575,7 +595,7 @@ export const configCommand = Object.freeze({
       await interaction.guild.members.editMe({ avatar });
     }
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     if (uploaded) await interaction.followUp({ content: "✓ Uploaded artwork applied to Avero's avatar in this server only.", flags: MessageFlags.Ephemeral });
   }
 });
@@ -592,7 +612,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "creator-boost") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildCreatorBoostConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildCreatorBoostConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "creator-boost-toggle") {
@@ -601,7 +621,7 @@ export async function handleConfigButton(interaction, prisma) {
     const current = settings.creatorBoostSettings ?? {};
     await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, enabled: current.enabled === false } });
     const next = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildCreatorBoostConfigPanel(next, interaction.guild.name));
+    await interaction.editReply(buildCreatorBoostConfigPanel(next, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "creator-boost-reviewers") {
@@ -681,12 +701,12 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "creator-boost-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "live-boards" || action === "live-back") {
     await interaction.deferUpdate();
-    if (action === "live-back") { const settings = await getGuildSettings(prisma, interaction.guildId); await interaction.editReply(buildConfigPanel(settings, interaction.guild.name)); }
+    if (action === "live-back") { const settings = await getGuildSettings(prisma, interaction.guildId); await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server")); }
     else await interaction.editReply(await buildLiveLeaderboardPanel(prisma, interaction.guildId));
     return true;
   }
@@ -736,7 +756,7 @@ export async function handleConfigButton(interaction, prisma) {
   }
   if (action === "role-bonuses") {
     await interaction.deferUpdate();
-    await interaction.editReply(await buildRoleBonusesPanel(prisma, interaction.guildId, interaction.guild.name));
+    await interaction.editReply(await buildRoleBonusesPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "bonus-add" || action === "bonus-remove") {
@@ -758,18 +778,18 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "bonus-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "diagnostics") {
     await interaction.deferUpdate();
-    await interaction.editReply(await buildDiagnosticsPanel(prisma, interaction.guildId, interaction.guild.name));
+    await interaction.editReply(await buildDiagnosticsPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "diagnostics-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "theme") {
@@ -780,7 +800,7 @@ export async function handleConfigButton(interaction, prisma) {
     await interaction.deferUpdate();
     await updateGuildSettings(prisma, interaction.guildId, { profileTheme: value });
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "toggle-games" || action === "toggle-currency") {
@@ -789,14 +809,14 @@ export async function handleConfigButton(interaction, prisma) {
     const field = action === "toggle-games" ? "gamesEnabled" : "currencyEnabled";
     await updateGuildSettings(prisma, interaction.guildId, { [field]: !settings[field] });
     const next = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(next, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(next, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "reaction-perks") {
     // Acknowledge the component before database reads; otherwise a slow DB can
     // exceed Discord's 3-second interaction response deadline.
     await interaction.deferUpdate();
-    const panel = await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild.name);
+    const panel = await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server");
     await interaction.editReply(panel);
     return true;
   }
@@ -815,7 +835,7 @@ export async function handleConfigButton(interaction, prisma) {
     await interaction.deferUpdate();
     const settings = await getAutoReactionSettings(prisma, interaction.guildId);
     await updateAutoReactionSettings(prisma, interaction.guildId, { enabled: !settings.enabled });
-    await interaction.editReply(await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild.name));
+    await interaction.editReply(await buildReactionPerksPanel(prisma, interaction.guildId, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (action === "reaction-add-user" || action === "reaction-remove-user") {
@@ -829,7 +849,7 @@ export async function handleConfigButton(interaction, prisma) {
   if (action === "reaction-back") {
     await interaction.deferUpdate();
     const settings = await getGuildSettings(prisma, interaction.guildId);
-    await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
+    await interaction.editReply(buildConfigPanel(settings, interaction.guild?.name ?? "this server"));
     return true;
   }
   if (!["games", "roles", "profile"].includes(action)) {
@@ -855,11 +875,11 @@ export async function handleConfigModal(interaction, prisma) {
     const thresholdRaw = interaction.fields.getTextInputValue("threshold").trim();
     const coinsRaw = interaction.fields.getTextInputValue("coins").trim();
     const threshold = Number(thresholdRaw), coins = Number(coinsRaw);
-    if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(key)) throw new Error("Use a 2–40 character key with letters, numbers, dashes or underscores.");
-    if (!name || name.length > 80) throw new Error("Enter a milestone name (max 80 characters).");
-    if (!["videos", "invites"].includes(metric)) throw new Error("Metric must be videos or invites.");
-    if (!/^\d+$/.test(thresholdRaw) || !Number.isSafeInteger(threshold) || threshold < 1 || threshold > 1000000) throw new Error("Threshold must be 1–1,000,000.");
-    if (!/^\d+$/.test(coinsRaw) || !Number.isSafeInteger(coins) || coins < 0 || coins > 100000) throw new Error("Coins must be 0–100,000.");
+    if (!/^[a-z0-9][a-z0-9_-]{1,39}$/.test(key)) throw new RangeError("Use a 2–40 character key with letters, numbers, dashes or underscores.");
+    if (!name || name.length > 80) throw new RangeError("Enter a milestone name (max 80 characters).");
+    if (!["videos", "invites"].includes(metric)) throw new RangeError("Metric must be videos or invites.");
+    if (!/^\d+$/.test(thresholdRaw) || !Number.isSafeInteger(threshold) || threshold < 1 || threshold > 1000000) throw new RangeError("Threshold must be 1–1,000,000.");
+    if (!/^\d+$/.test(coinsRaw) || !Number.isSafeInteger(coins) || coins < 0 || coins > 100000) throw new RangeError("Coins must be 0–100,000.");
     const existing = await prisma.creatorRewardMilestone.findUnique({ where: { guildId_key: { guildId: interaction.guildId, key } } });
     const saved = await saveCreatorRewardMilestone(prisma, interaction.guildId, {
       key, name, metric, threshold, roleId: existing?.roleId ?? null, coins,
@@ -871,10 +891,10 @@ export async function handleConfigModal(interaction, prisma) {
   if (kind === "live-reward-currency") {
     const [, , periodType, metric, positionRaw] = interaction.customId.split("|");
     const position = Number(positionRaw);
-    if (!["daily", "weekly"].includes(periodType) || !["voice", "chat"].includes(metric) || !Number.isInteger(position) || position < 1 || position > 10) throw new Error("That placement selection expired. Reopen the reward editor.");
+    if (!["daily", "weekly"].includes(periodType) || !["voice", "chat"].includes(metric) || !Number.isInteger(position) || position < 1 || position > 10) throw new RangeError("That placement selection expired. Reopen the reward editor.");
     const parseAmount = (field, label) => {
       const raw = interaction.fields.getTextInputValue(field).trim(), value = Number(raw);
-      if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 0 || value > 1000000) throw new Error(label + " must be a whole number from 0 to 1,000,000.");
+      if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < 0 || value > 1000000) throw new RangeError(label + " must be a whole number from 0 to 1,000,000.");
       return value;
     };
     const coins = parseAmount("coins", "Coins"), gems = parseAmount("gems", "Gems");
@@ -889,19 +909,19 @@ export async function handleConfigModal(interaction, prisma) {
   }
   if (kind === "role-bonus" || kind === "user-vote-limit") {
     const targetId = modalRoleId;
-    if (!ROLE_ID_PATTERN.test(targetId || "")) throw new Error("That role or member selection expired. Please choose it again.");
+    if (!ROLE_ID_PATTERN.test(targetId || "")) throw new RangeError("That role or member selection expired. Please choose it again.");
     const isUser = kind === "user-vote-limit";
     const target = isUser
       ? await interaction.guild.members.fetch(targetId).catch(() => null)
       : await interaction.guild.roles.fetch(targetId).catch(() => null);
     if (!target || (!isUser && (target.id === interaction.guild.id || target.managed))) {
-      throw new Error(isUser ? "Choose a current server member." : "Choose a regular server role that Avero can recognize.");
+      throw new RangeError(isUser ? "Choose a current server member." : "Choose a regular server role that Avero can recognize.");
     }
     const parseInteger = (field, min, max, label) => {
       const raw = interaction.fields.getTextInputValue(field).trim();
       const value = Number(raw);
       if (!/^\d+$/.test(raw) || !Number.isSafeInteger(value) || value < min || value > max) {
-        throw new Error(label + " must be a whole number from " + min + " to " + max + ".");
+        throw new RangeError(label + " must be a whole number from " + min + " to " + max + ".");
       }
       return value;
     };
@@ -918,7 +938,7 @@ export async function handleConfigModal(interaction, prisma) {
     }
     const coins = parseInteger("bonusCoins", 0, 100000, "Daily bonus coins");
     const gems = parseInteger("bonusGems", 0, 100000, "Daily bonus gems");
-    if (coins === 0 && gems === 0 && voteLimit === 3) throw new Error("Set a coin bonus, a gem bonus, or a reputation vote limit higher than 3.");
+    if (coins === 0 && gems === 0 && voteLimit === 3) throw new RangeError("Set a coin bonus, a gem bonus, or a reputation vote limit higher than 3.");
     rules.push({ roleId: targetId, coins, gems, ...(voteLimit > 3 ? { voteLimit } : {}) });
     await updateGuildSettings(prisma, interaction.guildId, { roleBonusRules: rules });
     await interaction.reply({ content: "Saved rule for " + target.toString() + ": **" + coins.toLocaleString("en-US") + " coins**, **" + gems.toLocaleString("en-US") + " gems**, and **" + voteLimit + " reputation votes per UTC day**.", flags: MessageFlags.Ephemeral });
@@ -928,10 +948,10 @@ export async function handleConfigModal(interaction, prisma) {
     const parts = interaction.customId.split("|");
     const isUser = parts[3] === "user";
     const targetId = isUser ? parts[4] : modalRoleId;
-    if (!ROLE_ID_PATTERN.test(targetId || "")) throw new Error("That target selection expired. Please start again.");
+    if (!ROLE_ID_PATTERN.test(targetId || "")) throw new RangeError("That target selection expired. Please start again.");
     const role = isUser ? null : await interaction.guild.roles.fetch(targetId).catch(() => null);
     const member = isUser ? await interaction.guild.members.fetch(targetId).catch(() => null) : null;
-    if (isUser ? !member : (!role || role.id === interaction.guild.id || role.managed)) throw new Error("That target is no longer available. Please start again.");
+    if (isUser ? !member : (!role || role.id === interaction.guild.id || role.managed)) throw new RangeError("That target is no longer available. Please start again.");
     const parsed = normalizeReactionEmoji(interaction.fields.getTextInputValue("reactionEmoji"));
     let emoji = parsed.value;
     if (parsed.kind === "custom") {
@@ -946,9 +966,9 @@ export async function handleConfigModal(interaction, prisma) {
   }
   if (kind === "reaction-add") {
     const roleId = interaction.fields.getTextInputValue("reactionRoleId").trim();
-    if (!ROLE_ID_PATTERN.test(roleId)) throw new Error("Enter a valid Discord role ID.");
+    if (!ROLE_ID_PATTERN.test(roleId)) throw new RangeError("Enter a valid Discord role ID.");
     const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
-    if (!role) throw new Error("I couldn't find that role in this server.");
+    if (!role) throw new RangeError("I couldn't find that role in this server.");
     const parsed = normalizeReactionEmoji(interaction.fields.getTextInputValue("reactionEmoji"));
     let emoji = parsed.value;
     if (parsed.kind === "custom") {
@@ -964,7 +984,7 @@ export async function handleConfigModal(interaction, prisma) {
   }
   if (kind === "reaction-remove") {
     const roleId = interaction.fields.getTextInputValue("reactionRoleId").trim();
-    if (!ROLE_ID_PATTERN.test(roleId)) throw new Error("Enter a valid Discord role ID.");
+    if (!ROLE_ID_PATTERN.test(roleId)) throw new RangeError("Enter a valid Discord role ID.");
     const removed = await removeAutoReactionRolePerk(prisma, interaction.guildId, roleId);
     await interaction.reply({ content: removed ? "Reaction perk removed." : "That role had no reaction perk.", flags: MessageFlags.Ephemeral });
     return true;
@@ -972,7 +992,7 @@ export async function handleConfigModal(interaction, prisma) {
   if (kind === "games") {
     const parseAmount = (id) => {
       const value = Number(interaction.fields.getTextInputValue(id).trim());
-      if (!Number.isSafeInteger(value) || value < 1 || value > 100000) throw new Error(id + " must be between 1 and 100000.");
+      if (!Number.isSafeInteger(value) || value < 1 || value > 100000) throw new RangeError(id + " must be between 1 and 100000.");
       return value;
     };
     await updateGuildSettings(prisma, interaction.guildId, {
@@ -987,8 +1007,8 @@ export async function handleConfigModal(interaction, prisma) {
     const values = {};
     for (const field of ["boosterRoleId", "funderRoleId", "voterRoleId"]) {
       const id = interaction.fields.getTextInputValue(field).trim();
-      if (id && !ROLE_ID_PATTERN.test(id)) throw new Error(field + " must be a valid role ID.");
-      if (id && !await interaction.guild.roles.fetch(id).catch(() => null)) throw new Error("I couldn't find role " + id + " in this server.");
+      if (id && !ROLE_ID_PATTERN.test(id)) throw new RangeError(field + " must be a valid role ID.");
+      if (id && !await interaction.guild.roles.fetch(id).catch(() => null)) throw new RangeError("I couldn't find role " + id + " in this server.");
       values[field] = id || null;
     }
     await updateGuildSettings(prisma, interaction.guildId, values);
@@ -998,7 +1018,7 @@ export async function handleConfigModal(interaction, prisma) {
   if (kind === "profile") {
     const profileName = interaction.fields.getTextInputValue("profileName").trim();
     const profileBio = interaction.fields.getTextInputValue("profileBio").trim();
-    if (profileName.length > 32 || profileBio.length > 190) throw new Error("Profile name or bio is too long.");
+    if (profileName.length > 32 || profileBio.length > 190) throw new RangeError("Profile name or bio is too long.");
     await updateGuildSettings(prisma, interaction.guildId, {
       profileName: profileName || null,
       profileBio: profileBio || null
@@ -1050,9 +1070,9 @@ export async function handleConfigSelect(interaction, prisma) {
     const key = extra, roleId = interaction.values?.[0];
     const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
     const botMember = interaction.guild.members.me ?? await interaction.guild.members.fetchMe().catch(() => null);
-    if (!role || role.managed || role.id === interaction.guildId || !botMember?.permissions.has(PermissionFlagsBits.ManageRoles) || role.position >= botMember.roles.highest.position) throw new Error("Avero cannot grant that role. Check Manage Roles and role order.");
+    if (!role || role.managed || role.id === interaction.guildId || !botMember?.permissions.has(PermissionFlagsBits.ManageRoles) || role.position >= botMember.roles.highest.position) throw new RangeError("Avero cannot grant that role. Check Manage Roles and role order.");
     const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
-    if (!item) throw new Error("That milestone is no longer available.");
+    if (!item) throw new RangeError("That milestone is no longer available.");
     await saveCreatorRewardMilestone(prisma, interaction.guildId, {
       key, name: item.name, metric: item.metric, threshold: item.threshold,
       roleId: role.id, coins: item.coins, enabled: item.enabled
@@ -1061,7 +1081,7 @@ export async function handleConfigSelect(interaction, prisma) {
     return true;
   }
   if (action === "creator-boost-revoke-user") {
-    const userId = interaction.values?.[0];
+    const userId = selectedConfigUserId(interaction);
     const milestones = await listCreatorRewardMilestones(prisma, interaction.guildId);
     if (!milestones.length) { await interaction.reply({ content: "No milestones are configured.", flags: MessageFlags.Ephemeral }); return true; }
     const menu = new StringSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-revoke-milestone|" + userId)
@@ -1087,22 +1107,22 @@ export async function handleConfigSelect(interaction, prisma) {
       const roleIds = interaction.values ?? [];
       for (const roleId of roleIds) {
         const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
-        if (!role || role.managed || role.id === interaction.guildId) throw new Error("Choose regular roles from this server.");
+        if (!role || role.managed || role.id === interaction.guildId) throw new RangeError("Choose regular roles from this server.");
       }
       await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, reviewerRoleIds: roleIds } });
     } else {
       const key = extra, channelId = interaction.values?.[0];
-      if (!["applicationChannelId", "showcaseChannelId"].includes(key)) throw new Error("That channel selection expired.");
+      if (!["applicationChannelId", "showcaseChannelId"].includes(key)) throw new RangeError("That channel selection expired.");
       const channel = await interaction.guild.channels.fetch(channelId).catch(() => null);
-      if (!channel?.isTextBased?.() || !channel.messages) throw new Error("Choose a standard text or announcement channel.");
-      if (key === "applicationChannelId" && interaction.guild.roles.everyone.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel)) throw new Error("The application channel must be private.");
+      if (!channel?.isTextBased?.() || !channel.messages) throw new RangeError("Choose a standard text or announcement channel.");
+      if (key === "applicationChannelId" && interaction.guild.roles.everyone.permissionsIn(channel).has(PermissionFlagsBits.ViewChannel)) throw new RangeError("The application channel must be private.");
       const botMember = await interaction.guild.members.fetchMe();
       const permissionError = getCreatorBoostChannelPermissionError(channel, botMember);
-      if (permissionError) throw new Error(permissionError);
+      if (permissionError) throw new RangeError(permissionError);
       await updateGuildSettings(prisma, interaction.guildId, { creatorBoostSettings: { ...current, [key]: channel.id } });
     }
     const next = await getGuildSettings(prisma, interaction.guildId);
-    const response = buildCreatorBoostConfigPanel(next, interaction.guild.name);
+    const response = buildCreatorBoostConfigPanel(next, interaction.guild?.name ?? "this server");
     const confirmation = action === "creator-boost-reviewers"
       ? "Creator Boost reviewer roles saved."
       : "Creator Boost channel saved.";
@@ -1168,9 +1188,10 @@ export async function handleConfigSelect(interaction, prisma) {
       await (interaction.deferred ? interaction.editReply({ content: "Choose a standard text or announcement channel.", components: [] }) : interaction.update({ content: "Choose a standard text or announcement channel.", components: [] }));
       return true;
     }
-    const botPermissions = selectedChannel.permissionsFor(interaction.client.user);
-    if (!botPermissions?.has(["ViewChannel", "SendMessages", "ReadMessageHistory"])) {
-      await (interaction.deferred ? interaction.editReply({ content: "Avero needs View Channel, Send Messages, and Read Message History in that channel.", components: [] }) : interaction.update({ content: "Avero needs View Channel, Send Messages, and Read Message History in that channel.", components: [] }));
+    const botMember = await interaction.guild.members.fetchMe();
+    const permissionError = getLiveLeaderboardChannelPermissionError(selectedChannel, botMember);
+    if (permissionError) {
+      await (interaction.deferred ? interaction.editReply({ content: permissionError, components: [] }) : interaction.update({ content: permissionError, components: [] }));
       return true;
     }
     const setting = await prisma.activityBoardSetting.upsert({ where: { guildId: interaction.guildId }, create: { guildId: interaction.guildId }, update: {} });
@@ -1186,7 +1207,7 @@ export async function handleConfigSelect(interaction, prisma) {
     return true;
   }
   if (action === "bonus-role" || action === "bonus-user") {
-    const targetId = interaction.values?.[0];
+    const targetId = action === "bonus-user" ? selectedConfigUserId(interaction) : interaction.values?.[0];
     const mode = extra;
     if (!["edit", "remove"].includes(mode) || !ROLE_ID_PATTERN.test(targetId || "")) {
       const finish = interaction.deferred ? interaction.editReply.bind(interaction) : interaction.update.bind(interaction);
@@ -1276,7 +1297,7 @@ export async function handleConfigSelect(interaction, prisma) {
 
   if (action === "reaction-user") {
     const mode = extra;
-    const userId = interaction.values?.[0];
+    const userId = selectedConfigUserId(interaction);
     if (!["add", "remove"].includes(mode) || !ROLE_ID_PATTERN.test(userId || "")) {
       await interaction.update({ content: "That member selection was invalid.", components: [] }); return true;
     }

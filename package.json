@@ -1,6 +1,6 @@
 {
   "name": "avero",
-  "version": "0.1.0",
+  "version": "1.0.10-rc.1",
   "private": true,
   "description": "Avero Discord bot and health-check service",
   "type": "module",
@@ -27,7 +27,7 @@
   "dependencies": {
     "@prisma/client": "7.10.1",
     "adm-zip": "^0.6.1",
-    "discord.js": "^14.27.0",
+    "discord.js": "^14.28.1",
     "dotenv": "^16.4.7",
     "@napi-rs/canvas": "0.1.80",
     "gifenc": "^1.0.3",

@@ -48,3 +48,9 @@ Register the same callback URI with both platform apps. Run the Avero HTTP serve
 Deploy the new PostgreSQL migration with the normal migration process. Validate both Prisma schemas and the SQLite compatibility workflow before switching a production database. Do not run a production migration until a backup and rollback plan are confirmed.
 
 CI should cover PostgreSQL schema validation, isolated SQLite schema validation, repository tests, and command registration. A successful CI run does not replace a live test in a Discord server with the required intents, permissions, callback URL and platform credentials.
+
+
+Invite cache events: while invite attribution is enabled, Avero requests the
+non-privileged Guild Invites intent and refreshes the guild snapshot when an
+invite is created or deleted. This allows newly-created invites to be attributed
+without waiting for a bot restart.

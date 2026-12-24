@@ -168,7 +168,8 @@ async function publishNewVideo(client, prisma, guild, connection, settings, item
   });
   if (!approved) return false;
   const channel = await guild.channels.fetch(settings.creatorBoostSettings.showcaseChannelId).catch(() => null);
-  const permissions = channel?.permissionsFor(guild.members.me);
+  const botMember = guild.members.me ?? await guild.members.fetchMe().catch(() => null);
+  const permissions = botMember && channel?.permissionsFor?.(botMember);
   if (!channel?.isTextBased?.() || !permissions?.has(["ViewChannel", "SendMessages", "EmbedLinks"])) {
     logger.warn?.("Creator auto-publish skipped: showcase channel or permissions unavailable in " + guild.id);
     return false;

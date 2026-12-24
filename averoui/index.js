@@ -8,7 +8,7 @@ export { createEmbed } from "./embeds.js";
 export { createPanel } from "./components.js";
 export { createCollapsible, createOverflowMenu, createOverflowMenuRow } from "./new-components.js";
 export { ASSETS, getAsset, getAssetSymbol, getCollectibleAssetId, getRarityAssetId, listAssets } from "./assets.js";
-export { getServerEmoji, getFlaticonEmoji, listServerEmojis, setServerEmojis } from "./server-emojis.js";
+export { getServerEmoji, getFlaticonEmoji, listServerEmojis, setServerEmojis, removeServerEmojis, runWithGuildEmojiContext } from "./server-emojis.js";
 export { loadAssetBuffer, loadRegisteredAsset } from "./asset-loader.js";
 export { renderRegisteredAsset } from "./render-asset.js";
 export {

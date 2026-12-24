@@ -90,3 +90,21 @@ on the same visibility surface as the panel that created them.
    message-driven features remain active.
 5. Deploy only after the PR is reviewed and merged. No production database
    migration is part of this UI/AI change.
+
+
+## Public bot compatibility
+
+- Global slash commands are restricted to the Guild interaction context. Avero's
+  economy, moderation controls, configuration, and feature handlers are server
+  oriented and must not appear in bot DMs or private channels where no guild
+  context exists.
+- Custom emoji lookup is isolated by guild. Avero never selects an emoji fetched
+  from an unrelated server for a response in the current server. If a server has
+  not installed an Avero emoji, UI components use their Unicode fallback.
+- New guilds and guild emoji updates refresh only that guild's emoji registry;
+  removing Avero from a guild clears its in-memory registry.
+- The privileged Message Content intent remains required for prefix commands and
+  text-matching autoresponders. Public deployments must enable it in the
+  Developer Portal and obtain Discord approval if the application reaches the
+  verification threshold. Slash commands remain available without that intent,
+  but message-driven features do not.
