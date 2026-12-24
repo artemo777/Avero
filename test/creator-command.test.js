@@ -58,7 +58,7 @@ test("creator apply opens a private three-field Discord modal with no slash-comm
   assert.equal(payload.custom_id, "avero-creator-apply|12345678901234567");
   assert.equal(payload.title, "Creator Boost application");
   assert.equal(payload.components.length, 3);
-  assert.deepEqual(payload.components.map((row) => row.components[0].custom_id), ["platform", "profile_url", "about"]);
+  assert.deepEqual(payload.components.map((label) => label.component.custom_id), ["platform", "profile_url", "about"]);
 
   const apply = creatorCommand.data.options.find((option) => option.name === "apply");
   assert.ok(apply);
