@@ -1,9 +1,9 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, LabelBuilder, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from "discord.js";
-import { createPanel, escapeMarkdown, maskedLink, THEME } from "../../../averoui/index.js";
+import { bold, createPanel, discordTimestamp, escapeMarkdown, getAssetSymbol, getServerEmoji, maskedLink, subtext, THEME, userMention } from "../../../averoui/index.js";
 import { randomBytes } from "node:crypto";
 import {
-  createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, isApprovedCreator,
-  recordCreatorVideo, setCreatorApplicationMessage
+  createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, getLatestCreatorApplication,
+  isApprovedCreator, recordCreatorVideo, setCreatorApplicationMessage, withdrawPendingCreatorApplication
 } from "../../db/creator-repository.js";
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
 import { getCreatorDashboard, getCreatorLeaderboard } from "../../db/creator-complete-repository.js";
@@ -31,7 +31,29 @@ export function creatorResponseIsEphemeral(action) {
 }
 
 function creatorPanel({ eyebrow = "AVERO / CREATOR BOOST", title, description, sections = [], accentColor = THEME.colors.primary, footer = "Avero Creator Boost" }) {
-  return createPanel({ eyebrow, title, description, sections, accentColor, footer });
+  const brand = getServerEmoji("brand-mark-svg", "⚡");
+  return createPanel({
+    eyebrow: brand + "  " + eyebrow,
+    title,
+    description,
+    sections: sections.slice(0, 6),
+    accentColor,
+    footer
+  });
+}
+
+function creatorStatusLabel(status) {
+  const labels = {
+    pending: getServerEmoji("timer", "◷") + " Pending review",
+    approved: getServerEmoji("success", "✓") + " Approved",
+    rejected: getServerEmoji("error", "×") + " Not approved",
+    withdrawn: getServerEmoji("warning", "—") + " Withdrawn"
+  };
+  return labels[status] ?? "Unknown status";
+}
+
+function creatorMetric(label, value) {
+  return bold(label) + " · " + value;
 }
 
 async function sendToChannel(channel, payload) {
@@ -69,15 +91,15 @@ export function showCreatorApplicationModal(interaction) {
     .setCustomId("about")
     .setStyle(TextInputStyle.Paragraph)
     .setRequired(true)
-    .setMaxLength(300)
-    .setPlaceholder("Tell the staff team about your videos and channel.");
+    .setMaxLength(500)
+    .setPlaceholder("Your niche, content style, audience and plans for the server.");
   const modal = new ModalBuilder()
     .setCustomId("avero-creator-apply|" + interaction.user.id)
     .setTitle("Creator Boost application")
     .addLabelComponents(
       new LabelBuilder().setLabel("Platform").setDescription("Select YouTube or TikTok.").setTextInputComponent(platform),
       new LabelBuilder().setLabel("Public profile URL").setDescription("Paste your public creator profile link, not a video link.").setTextInputComponent(profileUrl),
-      new LabelBuilder().setLabel("What content do you make?").setDescription("Tell reviewers what you create and what you plan to share.").setTextInputComponent(about)
+      new LabelBuilder().setLabel("Your content").setDescription("Share your niche, style and what you would bring to the server (500 characters max).").setTextInputComponent(about)
     );
   return interaction.showModal(modal);
 }
