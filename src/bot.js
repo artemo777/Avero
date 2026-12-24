@@ -28,7 +28,7 @@ import { startCreatorUploadMonitoring } from "./bot/creator-monitor.js";
 import { startCommandReminders } from "./bot/reminders.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
 import { isButtonLikeInteraction } from "./bot/component-interactions.js";
-import { isAveroMentionOrReply } from "./bot/mention-trigger.js";
+import { hasExplicitAveroMention } from "./bot/mention-trigger.js";
 
 // eCloudserv may launch this file directly via MAIN_FILE.
 // Keep the bot offline during the database cutover, regardless of entrypoint.
@@ -130,7 +130,7 @@ client.on(Events.MessageCreate, async (message) => {
     console.error("Message milestone handler failed:", error);
   }
 
-  // Open the intro for an explicit @Avero mention or a direct reply to Avero.
+  // Open the intro only for an explicit @Avero mention.
   if (client.user && await isAveroMentionOrReply(message, client.user.id)) {
     const intro = new ContainerBuilder().setAccentColor(0x3A3D45);
     intro.addTextDisplayComponents(new TextDisplayBuilder().setContent(
