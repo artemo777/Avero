@@ -120,6 +120,51 @@ const content = [
 ].join("\\n\\n");
 ```
 
+## Collapsibles and overflow menus
+
+AveroUI exposes validated payload helpers for Discord's newer Components V2 layouts. They return API component objects so they can be used alongside the existing raw Components V2 response helper without depending on preview-only discord.js builder classes.
+
+- `createCollapsible({ items })` creates a type-24 collapsible. Each item needs a plain-text `label` and at least one supported child component. Collapsing is client-side and does not create an interaction.
+- `createOverflowMenu({ groups, linkOnly })` creates a type-25 menu with up to 8 groups and 8 menu action items total. Action items use `customId` for app interactions or `style: "danger"` for destructive actions; link items use `style: "link"` and an HTTPS `url`.
+- `createOverflowMenuRow({ menus })` wraps one to five overflow menus in the required Action Row placement.
+
+Example:
+
+```js
+import {
+  createCollapsible,
+  createOverflowMenu,
+  createOverflowMenuRow
+} from "../../averoui/index.js";
+
+const components = [
+  createCollapsible({
+    items: [{
+      label: "More information",
+      description: "Optional details",
+      components: [{ type: 10, content: "Expanded text goes here." }]
+    }]
+  }),
+  createOverflowMenuRow({
+    menus: [createOverflowMenu({
+      groups: [{
+        label: "Navigation",
+        items: [
+          { label: "Open settings", customId: "settings_open" },
+          { label: "Documentation", style: "link", url: "https://example.com/docs" }
+        ]
+      }]
+    })]
+  })
+];
+```
+
+For a **component embed** context, pass `linkOnly: true` to `createOverflowMenu`. The helper rejects action items with `customId`; every menu item must use link style, just like buttons in component embeds. These link items navigate directly and do not send an interaction to Avero.
+
+Overflow-menu action items in ordinary messages send component interactions with component type `26`. Avero's interaction router treats those as button-like interactions, so existing custom-ID handlers can be reused. Link-style items and collapsible expand/collapse actions do not invoke the bot.
+
+These helpers produce API payloads; the caller must still send them in a Components V2 message with `MessageFlags.IsComponentsV2` (or the raw equivalent flag `1 << 15`). Overflow menus must be placed in an Action Row or a Section accessory. Do not nest collapsibles.
+
 ## Official references
 
 - Discord Support — Markdown Text 101: https://support.discord.com/hc/en-us/articles/210298617-Markdown-Text-101-Chat-Formatting-Bold-Italic-Underline
