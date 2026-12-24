@@ -23,6 +23,7 @@ test("Creator Boost staff can start a private DM conversation from an applicatio
   let saved, dm;
   const applicant = { send: async (payload) => { dm = payload; } };
   const channel = {
+    type: 0,
     permissionsFor: () => ({ has: () => true }),
     threads: { create: async (options) => { assert.equal(options.type, 12); return thread; } }
   };
@@ -51,7 +52,7 @@ test("Creator Boost staff can start a private DM conversation from an applicatio
 test("Creator Boost conversation startup rejects missing private-thread permissions", async () => {
   const interaction = {
     guild: { members: { me: {} } },
-    channel: { permissionsFor: () => ({ has: () => false }), threads: { create: async () => { throw new Error("must not create"); } } }
+    channel: { type: 0, permissionsFor: () => ({ has: () => false }), threads: { create: async () => { throw new Error("must not create"); } } }
   };
   await assert.rejects(() => startCreatorConversation(interaction, {}, {
     id: "application-1", guildId: "guild-1", userId: "applicant-1", conversationStatus: "not_started"
