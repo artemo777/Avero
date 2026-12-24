@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, ContainerBuilder, Events, GatewayIntentBits, MessageFlags, TextDisplayBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, ContainerBuilder, Events, GatewayIntentBits, MessageFlags, Partials, TextDisplayBuilder } from "discord.js";
 import { createEmbed, getFlaticonEmoji, ICONS, THEME, setServerEmojis, listServerEmojis } from "../averoui/index.js";
 import { createCommandMap } from "./bot/command-registry.js";
 import { registerSlashCommands } from "./bot/register-slash-commands.js";
@@ -22,6 +22,7 @@ import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
 import { handlePetComponent } from "./bot/pet-ui.js";
 import { handleCreatorApplicationModal, handleCreatorReviewButton } from "./bot/commands/creator.js";
+import { handleCreatorApplicantDM, handleCreatorStaffThreadMessage, handleCreatorConversationReplyModal, showCreatorConversationReplyModal } from "./bot/creator-conversations.js";
 import { handleCreatorMemberJoin, warmCreatorInviteCache } from "./bot/creator-invites.js";
 import { processCreatorMilestoneRewards } from "./bot/creator-rewards.js";
 import { startCreatorUploadMonitoring } from "./bot/creator-monitor.js";
@@ -80,7 +81,15 @@ async function refreshAveroServerEmojis(client) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates, ...(process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true" ? [GatewayIntentBits.GuildMembers] : [])]
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.DirectMessages,
+    GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildVoiceStates,
+    ...(process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true" ? [GatewayIntentBits.GuildMembers] : [])
+  ],
+  partials: [Partials.Channel]
 });
 
 client.once(Events.ClientReady, async (readyClient) => {
@@ -110,7 +119,24 @@ client.once(Events.ClientReady, async (readyClient) => {
 });
 
 client.on(Events.MessageCreate, async (message) => {
-  if (!message.guildId || message.author.bot || message.webhookId) return;
+  if (message.author.bot || message.webhookId) return;
+  if (!message.guildId) {
+    try {
+      await handleCreatorApplicantDM(message, getPrismaClient());
+    } catch (error) {
+      console.error("Creator Boost applicant DM failed:", error);
+    }
+    return;
+  }
+
+  if (message.channel.isThread?.()) {
+    try {
+      if (await handleCreatorStaffThreadMessage(message, getPrismaClient())) return;
+    } catch (error) {
+      console.error("Creator Boost staff DM relay failed:", error);
+      return;
+    }
+  }
 
   try {
     await handleAutoReactionMessage(message, getPrismaClient());
@@ -149,6 +175,7 @@ client.on(Events.MessageCreate, async (message) => {
 });
 
 client.on(Events.MessageCreate, async (message) => {
+  if (!message.guildId || message.author.bot || message.webhookId) return;
   await serverEmojiRefresh.catch(() => {});
   try {
     if (await handleReputationPrefix(message, getPrismaClient())) return;
@@ -365,6 +392,29 @@ client.on(Events.InteractionCreate, async (interaction) => {
       console.error("Game component failed:", error);
       const payload = { content: "Avero could not complete that action. Please try again.", flags: MessageFlags.Ephemeral };
       if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      else await interaction.reply(payload).catch(() => {});
+    }
+    return;
+  }
+  if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-creator-dm|reply|")) {
+    try {
+      await showCreatorConversationReplyModal(interaction);
+    } catch (error) {
+      console.error("Creator Boost DM reply modal failed:", error);
+      const payload = { content: "Avero couldn't open the reply form. Please try again.", flags: MessageFlags.Ephemeral };
+      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      else await interaction.reply(payload).catch(() => {});
+    }
+    return;
+  }
+  if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-creator-dm-reply|")) {
+    try {
+      await handleCreatorConversationReplyModal(interaction, getPrismaClient());
+    } catch (error) {
+      console.error("Creator Boost DM reply failed:", error);
+      const payload = { content: "Avero couldn't deliver your reply. Please try again.", flags: MessageFlags.Ephemeral };
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;
