@@ -1,6 +1,7 @@
+import { MessageFlags } from "discord.js";
 import assert from "node:assert/strict";
 import test from "node:test";
-import { isAveroCommandAllowed, AVERO_PERMISSION_COMMANDS, handleCommandPermissionsButton } from "../src/bot/command-permissions.js";
+import { isAveroCommandAllowed, AVERO_PERMISSION_COMMANDS, handleCommandPermissionsButton, updatePanel } from "../src/bot/command-permissions.js";
 import { commands } from "../src/bot/commands/index.js";
 
 function member(roleIds = [], administrator = false) {
@@ -42,6 +43,23 @@ test("permission selector catalog covers every registered slash command", () => 
     [...AVERO_PERMISSION_COMMANDS].sort(),
     commands.map((command) => command.data.name).sort()
   );
+});
+
+test("permission status updates preserve Components V2 source messages", async () => {
+  const calls = [];
+  const interaction = {
+    deferred: true,
+    replied: false,
+    message: { flags: { has: (flag) => flag === MessageFlags.IsComponentsV2 } },
+    async deferUpdate() { calls.push("deferUpdate"); },
+    async editReply(payload) { calls.push(["editReply", payload]); }
+  };
+  await updatePanel(interaction, { content: "Removed the command-access rule.", components: [] });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], "editReply");
+  assert.ok((calls[0][1].flags & MessageFlags.IsComponentsV2) !== 0);
+  assert.equal(calls[0][1].content, undefined);
+  assert.match(calls[0][1].components[0].toJSON().components[0].content, /Removed the command-access rule/);
 });
 
 test("role picker starts as a Components V2 panel before its selection is edited", async () => {

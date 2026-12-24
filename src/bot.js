@@ -1,4 +1,4 @@
-import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, ContainerBuilder, Events, GatewayIntentBits, MessageFlags, TextDisplayBuilder } from "discord.js";
+import { ActionRowBuilder, ButtonBuilder, ButtonStyle, Client, ContainerBuilder, Events, GatewayIntentBits, MessageFlags, Partials, TextDisplayBuilder } from "discord.js";
 import { createEmbed, getFlaticonEmoji, ICONS, THEME, setServerEmojis, listServerEmojis } from "../averoui/index.js";
 import { createCommandMap } from "./bot/command-registry.js";
 import { registerSlashCommands } from "./bot/register-slash-commands.js";
@@ -22,6 +22,7 @@ import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
 import { handlePetComponent } from "./bot/pet-ui.js";
 import { handleCreatorApplicationModal, handleCreatorReviewButton } from "./bot/commands/creator.js";
+import { handleCreatorApplicantDM, handleCreatorStaffThreadMessage, handleCreatorConversationReplyModal, showCreatorConversationReplyModal } from "./bot/creator-conversations.js";
 import { handleCreatorMemberJoin, warmCreatorInviteCache } from "./bot/creator-invites.js";
 import { processCreatorMilestoneRewards } from "./bot/creator-rewards.js";
 import { startCreatorUploadMonitoring } from "./bot/creator-monitor.js";
@@ -80,7 +81,15 @@ async function refreshAveroServerEmojis(client) {
 }
 
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildVoiceStates, ...(process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true" ? [GatewayIntentBits.GuildMembers] : [])]
+  intents: [
+    GatewayIntentBits.Guilds,
+    GatewayIntentBits.GuildMessages,
+    GatewayIntentBits.DirectMessages,
+    GatewayIntentBits.MessageContent,
+    GatewayIntentBits.GuildVoiceStates,
+    ...(process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED === "true" ? [GatewayIntentBits.GuildMembers] : [])
+  ],
+  partials: [Partials.Channel]
 });
 
 client.once(Events.ClientReady, async (readyClient) => {
@@ -110,7 +119,24 @@ client.once(Events.ClientReady, async (readyClient) => {
 });
 
 client.on(Events.MessageCreate, async (message) => {
-  if (!message.guildId || message.author.bot || message.webhookId) return;
+  if (message.author.bot || message.webhookId) return;
+  if (!message.guildId) {
+    try {
+      await handleCreatorApplicantDM(message, getPrismaClient());
+    } catch (error) {
+      console.error("Creator Boost applicant DM failed:", error);
+    }
+    return;
+  }
+
+  if (message.channel.isThread?.()) {
+    try {
+      if (await handleCreatorStaffThreadMessage(message, getPrismaClient())) return;
+    } catch (error) {
+      console.error("Creator Boost staff DM relay failed:", error);
+      return;
+    }
+  }
 
   try {
     await handleAutoReactionMessage(message, getPrismaClient());
@@ -149,6 +175,7 @@ client.on(Events.MessageCreate, async (message) => {
 });
 
 client.on(Events.MessageCreate, async (message) => {
+  if (!message.guildId || message.author.bot || message.webhookId) return;
   await serverEmojiRefresh.catch(() => {});
   try {
     if (await handleReputationPrefix(message, getPrismaClient())) return;
@@ -192,6 +219,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } catch (error) {
       console.error("Creator Boost review failed:", error);
       const payload = { content: "Avero couldn't process that creator review. Please try again.", flags: MessageFlags.Ephemeral };
+      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      else await interaction.reply(payload).catch(() => {});
+    }
+    return;
+  }
+  if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-creator-dm|reply|")) {
+    try {
+      await showCreatorConversationReplyModal(interaction);
+    } catch (error) {
+      console.error("Creator Boost DM reply modal failed:", error);
+      const payload = { content: "Avero couldn't open the reply form. Please try again.", flags: MessageFlags.Ephemeral };
       if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
@@ -369,6 +407,18 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
     return;
   }
+  if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-creator-dm-reply|")) {
+    try {
+      await handleCreatorConversationReplyModal(interaction, getPrismaClient());
+    } catch (error) {
+      console.error("Creator Boost DM reply failed:", error);
+      const payload = { content: "Avero couldn't deliver your reply. Please try again.", flags: MessageFlags.Ephemeral };
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
+      else await interaction.reply(payload).catch(() => {});
+    }
+    return;
+  }
   if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-creator-apply|")) {
     try {
       await handleCreatorApplicationModal(interaction, getPrismaClient());
@@ -399,13 +449,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await interaction.reply({ content: "Profile customization is available inside a server.", flags: MessageFlags.Ephemeral });
         return;
       }
+      const acknowledgedInteraction = await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral);
       const prisma = getPrismaClient();
       const settings = await getGuildSettings(prisma, interaction.guildId);
-      await handleProfileAccentModal(interaction, prisma, settings);
+      await handleProfileAccentModal(acknowledgedInteraction, prisma, settings);
     } catch (error) {
       console.error("Profile accent update failed:", error);
       const payload = { content: "Avero couldn't save your profile accent. Please try again.", flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;
@@ -416,9 +468,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
         await interaction.reply({ content: "Profile customization is available inside a server.", flags: MessageFlags.Ephemeral });
         return;
       }
+      const acknowledgedInteraction = await acknowledgeComponentUpdate(interaction);
       const prisma = getPrismaClient();
       const settings = await getGuildSettings(prisma, interaction.guildId);
-      await handleProfileBioModal(interaction, prisma, settings);
+      await handleProfileBioModal(acknowledgedInteraction, prisma, settings);
     } catch (error) {
       console.error("Profile bio update failed:", error);
       const payload = { content: "Avero couldn't save your profile bio. Please try again.", flags: MessageFlags.Ephemeral };
@@ -428,22 +481,27 @@ client.on(Events.InteractionCreate, async (interaction) => {
     return;
   }
   if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-autoresponder|")) {
-    try { await handleAutoresponderPanelModal(interaction, getPrismaClient()); }
-    catch (error) {
+    try {
+      const acknowledgedInteraction = await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral);
+      await handleAutoresponderPanelModal(acknowledgedInteraction, getPrismaClient());
+    } catch (error) {
       console.error("Autoresponder panel modal failed:", error);
       const payload = { content: error instanceof TypeError || error instanceof RangeError ? error.message : "Avero couldn't save that autoresponder setting.", flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;
   }
   if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-config-modal|")) {
     try {
-      await handleConfigModal(interaction, getPrismaClient());
+      const acknowledgedInteraction = await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral);
+      await handleConfigModal(acknowledgedInteraction, getPrismaClient());
     } catch (error) {
       const message = error instanceof TypeError || error instanceof RangeError ? error.message : "Settings could not be saved. Check the values and try again.";
       const payload = { content: message, flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;
@@ -493,10 +551,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
     const settings = await getGuildSettings(prisma, interaction.guildId);
     if (!isAveroCommandAllowed(settings, interaction.member, interaction.commandName, interaction.guild?.ownerId, interaction.memberPermissions)) {
       const denied = { content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config.", flags: MessageFlags.Ephemeral };
-      if (interaction.commandName === "pet") {
+      if (interaction.commandName === "pet" || interaction.commandName === "profile") {
+        const isPet = interaction.commandName === "pet";
         await commandInteraction.editReply(gamePayload(createGamePanel({
           title: "Command unavailable",
-          eyebrow: "AVERO / PET CLUB",
+          eyebrow: isPet ? "AVERO / PET CLUB" : "AVERO / PROFILE",
           description: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config."
         })));
       } else if (commandInteraction.deferred || commandInteraction.replied) await commandInteraction.editReply(denied);
@@ -541,11 +600,27 @@ client.on(Events.InteractionCreate, async (interaction) => {
 
     // Replace a deferred placeholder instead of leaving "thinking..." visible
     // and sending a second message. Only new replies/follow-ups need Ephemeral.
-    if (interaction.commandName === "pet" && interaction.deferred) {
+    const v2DeferredCommand = new Map([
+      ["pet", ["Pet feature unavailable", "AVERO / PET CLUB"]],
+      ["profile", ["Profile unavailable", "AVERO / PROFILE"]],
+      ["config", ["Settings unavailable", "AVERO / CONFIG"]],
+      ["setup", ["Setup check unavailable", "AVERO / SETUP"]],
+      ["perks", ["Role perks unavailable", "AVERO / PERKS"]],
+      ["autoresponder", ["Autoresponder unavailable", "AVERO / AUTORESPONDER"]]
+    ]).get(interaction.commandName) ??
+      (interaction.commandName === "titles" && interaction.options.getString("action") === "buy"
+        ? ["Title shop unavailable", "AVERO / TITLES"]
+        : null);
+    if (v2DeferredCommand && interaction.deferred) {
+      const description = interaction.commandName === "pet"
+        ? "Avero couldn't complete that pet action. Please open /pet view and try again."
+        : interaction.commandName === "profile"
+          ? "Avero couldn't load that profile. Please try again in a moment."
+          : "Avero couldn't complete that screen. Please try again in a moment.";
       await interaction.editReply(gamePayload(createGamePanel({
-        title: "Pet feature unavailable",
-        eyebrow: "AVERO / PET CLUB",
-        description: "Avero couldn't complete that pet action. Please open /pet view and try again."
+        title: v2DeferredCommand[0],
+        eyebrow: v2DeferredCommand[1],
+        description
       }))).catch(() => {});
     } else if (interaction.deferred) {
       await interaction.editReply(payload).catch(() => {});

@@ -39,8 +39,9 @@ function memberHasAny(member, roleIds) {
   return Boolean(roles && roleIds.some((id) => roles.has(id)));
 }
 function isAllowed(rule, message) {
-  if (rule.allowedChannelIds.length && !rule.allowedChannelIds.includes(message.channelId)) return false;
-  if (rule.ignoredChannelIds.includes(message.channelId)) return false;
+  const channelScopeIds = new Set([message.channelId, message.channel?.parentId].filter(Boolean));
+  if (rule.allowedChannelIds.length && !rule.allowedChannelIds.some((id) => channelScopeIds.has(id))) return false;
+  if (rule.ignoredChannelIds.some((id) => channelScopeIds.has(id))) return false;
   if (!memberHasAny(message.member, rule.allowedRoleIds)) return false;
   const roles = message.member?.roles?.cache;
   if (roles && rule.ignoredRoleIds.some((id) => roles.has(id))) return false;

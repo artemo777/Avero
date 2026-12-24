@@ -4,7 +4,7 @@ import { getGuildSettings } from "../db/guild-settings-repository.js";
 import { answerAveroQuestion } from "./ai.js";
 import { isAveroCommandAllowed } from "./command-permissions.js";
 
-const PREFIX_COMMAND_ALIASES = Object.freeze({
+export const PREFIX_COMMAND_ALIASES = Object.freeze({
   wallet: "balance", bal: "balance", coins: "balance",
   claim: "daily", payday: "daily",
   expedition: "scavenge", explore: "scavenge",
@@ -13,7 +13,7 @@ const PREFIX_COMMAND_ALIASES = Object.freeze({
   careers: "work", job: "work",
   mini: "games", play: "games",
   store: "shop", market: "shop",
-  rep: "reputation", reputation: "reputation",
+  rep: "rep", reputation: "rep",
   helpme: "help", commands: "help",
   flip: "coinflip", cf: "coinflip",
   rockpaper: "rps", rockpaperscissors: "rps"
@@ -41,7 +41,8 @@ function optionValue(option, raw, message) {
   if (raw === undefined) return null;
   switch (option.type) {
     case 4: {
-      const value = Number.parseInt(raw, 10);
+      if (!/^-?\d+$/.test(String(raw).trim())) return null;
+      const value = Number(raw);
       return Number.isSafeInteger(value) ? value : null;
     }
     case 10: {
@@ -56,12 +57,13 @@ function optionValue(option, raw, message) {
     case 7:
     case 8:
     case 9: {
-      const id = raw.match(/^<?[@#&]!?([0-9]{15,22})>?$/)?.[1] ?? raw;
+      const mention = raw.match(/^<@!?([0-9]{15,22})>$|^<@&([0-9]{15,22})>$|^<#([0-9]{15,22})>$/);
+      const id = mention?.[1] ?? mention?.[2] ?? mention?.[3] ?? raw;
       if (!/^[0-9]{15,22}$/.test(id)) return null;
       if (option.type === 6) return message.guild.members.cache.get(id)?.user ?? null;
       if (option.type === 7) return message.guild.channels.cache.get(id) ?? null;
       if (option.type === 8) return message.guild.roles.cache.get(id) ?? null;
-      return message.guild.members.cache.get(id)?.roles?.cache?.first() ?? null;
+      return message.guild.members.cache.get(id)?.user ?? message.guild.roles.cache.get(id) ?? null;
     }
     default:
       return raw;
@@ -73,7 +75,15 @@ function buildOptions(definitions, tokens, message, subcommand, group) {
   let tokenIndex = 0;
   definitions.forEach((definition) => {
     const raw = definition.type === 11 ? undefined : tokens[tokenIndex++];
-    values.set(definition.name, optionValue(definition, raw, message));
+    const value = definition.type === 11 ? null : optionValue(definition, raw, message);
+    if (definition.required && definition.type !== 11 && (value === null || value === undefined || value === "")) {
+      throw new Error("Invalid value for " + definition.name + ".");
+    }
+    if (raw !== undefined && definition.choices?.length &&
+        !definition.choices.some((choice) => choice.value === value)) {
+      throw new Error("Choose a valid option for " + definition.name + ".");
+    }
+    values.set(definition.name, value);
   });
   const get = (name) => values.get(name) ?? null;
   return {
@@ -153,6 +163,7 @@ function prefixInteraction(message, options) {
     user: message.author,
     member: message.member,
     memberPermissions: message.member?.permissions ?? null,
+    appPermissions: message.guild.members.me?.permissionsIn(message.channel) ?? null,
     createdTimestamp: message.createdTimestamp,
     options,
     replied: false,
@@ -171,6 +182,11 @@ function prefixInteraction(message, options) {
     async deferReply() {
       this.deferred = true;
       await message.channel.sendTyping().catch(() => {});
+    },
+    async showModal() {
+      return this.reply({
+        content: "This action needs a Discord form. Open the matching slash command from Discord's command menu to continue."
+      });
     },
     async editReply(payload) {
       if (responseMessage) return responseMessage.edit(payload);

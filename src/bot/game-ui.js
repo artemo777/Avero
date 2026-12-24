@@ -103,15 +103,101 @@ export function readComponentId(customId) {
   if (namespace !== "avero" || !userId || !action) return null;
   return { userId, action, arg };
 }
+function countDiscordComponents(node) {
+  if (!node || typeof node !== "object") return 0;
+  let count = 1;
+  if (Array.isArray(node.components)) {
+    for (const child of node.components) count += countDiscordComponents(child);
+  }
+  if (node.accessory) count += countDiscordComponents(node.accessory);
+  return count;
+}
+function validateGamePanelPayload(payload) {
+  const children = payload.components?.[0]?.components;
+  if (!Array.isArray(children) || children.length > 10) {
+    throw new RangeError("Avero Components V2 containers may contain no more than 10 direct child components.");
+  }
+  const total = countDiscordComponents(payload.components?.[0]);
+  if (total > 40) throw new RangeError("Avero Components V2 messages may contain no more than 40 components.");
+  const visit = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (node.type === 10 && (typeof node.content !== "string" || node.content.length > 4000)) {
+      throw new RangeError("Avero text displays must contain no more than 4,000 characters.");
+    }
+    if (node.type === 1 && (!Array.isArray(node.components) || node.components.length < 1 || node.components.length > 5)) {
+      throw new RangeError("Avero action rows must contain between 1 and 5 components.");
+    }
+    for (const child of node.components ?? []) visit(child);
+    if (node.accessory) visit(node.accessory);
+  };
+  visit(payload.components[0]);
+  return payload;
+}
 export function createGamePanel({ title, description, sections = [], sectionButtons = [], sectionThumbnails = [], footer = "AVERO • GAMES & COINS", eyebrow = "GAMES & COINS", color = THEME.colors.primary, buttons = [], selectMenus = [], separators = false }) {
-  const customIds = [...sectionButtons.flat(), ...buttons].map((entry) => entry.customId).filter(Boolean)
-    .concat(selectMenus.flatMap((row) => row.components.map((component) => component.data.custom_id).filter(Boolean)));
+  for (const [name, value] of Object.entries({ sections, sectionButtons, sectionThumbnails, buttons, selectMenus })) {
+    if (!Array.isArray(value)) throw new TypeError("Avero panel " + name + " must be an array.");
+  }
+  if (typeof title !== "string" || !title.trim() || typeof description !== "string") {
+    throw new TypeError("Avero panel title and description must be strings, and title cannot be empty.");
+  }
+  if (sections.some((section) => typeof section !== "string")) {
+    throw new TypeError("Avero panel sections must contain only text.");
+  }
+  if (sectionButtons.length > sections.length || sectionThumbnails.length > sections.length) {
+    throw new RangeError("Avero section buttons and thumbnails must correspond to an existing section.");
+  }
+  if (buttons.some((button) => !button || typeof button !== "object" || Array.isArray(button))) {
+    throw new TypeError("Avero panel buttons must be objects.");
+  }
+  const selectTypes = new Set([3, 5, 6, 7, 8]);
+  if (selectMenus.some((row) => {
+    const value = typeof row?.toJSON === "function" ? row.toJSON() : row;
+    return !value || value.type !== 1 || !Array.isArray(value.components) ||
+      value.components.length !== 1 || !selectTypes.has(value.components[0]?.type);
+  })) {
+    throw new TypeError("Each Avero select menu must contain one select component in its own Action Row.");
+  }
+  for (const [index, sectionButton] of sectionButtons.entries()) {
+    if (sectionButton !== undefined && sectionButton !== null && !Array.isArray(sectionButton) &&
+        (typeof sectionButton !== "object" || Array.isArray(sectionButton))) {
+      throw new TypeError("Section button " + (index + 1) + " must be a button object or button row.");
+    }
+    if (Array.isArray(sectionButton)) {
+      if (sectionButton.length < 1 || sectionButton.length > 5) {
+        throw new RangeError("Section button rows must contain between 1 and 5 buttons (section " + (index + 1) + ").");
+      }
+      if (sectionButton.some((button) => !button || typeof button !== "object" || Array.isArray(button))) {
+        throw new TypeError("Section button rows must contain button objects (section " + (index + 1) + ").");
+      }
+    }
+  }
+  const customIds = [...sectionButtons.flat(), ...buttons].map((entry) => entry?.customId).filter(Boolean)
+    .concat(selectMenus.flatMap((row) => {
+      const value = typeof row?.toJSON === "function" ? row.toJSON() : row;
+      return value.components.map((component) => component.custom_id).filter(Boolean);
+    }));
   if (new Set(customIds).size !== customIds.length) {
     throw new RangeError("Avero panel contains duplicate interactive component IDs.");
   }
   const container = new ContainerBuilder().setAccentColor(color);
-  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(subtext("AVERO / " + eyebrow) + "\n" + heading(title, 2) + "\n\n" + description));
-  if (separators && (sections.length || buttons.length)) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+  let lastTextDisplay = null;
+  const breakTextRun = () => { lastTextDisplay = null; };
+  const addTextDisplay = (content) => {
+    if (typeof content !== "string" || content.length > 4000) {
+      throw new RangeError("Avero text displays must contain no more than 4,000 characters.");
+    }
+    if (lastTextDisplay && (lastTextDisplay.data.content.length + 2 + content.length) <= 4000) {
+      lastTextDisplay.setContent(lastTextDisplay.data.content + "\n\n" + content);
+      return;
+    }
+    lastTextDisplay = new TextDisplayBuilder().setContent(content);
+    container.addTextDisplayComponents(lastTextDisplay);
+  };
+  addTextDisplay(subtext("AVERO / " + eyebrow) + "\n" + heading(title, 2) + "\n\n" + description);
+  if ((separators === true || separators === "before-sections") && (sections.length || buttons.length)) {
+    breakTextRun();
+    container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+  }
   for (const [index, section] of sections.entries()) {
     const thumbnail = sectionThumbnails[index];
     const sectionButton = sectionButtons[index];
@@ -123,20 +209,27 @@ export function createGamePanel({ title, description, sections = [], sectionButt
       return builder;
     };
     if (thumbnail || (sectionButton && !Array.isArray(sectionButton))) {
+      breakTextRun();
       const sectionBuilder = new SectionBuilder().addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
       if (thumbnail) sectionBuilder.setThumbnailAccessory(new ThumbnailBuilder().setURL("attachment://" + thumbnail));
       if (sectionButton && !Array.isArray(sectionButton)) sectionBuilder.setButtonAccessory(makeButton(sectionButton));
       container.addSectionComponents(sectionBuilder);
+      breakTextRun();
     } else {
-      container.addTextDisplayComponents(new TextDisplayBuilder().setContent(section));
+      addTextDisplay(section);
     }
     if (Array.isArray(sectionButton) && sectionButton.length) {
       const row = new ActionRowBuilder().addComponents(sectionButton.map(makeButton));
       container.addActionRowComponents(row);
+      breakTextRun();
     }
   }
 
-  if (selectMenus.length) container.addActionRowComponents(...selectMenus);
+  if (selectMenus.length) {
+    breakTextRun();
+    container.addActionRowComponents(...selectMenus);
+    breakTextRun();
+  }
   for (let index = 0; index < buttons.length; index += 5) {
     const row = new ActionRowBuilder().addComponents(buttons.slice(index, index + 5).map((button) => {
       const builder = new ButtonBuilder().setCustomId(button.customId).setLabel(button.label).setStyle(button.style ?? ButtonStyle.Secondary);
@@ -146,11 +239,16 @@ export function createGamePanel({ title, description, sections = [], sectionButt
       return builder;
     }));
     container.addActionRowComponents(row);
+    breakTextRun();
   }
   if (footer) {
-    if (separators) container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
-    container.addTextDisplayComponents(new TextDisplayBuilder().setContent(subtext(footer)));
+    if (separators === true || separators === "before-footer") {
+      breakTextRun();
+      container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+    }
+    addTextDisplay(subtext(footer));
   }
+  validateGamePanelPayload({ components: [container.toJSON()] });
   return container;
 }
 export function gamePayload(panel, files = []) {
@@ -382,15 +480,15 @@ export async function renderInventory(prisma, guildId, userId, page = 0) {
   return gamePayload(createGamePanel({
     title: flaticonEmoji("folder", "🎒") + " Your inventory",
     eyebrow: "COLLECTION",
-    description: "**Total Market Value:** " + totalMarketValue.coins.toLocaleString("en-US") + " coins · " + totalMarketValue.gems.toLocaleString("en-US") + " gems\n**Page Market Value:** " + pageMarketValue.coins.toLocaleString("en-US") + " coins · " + pageMarketValue.gems.toLocaleString("en-US") + " gems",
-    sections: [...collection, "**Collection progress:** " + items.length + "/" + visibleCatalogCount + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3"],
+    description: "**Total Market Value:** " + totalMarketValue.coins.toLocaleString("en-US") + " coins · " + totalMarketValue.gems.toLocaleString("en-US") + " gems\n**Page Market Value:** " + pageMarketValue.coins.toLocaleString("en-US") + " coins · " + pageMarketValue.gems.toLocaleString("en-US") + " gems\n**Collection progress:** " + items.length + "/" + visibleCatalogCount + " · " + progress + "%\n**Sets completed:** " + completedSets + "/3",
+    sections: collection,
     sectionButtons: [
       ...pageItems.map((item) => button(userId, "item", "Details", item.id + ":" + currentPage + ":inventory", ButtonStyle.Secondary, collectibleButtonEmoji(item.id)))
     ],
     color: items.length === SHOP_ITEMS.length ? THEME.colors.success : THEME.colors.primary,
     buttons: [...pageButtons, button(userId, "collections", "Set atlas", "", ButtonStyle.Secondary, uiEmoji("collections", "🗺️")), button(userId, "shop", "Shop", "", ButtonStyle.Secondary, uiEmoji("shop", "🛍️"))],
     footer: "PAGE " + (currentPage + 1) + " OF " + pageCount,
-    separators: true
+    separators: "before-sections"
   }));
 }
 export async function renderCollectionSets(prisma, guildId, userId, controlUserId = userId, page = 0) {

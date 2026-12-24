@@ -52,7 +52,7 @@ test("insufficient-funds purchase response points to all main earning commands",
   assert.match(panelText(response), /Balance: \*\*20 coins/);
 });
 
-test("help documents free game rules without ranking features", async () => {
+test("help documents free game rules and the complete command guide", async () => {
   let response;
   await helpCommand.execute({
     id: "interaction-2",
@@ -61,7 +61,7 @@ test("help documents free game rules without ranking features", async () => {
   });
   const text = panelText(response);
   assert.match(text, /free mini-games|free to play/);
-  assert.doesNotMatch(text, /\/(?:leaderboard|rank|activity)\b/i);
+  assert.match(text, /\/leaderboard/);
   assert.match(text, /achievements/);
 });
 

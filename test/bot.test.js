@@ -58,6 +58,52 @@ test("game UI Components V2 panels honor the requested accent color", () => {
   assert.equal(panel.accent_color, THEME.colors.success);
 });
 
+test("game UI panels reject Components V2 container child overflow", () => {
+  assert.throws(() => createGamePanel({
+    title: "Too many children",
+    description: "Test",
+    sections: Array.from({ length: 9 }, (_, index) => "Section " + index),
+    sectionButtons: Array.from({ length: 9 }, (_, index) => ({ customId: "section-" + index, label: "Open" }))
+  }), /no more than 10 direct child components/);
+});
+
+test("game UI panels reject overlong text displays", () => {
+  assert.throws(() => createGamePanel({
+    title: "Long text",
+    description: "x".repeat(4001)
+  }), /4,000 characters/);
+});
+
+test("game UI panels accept omitted optional section button slots", () => {
+  const panel = createGamePanel({
+    title: "Optional section buttons",
+    description: "Test",
+    sections: ["First", "Second"],
+    sectionButtons: [undefined, null]
+  });
+  assert.equal(panel.toJSON().components.filter((component) => component.type === 9).length, 0);
+});
+
+test("game UI panels reject malformed select menu rows", () => {
+  assert.throws(() => createGamePanel({
+    title: "Invalid selector row",
+    description: "Test",
+    selectMenus: [{ type: 1, components: [{ type: 3 }, { type: 3 }] }]
+  }), /own Action Row/);
+});
+
+test("game UI panels reject section button rows over Discord's five-button limit", () => {
+  assert.throws(() => createGamePanel({
+    title: "Too many section buttons",
+    description: "Test",
+    sections: ["Section"],
+    sectionButtons: [[1, 2, 3, 4, 5, 6].map((index) => ({
+      customId: "section-" + index,
+      label: "Button " + index
+    }))]
+  }), /between 1 and 5 buttons/);
+});
+
 test("ping command uses a compact shared AveroUI Components V2 panel", async () => {
   let response;
   await pingCommand.execute({
@@ -354,7 +400,7 @@ test("help command groups the real commands into a compact Components V2 panel",
   assert.match(text, /Avero commands/);
   assert.match(text, /collections/);
   assert.ok(text.includes("/balance"));
-  assert.doesNotMatch(text, /\/leaderboard|\/rank|\/activity/);
+  assert.match(text, /\/leaderboard/);
   assert.match(text, /achievements/);
   assert.match(text, /vault/);
   assert.match(text, /Administrator or assigned staff role/);
@@ -737,7 +783,7 @@ test("config dashboard groups compact monochrome controls inside its Components 
   assert.equal(panel.type, 17);
   assert.equal(panel.accent_color, THEME.colors.primary);
   const rows = panel.components.filter((component) => component.type === 1);
-  assert.equal(rows.length, 5);
+  assert.equal(rows.length, 3);
   const buttons = rows.flatMap((row) => row.components);
   assert.equal(buttons.length, 15);
   assert.ok(buttons.every((button) => button.style === 2));

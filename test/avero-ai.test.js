@@ -1,7 +1,54 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tokenizePrefixArguments } from "../src/bot/prefix-router.js";
+import { tokenizePrefixArguments, resolvePrefixCommandName, parseCommandArguments, PREFIX_COMMAND_ALIASES } from "../src/bot/prefix-router.js";
+import { commands } from "../src/bot/commands/index.js";
 import { answerAveroQuestion, resetAveroAiCooldownsForTests } from "../src/bot/ai.js";
+
+test("every Avero prefix alias resolves to a registered slash command", () => {
+  const names = new Set(commands.map((command) => command.data.name));
+  for (const target of Object.values(PREFIX_COMMAND_ALIASES)) assert.ok(names.has(target), "unknown prefix alias target: " + target);
+});
+
+test("Avero reputation prefix aliases resolve to the registered /rep command", () => {
+  assert.equal(resolvePrefixCommandName("rep"), "rep");
+  assert.equal(resolvePrefixCommandName("reputation"), "rep");
+});
+
+test("Avero prefix mentionable options resolve either a member or role", () => {
+  const role = { id: "12345678901234567", name: "Staff" };
+  const message = {
+    guild: {
+      members: { cache: new Map() },
+      channels: { cache: new Map() },
+      roles: { cache: new Map([[role.id, role]]) }
+    }
+  };
+  const command = {
+    data: { name: "example", options: [{ type: 9, name: "target", required: true }] }
+  };
+  const parsed = parseCommandArguments(command, ["<@&" + role.id + ">"], message);
+  assert.equal(parsed.options.getMentionable("target"), role);
+});
+
+test("Avero prefix parser rejects invalid required choices and booleans", () => {
+  const message = { guild: { members: { cache: new Map() }, channels: { cache: new Map() }, roles: { cache: new Map() } } };
+  const platformCommand = {
+    data: { name: "creator", options: [{ type: 3, name: "platform", required: true, choices: [{ name: "YouTube", value: "youtube" }] }] }
+  };
+  const booleanCommand = {
+    data: { name: "privacy", options: [{ type: 5, name: "track_invites", required: true }] }
+  };
+  assert.throws(() => parseCommandArguments(platformCommand, ["twitch"], message), /valid option/);
+  assert.throws(() => parseCommandArguments(booleanCommand, ["maybe"], message), /Invalid value/);
+});
+
+test("Avero prefix integer arguments reject partial numeric strings", () => {
+  const command = {
+    data: { name: "example", options: [{ type: 4, name: "amount", required: true }] }
+  };
+  const message = { guild: { members: { cache: new Map() }, channels: { cache: new Map() }, roles: { cache: new Map() } } };
+  assert.throws(() => parseCommandArguments(command, ["12coins"], message), /Invalid value for amount/);
+});
 
 test("Avero prefix tokenizer preserves quoted multi-word arguments", () => {
   assert.deepEqual(tokenizePrefixArguments('config set "welcome channel" #general'), [

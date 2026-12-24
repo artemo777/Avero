@@ -51,7 +51,8 @@ export async function handleAutoReactionMessage(message, prisma) {
       !message.mentions?.users?.size || typeof message.react !== "function") return false;
 
   const settings = await getAutoReactionSettings(prisma, message.guildId);
-  if (!settings.enabled || settings.ignoredChannelIds.includes(message.channelId)) return false;
+  const channelScopeIds = new Set([message.channelId, message.channel?.parentId].filter(Boolean));
+  if (!settings.enabled || settings.ignoredChannelIds.some((id) => channelScopeIds.has(id))) return false;
 
   const perks = await getAutoReactionRolePerks(prisma, message.guildId);
   const memberRoles = message.member?.roles?.cache;

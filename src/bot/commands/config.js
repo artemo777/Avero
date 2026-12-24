@@ -1,5 +1,5 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, ModalBuilder,
+  ActionRowBuilder, ButtonBuilder, ButtonStyle, LabelBuilder, MessageFlags, ModalBuilder,
   PermissionFlagsBits, RoleSelectMenuBuilder, UserSelectMenuBuilder, ChannelSelectMenuBuilder, ChannelType, StringSelectMenuBuilder,
   StringSelectMenuOptionBuilder, TextInputBuilder, TextInputStyle
 } from "discord.js";
@@ -66,7 +66,6 @@ function selectedUserId(interaction) {
 function reactionEmojiModal(roleId) {
   const input = new TextInputBuilder()
     .setCustomId("reactionEmoji")
-    .setLabel("Paste one emoji")
     .setPlaceholder("🔥 or <:name:id> or <a:name:id>")
     .setStyle(TextInputStyle.Short)
     .setRequired(true)
@@ -74,7 +73,7 @@ function reactionEmojiModal(roleId) {
   return new ModalBuilder()
     .setCustomId("avero-config-modal|reaction-emoji|" + roleId)
     .setTitle("Paste reaction emoji")
-    .addComponents(new ActionRowBuilder().addComponents(input));
+    .addLabelComponents(new LabelBuilder().setLabel("Paste one emoji").setTextInputComponent(input));
 }
 function emojiPickerRows(guild, roleId, customEmojis) {
   const unicodeMenu = new StringSelectMenuBuilder()
@@ -141,42 +140,42 @@ async function canManage(interaction, prisma) {
     );
 }
 function textInput(id, label, value, { style = TextInputStyle.Short, required = false, maxLength = 1000 } = {}) {
-  const input = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(style).setRequired(required).setMaxLength(maxLength);
+  const input = new TextInputBuilder().setCustomId(id).setStyle(style).setRequired(required).setMaxLength(maxLength);
   if (value !== undefined && value !== null && String(value).length) input.setValue(String(value).slice(0, maxLength));
-  return new ActionRowBuilder().addComponents(input);
+  return new LabelBuilder().setLabel(label).setTextInputComponent(input);
 }
 function configModal(kind, settings) {
   const modal = new ModalBuilder().setCustomId("avero-config-modal|" + kind)
     .setTitle(kind === "games" ? "Games & Currency" : kind === "roles" ? "Role perks" :
       kind === "reaction-add" ? "Add reaction perk" : kind === "reaction-remove" ? "Remove reaction perk" : "Avero server profile");
   if (kind === "games") {
-    modal.addComponents(
+    modal.addLabelComponents(
       textInput("dailyReward", "Daily coins (1–100000)", settings.dailyReward, { required: true }),
       textInput("workMinReward", "Work minimum (1–100000)", settings.workMinReward, { required: true }),
       textInput("workMaxReward", "Work maximum (1–100000)", settings.workMaxReward, { required: true })
     );
   } else if (kind === "roles") {
-    modal.addComponents(
+    modal.addLabelComponents(
       textInput("boosterRoleId", "Booster role ID (blank = off)", settings.boosterRoleId),
       textInput("funderRoleId", "Funder role ID (blank = off)", settings.funderRoleId),
       textInput("voterRoleId", "Voter role ID (blank = off)", settings.voterRoleId)
     );
   } else if (kind === "role-bonus") {
-    modal.addComponents(
+    modal.addLabelComponents(
       textInput("bonusCoins", "Daily bonus coins (0–100000)", "0", { required: true }),
       textInput("bonusGems", "Daily bonus gems (0–100000)", "0", { required: true })
     );
   } else if (kind === "reaction-add") {
-    modal.addComponents(
+    modal.addLabelComponents(
       textInput("reactionRoleId", "Discord role ID", "", { required: true, maxLength: 20 }),
       textInput("reactionEmoji", "One emoji (Unicode or server custom)", "", { required: true, maxLength: 100 })
     );
   } else if (kind === "reaction-remove") {
-    modal.addComponents(
+    modal.addLabelComponents(
       textInput("reactionRoleId", "Discord role ID to remove", "", { required: true, maxLength: 20 })
     );
   } else {
-    modal.addComponents(
+    modal.addLabelComponents(
       textInput("profileName", "Avero display name (max 32)", settings.profileName, { maxLength: 32 }),
       textInput("profileBio", "Server profile bio (max 190)", settings.profileBio, { style: TextInputStyle.Paragraph, maxLength: 190 })
     );
@@ -508,20 +507,14 @@ export function buildConfigPanel(settings, guildName) {
       "**CREATOR BOOST**\n" + (settings.creatorBoostSettings?.enabled === false ? "Paused" : "Enabled") + " · " + (settings.creatorBoostSettings?.reviewerRoleIds?.length ?? 0) + " reviewer role(s)",
       "**SERVER IDENTITY & APPEARANCE**\nName: " + profileName + " · Theme: **" + themeLabel + "**\n" + profileBio
     ],
-    sectionButtons: [
-      [
-        { customId: "avero-config|toggle-games", label: settings.gamesEnabled ? "Pause games" : "Enable games" },
-        { customId: "avero-config|toggle-currency", label: settings.currencyEnabled ? "Pause currency" : "Enable currency" }
-      ],
-      [{ customId: "avero-config|games", label: "Edit reward amounts" }],
-      [
-        { customId: "avero-config|role-bonuses", label: "Configure role bonuses" },
-        { customId: "avero-config|live-boards", label: "Live leaderboards" },
-        { customId: "avero-config|reaction-perks", label: "Reaction perks" }
-      ],
-      themeButtons
-    ],
     buttons: [
+      { customId: "avero-config|toggle-games", label: settings.gamesEnabled ? "Pause games" : "Enable games" },
+      { customId: "avero-config|toggle-currency", label: settings.currencyEnabled ? "Pause currency" : "Enable currency" },
+      { customId: "avero-config|games", label: "Edit reward amounts" },
+      { customId: "avero-config|role-bonuses", label: "Configure role bonuses" },
+      { customId: "avero-config|live-boards", label: "Live leaderboards" },
+      { customId: "avero-config|reaction-perks", label: "Reaction perks" },
+      ...themeButtons,
       { customId: "avero-config|permissions-open", label: "Roles & permissions", style: ButtonStyle.Secondary },
       { customId: "avero-config|creator-boost", label: "Creator Boost settings", style: ButtonStyle.Secondary },
       { customId: "avero-config|profile", label: "Edit server identity" },
@@ -614,7 +607,7 @@ export async function handleConfigButton(interaction, prisma) {
   }
   if (action === "creator-boost-application-channel" || action === "creator-boost-showcase-channel") {
     const key = action.endsWith("application-channel") ? "applicationChannelId" : "showcaseChannelId";
-    await interaction.reply({ content: "Choose the " + (key === "applicationChannelId" ? "private staff application" : "creator showcase") + " channel.", components: [new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-channel|" + key).setPlaceholder("Choose a text channel").setMinValues(1).setMaxValues(1).setChannelTypes([ChannelType.GuildText, ChannelType.GuildAnnouncement]))], flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: "Choose the " + (key === "applicationChannelId" ? "private staff application" : "creator showcase") + " channel.", components: [new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-channel|" + key).setPlaceholder("Choose a text channel").setMinValues(1).setMaxValues(1).setChannelTypes(key === "applicationChannelId" ? [ChannelType.GuildText] : [ChannelType.GuildText, ChannelType.GuildAnnouncement]))], flags: MessageFlags.Ephemeral });
     return true;
   }
 
@@ -630,7 +623,7 @@ export async function handleConfigButton(interaction, prisma) {
   }
   if (action === "creator-boost-milestone-add") {
     const modal = new ModalBuilder().setCustomId("avero-config-modal|creator-boost-milestone").setTitle("Add / edit milestone");
-    modal.addComponents(
+    modal.addLabelComponents(
       textInput("key", "Key (e.g. first-10-videos)", "", { required: true, maxLength: 40 }),
       textInput("name", "Milestone name", "", { required: true, maxLength: 80 }),
       textInput("metric", "Metric: videos or invites", "videos", { required: true, maxLength: 10 }),
@@ -641,14 +634,15 @@ export async function handleConfigButton(interaction, prisma) {
     return true;
   }
   if (action === "creator-boost-milestone-role") {
+    await interaction.deferUpdate();
     const milestones = await listCreatorRewardMilestones(prisma, interaction.guildId);
     if (!milestones.length) {
-      await interaction.reply({ content: "Create a milestone first.", flags: MessageFlags.Ephemeral });
+      await interaction.followUp({ content: "Create a milestone first.", flags: MessageFlags.Ephemeral });
       return true;
     }
     const menu = new StringSelectMenuBuilder().setCustomId("avero-config-select|creator-boost-role-milestone")
       .setPlaceholder("Choose a milestone").addOptions(milestones.slice(0, 25).map((m) => ({ label: m.name.slice(0, 100), value: m.key })));
-    await interaction.reply({ content: "Choose the milestone that should grant a role.", components: [new ActionRowBuilder().addComponents(menu)], flags: MessageFlags.Ephemeral });
+    await interaction.followUp({ content: "Choose the milestone that should grant a role.", components: [new ActionRowBuilder().addComponents(menu)], flags: MessageFlags.Ephemeral });
     return true;
   }
   if (action === "creator-boost-revoke") {
@@ -657,28 +651,29 @@ export async function handleConfigButton(interaction, prisma) {
   }
 
   if (action === "creator-boost-role-clear") {
+    await interaction.deferUpdate();
     const key = value;
     const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
-    if (!item) { await interaction.reply({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral }); return true; }
+    if (!item) { await interaction.followUp({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral }); return true; }
     await saveCreatorRewardMilestone(prisma, interaction.guildId, {
       key, name: item.name, metric: item.metric, threshold: item.threshold,
       roleId: null, coins: item.coins, enabled: item.enabled
     });
-    await interaction.reply({ content: "Removed the role reward from **" + item.name + "**.", flags: MessageFlags.Ephemeral });
+    await interaction.followUp({ content: "Removed the role reward from **" + item.name + "**.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (action === "creator-boost-milestone-toggle") {
+    await interaction.deferUpdate();
     const key = value;
     const item = (await listCreatorRewardMilestones(prisma, interaction.guildId)).find((m) => m.key === key);
     if (!item) {
-      await interaction.reply({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral });
+      await interaction.followUp({ content: "That milestone is no longer available.", flags: MessageFlags.Ephemeral });
       return true;
     }
     await saveCreatorRewardMilestone(prisma, interaction.guildId, {
       key, name: item.name, metric: item.metric, threshold: item.threshold,
       roleId: item.roleId, coins: item.coins, enabled: !item.enabled
     });
-    await interaction.deferUpdate();
     await interaction.editReply(await creatorBoostMilestonesPanel(prisma, interaction.guildId));
     return true;
   }
@@ -721,7 +716,7 @@ export async function handleConfigButton(interaction, prisma) {
     const setting = await getLiveBoardSetting(prisma, interaction.guildId);
     const rule = liveRewardRule(Array.isArray(setting.rewardRules) ? setting.rewardRules : [], periodType, metric, Number(position));
     const modal = new ModalBuilder().setCustomId("avero-config-modal|live-reward-currency|" + periodType + "|" + metric + "|" + position).setTitle("Currency · Place #" + position);
-    modal.addComponents(
+    modal.addLabelComponents(
       textInput("coins", "Coins to award (0–1000000)", rule.coins ?? 0, { required: true, maxLength: 10 }),
       textInput("gems", "Gems to award (0–1000000)", rule.gems ?? 0, { required: true, maxLength: 10 })
     );
@@ -953,6 +948,9 @@ export async function handleConfigModal(interaction, prisma) {
     if (!ROLE_ID_PATTERN.test(roleId)) throw new Error("Enter a valid Discord role ID.");
     const role = await interaction.guild.roles.fetch(roleId).catch(() => null);
     if (!role) throw new Error("I couldn't find that role in this server.");
+    if (role.id === interaction.guild.id || role.managed) {
+      throw new Error("Choose a regular server role, not @everyone or a managed integration role.");
+    }
     const parsed = normalizeReactionEmoji(interaction.fields.getTextInputValue("reactionEmoji"));
     let emoji = parsed.value;
     if (parsed.kind === "custom") {
@@ -1221,9 +1219,9 @@ export async function handleConfigSelect(interaction, prisma) {
       .setCustomId("avero-config-modal|" + (isUser ? "user-vote-limit|" : "role-bonus|") + targetId)
       .setTitle(isUser ? "Personal reputation vote limit" : "Role rewards & vote limit");
     if (isUser) {
-      modal.addComponents(textInput("voteLimit", "Reputation votes per UTC day (3–50)", existing?.voteLimit ?? 3, { required: true, maxLength: 2 }));
+      modal.addLabelComponents(textInput("voteLimit", "Reputation votes per UTC day (3–50)", existing?.voteLimit ?? 3, { required: true, maxLength: 2 }));
     } else {
-      modal.addComponents(
+      modal.addLabelComponents(
         textInput("bonusCoins", "Daily bonus coins (0–100000)", existing?.coins ?? 0, { required: true }),
         textInput("bonusGems", "Daily bonus gems (0–100000)", existing?.gems ?? 0, { required: true }),
         textInput("voteLimit", "Reputation votes per UTC day (3–50)", existing?.voteLimit ?? 3, { required: true, maxLength: 2 })
@@ -1258,8 +1256,10 @@ export async function handleConfigSelect(interaction, prisma) {
       await interaction.reply({ content: "That member is no longer available.", flags: MessageFlags.Ephemeral });
       return true;
     }
-    const input = new TextInputBuilder().setCustomId("reactionEmoji").setLabel("Paste one emoji").setPlaceholder("🔥 or <:name:id>").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100);
-    await interaction.showModal(new ModalBuilder().setCustomId("avero-config-modal|reaction-emoji|user|" + extra).setTitle("Paste reaction emoji").addComponents(new ActionRowBuilder().addComponents(input)));
+    const input = new TextInputBuilder().setCustomId("reactionEmoji").setPlaceholder("🔥 or <:name:id>").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100);
+    const modal = new ModalBuilder().setCustomId("avero-config-modal|reaction-emoji|user|" + extra).setTitle("Paste reaction emoji")
+      .addLabelComponents(new LabelBuilder().setLabel("Paste one emoji").setTextInputComponent(input));
+    await interaction.showModal(modal);
     return true;
   }
 

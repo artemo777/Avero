@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MessageFlags, PermissionFlagsBits } from "discord.js";
-import { buildConfigPanel, buildDiagnosticsPanel, finishCreatorBoostSelection, getCreatorBoostChannelPermissionError } from "../src/bot/commands/config.js";
+import { ChannelType, MessageFlags, PermissionFlagsBits } from "discord.js";
+import { buildConfigPanel, buildDiagnosticsPanel, finishCreatorBoostSelection, getCreatorBoostChannelPermissionError, handleConfigButton } from "../src/bot/commands/config.js";
 
 test("diagnostics panel reports autoresponder health without progression systems", async () => {
   const prisma = { autoResponseRule: { count: async () => 4 } };
@@ -32,6 +32,32 @@ test("config dashboard summarizes role bonuses and separates understandable sett
   assert.equal(new Set(componentIds).size, componentIds.length);
 });
 
+
+test("Creator Boost application picker accepts only standard text channels", async () => {
+  const calls = [];
+  const interaction = {
+    customId: "avero-config|creator-boost-application-channel",
+    guildId: "12345678901234567",
+    memberPermissions: { has: (permission) => permission === PermissionFlagsBits.Administrator },
+    reply: async (payload) => calls.push(payload)
+  };
+  await handleConfigButton(interaction, {});
+  const menu = calls[0].components[0].toJSON().components[0];
+  assert.deepEqual(menu.channel_types, [ChannelType.GuildText]);
+});
+
+test("Creator Boost showcase picker allows text and announcement channels", async () => {
+  const calls = [];
+  const interaction = {
+    customId: "avero-config|creator-boost-showcase-channel",
+    guildId: "12345678901234567",
+    memberPermissions: { has: (permission) => permission === PermissionFlagsBits.Administrator },
+    reply: async (payload) => calls.push(payload)
+  };
+  await handleConfigButton(interaction, {});
+  const menu = calls[0].components[0].toJSON().components[0];
+  assert.deepEqual(menu.channel_types, [ChannelType.GuildText, ChannelType.GuildAnnouncement]);
+});
 
 test("Creator Boost V2 selector acknowledges without editing its source message", async () => {
   const calls = [];

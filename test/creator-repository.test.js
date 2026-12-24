@@ -97,3 +97,30 @@ test("creator applications reject invalid platforms", async () => {
     profileUrl: "https://example.com", about: "No"
   }), /Choose YouTube or TikTok/);
 });
+
+
+test("Creator Boost conversation persistence is scoped to the application and open state", async () => {
+  const calls = [];
+  const row = { id: "application-1", guildId: "guild-1", conversationStatus: "not_started" };
+  const prisma = {
+    creatorApplication: {
+      findFirst: async (args) => { calls.push(["findFirst", args]); return row; },
+      updateMany: async (args) => { calls.push(["updateMany", args]); return { count: 1 }; },
+      findMany: async (args) => { calls.push(["findMany", args]); return [row]; }
+    }
+  };
+  const { getCreatorApplication, setCreatorConversation, closeCreatorConversation,
+    getOpenCreatorConversationByThread, listOpenCreatorConversationsForUser } =
+    await import("../src/db/creator-repository.js");
+  assert.equal(await getCreatorApplication(prisma, "application-1", "guild-1"), row);
+  const started = await setCreatorConversation(prisma, "application-1", "guild-1", "thread-1");
+  assert.equal(started.count, 1);
+  assert.deepEqual(calls[1][1].where, {
+    id: "application-1", guildId: "guild-1", conversationStatus: { not: "open" }
+  });
+  assert.equal((await closeCreatorConversation(prisma, "application-1", "guild-1")).count, 1);
+  assert.equal(await getOpenCreatorConversationByThread(prisma, "thread-1"), row);
+  assert.deepEqual(await listOpenCreatorConversationsForUser(prisma, "user-1"), [row]);
+  assert.equal(calls[4][1].take, 2, "two rows are enough to detect ambiguous active conversations");
+  assert.deepEqual(calls[2][1].where, { id: "application-1", guildId: "guild-1", conversationStatus: "open" });
+});
