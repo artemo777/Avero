@@ -14,6 +14,18 @@ test("Avero reputation prefix aliases resolve to the registered /rep command", (
   assert.equal(resolvePrefixCommandName("reputation"), "rep");
 });
 
+test("Avero prefix parser rejects invalid required choices and booleans", () => {
+  const message = { guild: { members: { cache: new Map() }, channels: { cache: new Map() }, roles: { cache: new Map() } } };
+  const platformCommand = {
+    data: { name: "creator", options: [{ type: 3, name: "platform", required: true, choices: [{ name: "YouTube", value: "youtube" }] }] }
+  };
+  const booleanCommand = {
+    data: { name: "privacy", options: [{ type: 5, name: "track_invites", required: true }] }
+  };
+  assert.throws(() => parseCommandArguments(platformCommand, ["twitch"], message), /valid option/);
+  assert.throws(() => parseCommandArguments(booleanCommand, ["maybe"], message), /Invalid value/);
+});
+
 test("Avero prefix integer arguments reject partial numeric strings", () => {
   const command = {
     data: { name: "example", options: [{ type: 4, name: "amount", required: true }] }
