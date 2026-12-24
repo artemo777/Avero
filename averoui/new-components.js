@@ -40,6 +40,41 @@ function validateCustomId(value, label) {
   return validateLabel(value, label, 100);
 }
 
+function countComponentTree(node) {
+  if (!node || typeof node !== "object") return 0;
+  let count = 1;
+  for (const child of node.components ?? []) count += countComponentTree(child);
+  for (const item of node.items ?? []) {
+    for (const child of item.components ?? []) count += countComponentTree(child);
+  }
+  for (const group of node.groups ?? []) {
+    for (const child of group.components ?? []) count += countComponentTree(child);
+  }
+  if (node.accessory) count += countComponentTree(node.accessory);
+  return count;
+}
+
+function collectCustomIds(node, ids = []) {
+  if (!node || typeof node !== "object") return ids;
+  if (typeof node.custom_id === "string") ids.push(node.custom_id);
+  for (const child of node.components ?? []) collectCustomIds(child, ids);
+  for (const item of node.items ?? []) {
+    for (const child of item.components ?? []) collectCustomIds(child, ids);
+  }
+  for (const group of node.groups ?? []) {
+    for (const child of group.components ?? []) collectCustomIds(child, ids);
+  }
+  if (node.accessory) collectCustomIds(node.accessory, ids);
+  return ids;
+}
+
+function assertUniqueCustomIds(node, label) {
+  const ids = collectCustomIds(node);
+  if (new Set(ids).size !== ids.length) {
+    throw new RangeError(label + " contains duplicate custom IDs.");
+  }
+}
+
 function normalizeMenuItem(item, { linkOnly = false } = {}) {
   if (!item || typeof item !== "object" || Array.isArray(item)) {
     throw new TypeError("Each overflow menu item must be an object.");
@@ -97,7 +132,7 @@ export function createCollapsible({ items } = {}) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 10) {
     throw new RangeError("A collapsible must contain between 1 and 10 items.");
   }
-  return {
+  const collapsible = {
     type: COMPONENT_TYPES.COLLAPSIBLE,
     items: items.map((item, index) => {
       if (!item || typeof item !== "object" || Array.isArray(item)) {
@@ -131,6 +166,11 @@ export function createCollapsible({ items } = {}) {
       };
     })
   };
+  if (countComponentTree(collapsible) > 40) {
+    throw new RangeError("A collapsible and all of its children may contain no more than 40 components total.");
+  }
+  assertUniqueCustomIds(collapsible, "Collapsible");
+  return collapsible;
 }
 
 /**
@@ -158,7 +198,9 @@ export function createOverflowMenu({ groups, linkOnly = false } = {}) {
     };
   });
   if (totalItems > 8) throw new RangeError("An overflow menu can contain no more than 8 menu action items in total.");
-  return { type: COMPONENT_TYPES.OVERFLOW_MENU, groups: normalizedGroups };
+  const menu = { type: COMPONENT_TYPES.OVERFLOW_MENU, groups: normalizedGroups };
+  assertUniqueCustomIds(menu, "Overflow menu");
+  return menu;
 }
 
 /** Wraps one or more overflow menus in a valid Components V2 Action Row. */
@@ -166,7 +208,7 @@ export function createOverflowMenuRow({ menus } = {}) {
   if (!Array.isArray(menus) || menus.length < 1 || menus.length > 5) {
     throw new RangeError("An overflow menu row must contain between 1 and 5 menus.");
   }
-  return {
+  const row = {
     type: COMPONENT_TYPES.ACTION_ROW,
     components: menus.map((menu, index) => {
       const value = toComponentJSON(menu, "Overflow menu " + (index + 1));
@@ -176,4 +218,9 @@ export function createOverflowMenuRow({ menus } = {}) {
       return value;
     })
   };
+  if (countComponentTree(row) > 40) {
+    throw new RangeError("An overflow menu row and its items may contain no more than 40 components total.");
+  }
+  assertUniqueCustomIds(row, "Overflow menu row");
+  return row;
 }
