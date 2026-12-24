@@ -59,7 +59,7 @@ function creatorMetric(label, value) {
 function formatCreatorCount(value) {
   const numeric = typeof value === "bigint"
     ? value
-    : typeof value === "string" && /^\\d+$/.test(value)
+    : typeof value === "string" && /^\d+$/.test(value)
       ? BigInt(value)
       : Number(value ?? 0);
   return new Intl.NumberFormat("en").format(numeric);
