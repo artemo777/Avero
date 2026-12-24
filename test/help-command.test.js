@@ -18,6 +18,17 @@ function collectText(node, output = []) {
   return output;
 }
 
+test("help guide uses message replies for prefix interactions without an interaction token", async () => {
+  let payload;
+  await helpCommand.execute({
+    token: "",
+    reply: async (value) => { payload = value; }
+  });
+  assert.equal(payload.flags & (1 << 15), 1 << 15);
+  assert.ok(Array.isArray(payload.components));
+  assert.equal(payload.components[0].type, 17);
+});
+
 test("help Components V2 guide lists every registered slash command", async () => {
   const calls = [];
   const interaction = {
