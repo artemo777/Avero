@@ -1,7 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tokenizePrefixArguments, resolvePrefixCommandName, parseCommandArguments } from "../src/bot/prefix-router.js";
+import { tokenizePrefixArguments, resolvePrefixCommandName, parseCommandArguments, PREFIX_COMMAND_ALIASES } from "../src/bot/prefix-router.js";
+import { commands } from "../src/bot/commands/index.js";
 import { answerAveroQuestion, resetAveroAiCooldownsForTests } from "../src/bot/ai.js";
+
+test("every Avero prefix alias resolves to a registered slash command", () => {
+  const names = new Set(commands.map((command) => command.data.name));
+  for (const target of Object.values(PREFIX_COMMAND_ALIASES)) assert.ok(names.has(target), "unknown prefix alias target: " + target);
+});
 
 test("Avero reputation prefix aliases resolve to the registered /rep command", () => {
   assert.equal(resolvePrefixCommandName("rep"), "rep");
