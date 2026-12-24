@@ -300,27 +300,44 @@ function advancedSettingsPanel(rule) {
       selectMenu(PREFIX + "advanced-toggle|" + rule.id + "|stopOnMatch", "Rule order", flowOptions)
     ]);
 }
-function ruleFiltersPanel(rule) {
-  const names = [
-    "**Allowed channels** — if set, the rule only runs in these channels.",
-    "**Ignored channels** — the rule never runs in these channels.",
-    "**Allowed roles** — if set, a member needs at least one selected role.",
-    "**Ignored roles** — members with any selected role are skipped."
-  ];
-  const menuRows = [
-    new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId(PREFIX + "filter|" + rule.id + "|allowedChannelIds").setPlaceholder("Choose allowed channels (empty = all)").setMinValues(0).setMaxValues(25)),
-    new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId(PREFIX + "filter|" + rule.id + "|ignoredChannelIds").setPlaceholder("Choose ignored channels").setMinValues(0).setMaxValues(25)),
-    new ActionRowBuilder().addComponents(new RoleSelectMenuBuilder().setCustomId(PREFIX + "filter|" + rule.id + "|allowedRoleIds").setPlaceholder("Choose allowed roles (empty = all)").setMinValues(0).setMaxValues(25)),
-    new ActionRowBuilder().addComponents(new RoleSelectMenuBuilder().setCustomId(PREFIX + "filter|" + rule.id + "|ignoredRoleIds").setPlaceholder("Choose ignored roles").setMinValues(0).setMaxValues(25))
-  ];
-  const summary = [
+const FILTER_FIELDS = Object.freeze({
+  allowedChannelIds: { label: "Allowed channels", kind: "channel", empty: "All channels" },
+  ignoredChannelIds: { label: "Ignored channels", kind: "channel", empty: "No channels ignored" },
+  allowedRoleIds: { label: "Allowed roles", kind: "role", empty: "All roles" },
+  ignoredRoleIds: { label: "Ignored roles", kind: "role", empty: "No roles ignored" }
+});
+function filterSummary(rule) {
+  return [
     "Allowed channels: " + (rule.allowedChannelIds.length ? rule.allowedChannelIds.map((id) => "<#" + id + ">").join(", ") : "All"),
     "Ignored channels: " + (rule.ignoredChannelIds.length ? rule.ignoredChannelIds.map((id) => "<#" + id + ">").join(", ") : "None"),
     "Allowed roles: " + (rule.allowedRoleIds.length ? rule.allowedRoleIds.map((id) => "<@&" + id + ">").join(", ") : "All"),
     "Ignored roles: " + (rule.ignoredRoleIds.length ? rule.ignoredRoleIds.map((id) => "<@&" + id + ">").join(", ") : "None")
   ];
-  return panel("Channel and role filters", "**" + rule.name + "**\nSelect channels and roles below. Each selection saves immediately; choosing nothing clears that filter.\n\n" + names.join("\n\n"),
-    [summary.join("\n")], [{ customId: PREFIX + "rule-action-back|" + rule.id, label: "Back to rule", style: ButtonStyle.Secondary }], menuRows);
+}
+function ruleFiltersPanel(rule) {
+  const buttons = Object.entries(FILTER_FIELDS).map(([field, config]) => ({
+    customId: PREFIX + "filter-open|" + rule.id + "|" + field,
+    label: config.label,
+    style: ButtonStyle.Primary
+  }));
+  buttons.push({ customId: PREFIX + "rule-action-back|" + rule.id, label: "Back to rule", style: ButtonStyle.Secondary });
+  return panel("Channel and role filters", "**" + rule.name + "**\\nChoose one filter to edit. The current selections are shown below. Each filter has its own picker so it remains visible on mobile.",
+    [filterSummary(rule).join("\\n")], buttons);
+}
+function ruleFilterPickerPanel(rule, field) {
+  const config = FILTER_FIELDS[field];
+  if (!config) throw new TypeError("That filter is not supported.");
+  const customId = PREFIX + "filter|" + rule.id + "|" + field;
+  const picker = config.kind === "channel"
+    ? new ActionRowBuilder().addComponents(new ChannelSelectMenuBuilder().setCustomId(customId)
+      .setPlaceholder("Select up to 25 channels").setMinValues(1).setMaxValues(25))
+    : new ActionRowBuilder().addComponents(new RoleSelectMenuBuilder().setCustomId(customId)
+      .setPlaceholder("Select up to 25 roles").setMinValues(1).setMaxValues(25));
+  return panel(config.label, "**" + rule.name + "**\\nSelect up to 25 items. Your selection saves immediately. Use Clear filter to remove all selections.",
+    [config.empty + " is the current default when this filter is empty."], [
+      { customId: PREFIX + "filter-clear|" + rule.id + "|" + field, label: "Clear filter", style: ButtonStyle.Danger },
+      { customId: PREFIX + "filter-list|" + rule.id, label: "All filters", style: ButtonStyle.Secondary }
+    ], [picker]);
 }
 function milestonesPanel(entries) {
   const options = entries.slice(0, 25).map((entry) => ({
@@ -391,6 +408,21 @@ export async function handleAutoresponderPanelButton(i, prisma) {
     const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
     if (!rule) throw new Error("That rule no longer exists.");
     await i.showModal(advancedRuleModal(rule));
+    return true;
+  }
+  if (action === "filter-open" || action === "filter-clear" || action === "filter-list") {
+    const [, ruleId, field] = i.customId.slice(PREFIX.length).split("|");
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
+    if (!rule) throw new Error("That rule no longer exists.");
+    if (action === "filter-open") {
+      await i.editReply(ruleFilterPickerPanel(rule, field));
+    } else if (action === "filter-clear") {
+      if (!Object.hasOwn(FILTER_FIELDS, field)) throw new TypeError("That filter is not supported.");
+      await updateAutoResponseRule(prisma, i.guildId, ruleId, { [field]: [] });
+      await i.editReply(ruleFiltersPanel({ ...rule, [field]: [] }));
+    } else {
+      await i.editReply(ruleFiltersPanel(rule));
+    }
     return true;
   }
   if (action === "rule-action-back") {
