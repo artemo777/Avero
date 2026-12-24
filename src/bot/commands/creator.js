@@ -1,5 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, ChannelType, LabelBuilder, MessageFlags, ModalBuilder, PermissionFlagsBits, TextInputBuilder, TextInputStyle } from "discord.js";
-import { bold, createPanel, discordTimestamp, escapeMarkdown, getAssetSymbol, getServerEmoji, maskedLink, subtext, THEME, userMention } from "../../../averoui/index.js";
+import { bold, createPanel, discordTimestamp, escapeMarkdown, getAssetSymbol, getServerEmoji, maskedLink, THEME, userMention } from "../../../averoui/index.js";
 import { randomBytes } from "node:crypto";
 import {
   createCreatorApplication, decideCreatorApplication, deletePendingCreatorApplication, getLatestCreatorApplication,
@@ -161,16 +161,16 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
 
   const applicationPanel = creatorPanel({
     eyebrow: "STAFF REVIEW · NEW APPLICATION",
-    title: "Creator application",
-    description: "A member has applied to join Creator Boost. Review their public profile and content before making a decision.",
+    title: "New creator application",
+    description: "Review the creator profile and content, then approve, reject or ask a question.",
     sections: [
-      "**Applicant** · <@" + interaction.user.id + ">",
-      "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
-      "**Profile** · " + maskedLink("Open creator profile", profileUrl),
-      "**About their content**\n" + escapeMarkdown(about),
+      creatorMetric("Applicant", userMention(interaction.user.id)),
+      creatorMetric("Platform", platform === "youtube" ? "YouTube" : "TikTok"),
+      creatorMetric("Profile", maskedLink("Open profile", profileUrl)),
+      "**Content**\n" + escapeMarkdown(about),
       "**Application ID** · `" + saved.application.id + "`"
     ],
-    footer: "Staff only · use the controls below to review"
+    footer: "Private staff review · applicant is notified after a decision"
   });
   const controls = new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId("avero-creator|ask|" + saved.application.id).setLabel("Ask questions").setStyle(ButtonStyle.Primary),
@@ -526,11 +526,11 @@ export const creatorCommand = Object.freeze({
       const showcasePanel = creatorPanel({
         eyebrow: "AVERO / CREATOR BOOST · NEW VIDEO",
         title: escapeMarkdown(title),
-        description: "A new Creator Boost video is live. Check it out and support the creator!",
+        description: "New creator submission · support their latest work.",
         sections: [
           "**Creator** · <@" + interaction.user.id + ">",
           "**Platform** · " + (platform === "youtube" ? "YouTube" : "TikTok"),
-          "**Watch** · " + maskedLink("Open video", videoUrl)
+          creatorMetric("Watch", maskedLink("Open video", videoUrl))
         ],
         footer: "Shared with the server · Creator Boost"
       });
