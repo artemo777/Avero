@@ -38,7 +38,7 @@ test("Creator Boost application picker accepts only standard text channels", asy
   const interaction = {
     customId: "avero-config|creator-boost-application-channel",
     guildId: "12345678901234567",
-    memberPermissions: { has: (permission) => permission === "Administrator" },
+    memberPermissions: { has: (permission) => permission === PermissionFlagsBits.Administrator },
     reply: async (payload) => calls.push(payload)
   };
   await handleConfigButton(interaction, {});
@@ -51,7 +51,7 @@ test("Creator Boost showcase picker allows text and announcement channels", asyn
   const interaction = {
     customId: "avero-config|creator-boost-showcase-channel",
     guildId: "12345678901234567",
-    memberPermissions: { has: (permission) => permission === "Administrator" },
+    memberPermissions: { has: (permission) => permission === PermissionFlagsBits.Administrator },
     reply: async (payload) => calls.push(payload)
   };
   await handleConfigButton(interaction, {});
