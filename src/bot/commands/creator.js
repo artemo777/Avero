@@ -326,7 +326,9 @@ export const creatorCommand = Object.freeze({
     name: "creator",
     description: "Apply for Creator Boost or share a new creator video.",
     options: [
-      { type: 1, name: "apply", description: "Open the Creator Boost application form." },
+      { type: 1, name: "apply", description: "Apply to join this server’s Creator Boost programme." },
+      { type: 1, name: "status", description: "Check your Creator Boost application status and next steps." },
+      { type: 1, name: "withdraw", description: "Withdraw your pending Creator Boost application." },
       { type: 1, name: "submit", description: "Post a new video in the creator showcase.", options: [
         { type: 3, name: "platform", description: "Where was the video published?", required: true, choices: [
           { name: "YouTube", value: "youtube" }, { name: "TikTok", value: "tiktok" }
@@ -372,26 +374,83 @@ export const creatorCommand = Object.freeze({
     }
     const guildSettings = await getGuildSettings(prisma, interaction.guildId);
     const creatorSettings = guildSettings.creatorBoostSettings ?? {};
-    if (creatorSettings.enabled === false && !["disconnect", "privacy", "dashboard", "leaderboard"].includes(action)) { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
+    if (creatorSettings.enabled === false && !["disconnect", "privacy", "dashboard", "leaderboard", "status", "withdraw"].includes(action)) { await interaction.editReply({ content: "Creator Boost is currently paused by this server’s admins." }); return; }
+    if (action === "status") {
+      const application = await getLatestCreatorApplication(prisma, interaction.guildId, interaction.user.id);
+      if (!application) {
+        await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [creatorPanel({
+          title: "No application yet", description: "You have not applied to Creator Boost in this server.",
+          sections: ["Use **/creator apply** to send your profile to the staff team."],
+          footer: "Your application and creator data stay scoped to this server"
+        })] });
+        return;
+      }
+      const sections = [
+        creatorMetric("Status", creatorStatusLabel(application.status)),
+        creatorMetric("Submitted", discordTimestamp(application.createdAt, "R")),
+        creatorMetric("Platform", application.platform === "youtube" ? "YouTube" : "TikTok"),
+        creatorMetric("Profile", maskedLink("Open your profile", application.profileUrl))
+      ];
+      if (application.reviewedAt) sections.push(creatorMetric("Last update", discordTimestamp(application.reviewedAt, "R")));
+      if (application.status === "rejected" && application.reviewReason && application.reviewReason !== "Withdrawn by applicant") sections.push("**Staff feedback**\n" + escapeMarkdown(application.reviewReason).slice(0, 700));
+      if (application.status === "approved") sections.push("**Next step**\nUse /creator submit to share a public video in the server showcase.");
+      if (application.status === "pending") sections.push("**While you wait**\nStaff can ask follow-up questions by DM. Use /creator withdraw if you no longer want to apply.");
+      await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [creatorPanel({
+        title: "Your application", description: "Creator Boost · " + creatorStatusLabel(application.status), sections,
+        accentColor: application.status === "approved" ? THEME.colors.success : application.status === "rejected" ? THEME.colors.danger : THEME.colors.primary,
+        footer: "Use /creator status any time to check this application"
+      })] });
+      return;
+    }
+    if (action === "withdraw") {
+      const result = await withdrawPendingCreatorApplication(prisma, interaction.guildId, interaction.user.id);
+      if (!result.withdrawn) {
+        const status = result.application?.status;
+        const description = !result.application ? "You do not have a Creator Boost application to withdraw."
+          : status === "approved" ? "Your application is already approved. Contact server staff if you want to leave Creator Boost."
+          : status === "pending" ? "Your application changed while this request was being processed. Run /creator status and try again."
+          : "There is no pending application to withdraw. Current status: **" + (status ?? "unknown") + "**.";
+        await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [creatorPanel({ title: "Nothing to withdraw", description, accentColor: THEME.colors.muted })] });
+        return;
+      }
+      const application = result.application;
+      if (application.applicationChannelId && application.applicationMessageId) {
+        const channel = await interaction.guild.channels.fetch(application.applicationChannelId).catch(() => null);
+        const message = await channel?.messages?.fetch(application.applicationMessageId).catch(() => null);
+        if (message) await message.edit({ flags: MessageFlags.IsComponentsV2, components: [creatorPanel({
+          eyebrow: "STAFF REVIEW · CLOSED", title: "Application withdrawn",
+          description: "The applicant withdrew this Creator Boost application.",
+          sections: [creatorMetric("Applicant", userMention(application.userId)), creatorMetric("Status", creatorStatusLabel("withdrawn"))],
+          accentColor: THEME.colors.muted, footer: "Review controls removed"
+        })] }).catch(() => {});
+      }
+      await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [creatorPanel({
+        title: "Application withdrawn",
+        description: "Your pending Creator Boost application has been withdrawn. You can apply again whenever you are ready.",
+        accentColor: THEME.colors.muted, footer: "Use /creator apply to start a new application"
+      })] });
+      return;
+    }
     if (action === "dashboard") {
       await processCreatorMilestoneRewards(interaction.guild, prisma, interaction.user.id);
       const stats = await getCreatorDashboard(prisma, interaction.guildId, interaction.user.id);
-      const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + count + "**").join(" · ") || "No videos yet";
+      const number = (value) => new Intl.NumberFormat("en").format(Number(value ?? 0));
+      const platformCounts = Object.entries(stats.videosByPlatform).map(([name, count]) => (name === "youtube" ? "YouTube" : "TikTok") + ": **" + number(count) + "**").join(" · ") || "No videos yet";
       const inviteTrackingLabel = process.env.CREATOR_INVITE_ATTRIBUTION_ENABLED !== "true" ? "Server disabled" : !stats.approved ? "Not active" : stats.inviteTrackingOptOut ? "Off" : "On";
-      const progress = stats.milestones.map((item) => (item.reached ? "✓ " : "• ") + escapeMarkdown(item.name) + " — " + item.current + "/" + item.threshold + " " + item.metric).join("\n") || "No milestones configured by this server.";
-      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "**" + escapeMarkdown(item.milestoneName) + "** · " + (item.revokedAt ? "Revoked" : "Earned") + (item.coins ? " · " + item.coins + " coins" : " · role reward")).join("\n") : "No rewards earned yet.";
+      const progress = stats.milestones.map((item) => (item.reached ? getServerEmoji("success", "✓") : "•") + " " + escapeMarkdown(item.name) + " — " + number(item.current) + "/" + number(item.threshold) + " " + item.metric).join("\n") || "No milestones configured by this server.";
+      const rewardText = stats.rewards.length ? stats.rewards.map((item) => "**" + escapeMarkdown(item.milestoneName) + "** · " + (item.revokedAt ? "Revoked" : "Earned") + (item.coins ? " · " + getAssetSymbol("coin") + " " + number(item.coins) : " · role reward")).join("\n") : "No rewards earned yet.";
       const dashboard = creatorPanel({
-        eyebrow: "PRIVATE CREATOR DASHBOARD · ALL TIME",
-        title: "Your Creator Boost overview",
-        description: stats.approved ? "Creator status: **Approved**" : "Creator status: **Not approved yet**",
+        eyebrow: "PRIVATE CREATOR DASHBOARD",
+        title: "Creator overview",
+        description: stats.approved ? getServerEmoji("success", "✓") + " Creator status: **Approved**" + (stats.approvedAt ? " · " + discordTimestamp(stats.approvedAt, "D") : "") : getServerEmoji("info", "ℹ️") + " Creator status: **Not approved yet**",
         sections: [
-          "**Video submissions** · " + stats.videoCount + "\n" + platformCounts,
-          "**Attributed invites** · " + stats.inviteCount + "\nTracking: " + inviteTrackingLabel,
-          "**Platform performance** · " + stats.views.toString() + " views\n" + stats.likes + " likes · " + stats.comments + " comments",
+          creatorMetric("Video submissions", number(stats.videoCount)) + "\n" + platformCounts,
+          creatorMetric("Attributed invites", number(stats.inviteCount)) + "\nTracking: " + inviteTrackingLabel,
+          creatorMetric("Platform performance", number(stats.views) + " views") + "\n" + number(stats.likes) + " likes · " + number(stats.comments) + " comments · " + number(stats.shares) + " shares",
           "**Milestone progress**\n" + progress.slice(0, 900),
           "**Rewards**\n" + rewardText.slice(0, 900)
         ],
-        footer: "Private to you · /creator privacy controls invite attribution"
+        footer: "Private to you · /creator status · /creator privacy · /creator leaderboard"
       });
       await interaction.editReply({ flags: MessageFlags.IsComponentsV2, components: [dashboard] });
       return;
@@ -402,7 +461,7 @@ export const creatorCommand = Object.freeze({
       const days = period === "7_days" ? 7 : period === "30_days" ? 30 : null;
       const since = days ? new Date(Date.now() - days * 24 * 60 * 60 * 1000) : null;
       const rows = await getCreatorLeaderboard(prisma, interaction.guildId, metric, 10, since);
-      const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** <@" + row.userId + "> — " + row.score + (metric === "videos" ? " videos" : metric === "invites" ? " invites" : " views")).join("\n") : "No Creator Boost activity has been recorded yet.";
+      const description = rows.length ? rows.map((row, index) => "**" + (index + 1) + ".** " + userMention(row.userId) + " — " + new Intl.NumberFormat("en").format(Number(row.score)) + (metric === "videos" ? " videos" : metric === "invites" ? " invites" : " views")).join("\n") : "No Creator Boost activity has been recorded yet.";
       const leaderboard = creatorPanel({
         eyebrow: "AVERO / CREATOR BOOST · PUBLIC RANKINGS",
         title: metric === "videos" ? "Video leaderboard" : metric === "invites" ? "Invite leaderboard" : "Platform views leaderboard",
