@@ -1360,6 +1360,14 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     files: payload.files ?? [],
     attachments: []
   });
-  if (payload.promotionAnnouncement) await interaction.followUp(payload.promotionAnnouncement);
+  if (payload.promotionAnnouncement) {
+    const announcement = payload.promotionAnnouncement;
+    if (typeof announcement.content === "string" && announcement.content.length) {
+      await interaction.followUp({
+        content: announcement.content,
+        ...(announcement.allowedMentions ? { allowedMentions: announcement.allowedMentions } : {})
+      });
+    }
+  }
   return true;
 }
