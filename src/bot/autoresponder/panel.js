@@ -410,6 +410,21 @@ export async function handleAutoresponderPanelButton(i, prisma) {
     await i.showModal(advancedRuleModal(rule));
     return true;
   }
+  if (action === "filter-open" || action === "filter-clear" || action === "filter-list") {
+    const [, ruleId, field] = i.customId.slice(PREFIX.length).split("|");
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
+    if (!rule) throw new Error("That rule no longer exists.");
+    if (action === "filter-open") {
+      await i.editReply(ruleFilterPickerPanel(rule, field));
+    } else if (action === "filter-clear") {
+      if (!Object.hasOwn(FILTER_FIELDS, field)) throw new TypeError("That filter is not supported.");
+      await updateAutoResponseRule(prisma, i.guildId, ruleId, { [field]: [] });
+      await i.editReply(ruleFiltersPanel({ ...rule, [field]: [] }));
+    } else {
+      await i.editReply(ruleFiltersPanel(rule));
+    }
+    return true;
+  }
   if (action === "rule-action-back") {
     const ruleId = i.customId.slice(PREFIX.length).split("|")[1];
     const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
