@@ -11,7 +11,24 @@ export const AVERO_PERMISSION_COMMANDS = Object.freeze([
   "profile-edit","rep","rps","scavenge","setup","shop","titles","vault","work","convert","pet","reminders"
 ]);
 const PAGE_SIZE = 25;
-async function updatePanel(interaction, payload) {
+export async function updatePanel(interaction, payload) {
+  const sourceIsV2 = Boolean(interaction.message?.flags?.has?.(MessageFlags.IsComponentsV2));
+  const payloadIsV2 = Boolean((payload?.flags ?? 0) & MessageFlags.IsComponentsV2);
+  const hasLegacyFields = payload && (
+    Object.hasOwn(payload, "content") ||
+    Object.hasOwn(payload, "embeds") ||
+    (Array.isArray(payload.components) && payload.components.length > 0 && !payloadIsV2)
+  );
+  if (sourceIsV2 && hasLegacyFields) {
+    const panel = gamePayload(createGamePanel({
+      title: "Roles & permissions",
+      eyebrow: "AVERO / CONFIG / ROLES & PERMISSIONS",
+      description: String(payload.content ?? "Avero updated this permission panel."),
+      footer: "SERVER ADMINS ALWAYS RETAIN ACCESS"
+    }));
+    if (!interaction.deferred && !interaction.replied) await interaction.deferUpdate();
+    return interaction.editReply(panel);
+  }
   if (interaction.deferred) return interaction.editReply(payload);
   return interaction.update(payload);
 }
