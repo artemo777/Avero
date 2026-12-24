@@ -224,7 +224,7 @@ function advancedRuleModal(rule) {
 }
 export function parseMessageMilestoneThreshold(rawValue) {
   const raw = String(rawValue ?? "").trim();
-  if (!/^(?:\\d{1,6}|\\d{1,3}(?:,\\d{3})+)$/.test(raw)) {
+  if (!/^(?:\d{1,6}|\d{1,3}(?:,\d{3})+)$/.test(raw)) {
     throw new RangeError("Enter a whole message count, such as 5,000 or 100,000.");
   }
   const threshold = Number(raw.replace(/,/g, ""));
@@ -702,7 +702,6 @@ export async function handleAutoresponderPanelModal(i, prisma) {
   if (action === "milestone-save") {
     const threshold = parseMessageMilestoneThreshold(i.fields.getTextInputValue("threshold"));
     const response = i.fields.getTextInputValue("response").trim();
-    if (!isValidMessageMilestone(threshold)) throw new RangeError("Choose a milestone from 5,000 to 100,000 in steps of 5,000.");
     if (!response || response.length > 1800) throw new RangeError("Enter an announcement between 1 and 1,800 characters.");
     await upsertAutoResponseMilestone(prisma, i.guildId, threshold, response);
     await i.reply({ content: "Saved the **" + threshold.toLocaleString("en-US") + "-message** celebration. It is enabled.", flags: MessageFlags.Ephemeral });
