@@ -131,7 +131,7 @@ client.on(Events.MessageCreate, async (message) => {
   }
 
   // Open the intro only for an explicit @Avero mention.
-  if (client.user && await isAveroMentionOrReply(message, client.user.id)) {
+  if (client.user && hasExplicitAveroMention(message, client.user.id)) {
     const intro = new ContainerBuilder().setAccentColor(0x3A3D45);
     intro.addTextDisplayComponents(new TextDisplayBuilder().setContent(
       "-# AVERO • SERVER ASSISTANT\n## " + getFlaticonEmoji("handshake", "👋") + " Hey, I'm Avero.\nGames, coins, collectibles. The good stuff.\n-# Start with **/games**, **/daily** or **/shop**."
