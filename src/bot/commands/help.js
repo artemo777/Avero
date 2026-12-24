@@ -1,4 +1,5 @@
 import { sendRawComponentsV2Reply, DISCORD_COMPONENT_TYPES as T } from "../discord-new-components.js";
+import { createCollapsible, createOverflowMenu, createOverflowMenuRow } from "../../../averoui/index.js";
 
 const text = (content) => ({ type: T.TEXT_DISPLAY, content });
 
@@ -28,21 +29,19 @@ export const helpCommand = Object.freeze({
       accent_color: 0x8b7cff,
       components: [
         text("-# AVERO / QUICK GUIDE\n# Avero commands\nFind a feature below: /collections, free games, profiles, pets, reminders, server tools and Avero AI. Expand a section to see its commands."),
-        { type: T.COLLAPSIBLE, items: helpItems },
-        {
-          type: T.ACTION_ROW,
-          components: [{
-            type: T.OVERFLOW_MENU,
+        createCollapsible({ items: helpItems }),
+        createOverflowMenuRow({
+          menus: [createOverflowMenu({
             groups: [{
               label: "Quick help",
-              components: [
-                { type: T.MENU_ACTION_ITEM, custom_id: "avero-help|profile", label: "Profile help", description: "How profile customization works" },
-                { type: T.MENU_ACTION_ITEM, custom_id: "avero-help|pet", label: "Pet Club help", description: "Adoption, care and outfits" },
-                { type: T.MENU_ACTION_ITEM, custom_id: "avero-help|admin", label: "Server setup help", description: "Permissions and configuration" }
+              items: [
+                { customId: "avero-help|profile", label: "Profile help", description: "How profile customization works" },
+                { customId: "avero-help|pet", label: "Pet Club help", description: "Adoption, care and outfits" },
+                { customId: "avero-help|admin", label: "Server setup help", description: "Permissions and configuration" }
               ]
             }]
-          }]
-        },
+          })]
+        }),
         text("-# AVERO • COMMAND GUIDE")
       ]
     }];
