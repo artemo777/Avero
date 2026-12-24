@@ -10,6 +10,8 @@ import { getCreatorDashboard, getCreatorLeaderboard } from "../../db/creator-com
 import { processCreatorMilestoneRewards } from "../creator-rewards.js";
 import { createCreatorOAuthState, setCreatorInviteTrackingOptOut } from "../../db/creator-complete-repository.js";
 import { creatorAuthorizationUrl, revokeCreatorPlatformConnection } from "../creator-oauth.js";
+import { startCreatorConversation, closeCreatorConversationAndNotify } from "../creator-conversations.js";
+import { getCreatorApplication } from "../../db/creator-repository.js";
 
 const PLATFORM_HOSTS = Object.freeze({
   youtube: new Set(["youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"]),
@@ -149,6 +151,7 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
     footer: "Staff only · use the controls below to review"
   });
   const controls = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId("avero-creator|ask|" + saved.application.id).setLabel("Ask questions").setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId("avero-creator|approve|" + saved.application.id).setLabel("Approve creator").setStyle(ButtonStyle.Success),
     new ButtonBuilder().setCustomId("avero-creator|reject|" + saved.application.id).setLabel("Reject").setStyle(ButtonStyle.Danger)
   );
@@ -182,12 +185,46 @@ export function canReviewCreatorApplication(member, reviewerRoleIds = [], member
 
 export async function handleCreatorReviewButton(interaction, prisma) {
   const [, action, applicationId] = interaction.customId.split("|");
-  if (!["approve", "reject"].includes(action) || !applicationId) return false;
+  if (!["ask", "approve", "reject", "close"].includes(action) || !applicationId) return false;
   if (!interaction.guildId) { await interaction.reply({ content: "Creator Boost reviews are only available inside a server.", flags: MessageFlags.Ephemeral }); return true; }
   const settings = await getGuildSettings(prisma, interaction.guildId);
   const reviewerRoleIds = settings.creatorBoostSettings?.reviewerRoleIds ?? [];
   if (!canReviewCreatorApplication(interaction.member, reviewerRoleIds, interaction.memberPermissions)) {
     await interaction.reply({ content: reviewerRoleIds.length ? "You need one of the configured Creator Boost reviewer roles to review applications." : "Only members with Manage Server can review Creator Boost applications until reviewer roles are configured.", flags: MessageFlags.Ephemeral }); return true;
+  }
+  if (action === "ask") {
+    await interaction.deferUpdate();
+    const application = await getCreatorApplication(prisma, applicationId, interaction.guildId);
+    if (!application || application.status !== "pending") {
+      await interaction.followUp({ content: "Only pending Creator Boost applications can start a staff conversation.", flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    try {
+      const result = await startCreatorConversation(interaction, prisma, application);
+      await interaction.followUp({
+        content: result.created
+          ? "Private DM conversation opened. Applicant replies will appear in " + result.thread.toString() + "."
+          : "The existing private DM conversation is active in " + result.thread.toString() + ".",
+        flags: MessageFlags.Ephemeral
+      });
+    } catch (error) {
+      await interaction.followUp({
+        content: error instanceof RangeError || error instanceof TypeError ? error.message : "Avero couldn't start the private conversation. Check the bot's channel permissions and try again.",
+        flags: MessageFlags.Ephemeral
+      });
+    }
+    return true;
+  }
+  if (action === "close") {
+    const application = await getCreatorApplication(prisma, applicationId, interaction.guildId);
+    if (!application || application.conversationThreadId !== interaction.channelId || application.conversationStatus !== "open") {
+      await interaction.reply({ content: "That Creator Boost conversation is no longer active.", flags: MessageFlags.Ephemeral });
+      return true;
+    }
+    await interaction.deferUpdate();
+    await closeCreatorConversationAndNotify(application, interaction, prisma);
+    await interaction.channel.setArchived(true, "Creator Boost staff conversation closed").catch(() => {});
+    return true;
   }
   await interaction.deferUpdate();
   const result = await decideCreatorApplication(prisma, {
