@@ -138,7 +138,7 @@ test("unrelated Discord threads are ignored without a database lookup", async ()
 test("staff replies from the private thread are sent to the applicant by DM", async () => {
   let dm;
   const message = {
-    channel: { id: "thread-1" },
+    channel: { id: "thread-1", name: "Creator · application-1" },
     member: { displayName: "Reviewer", roles: { cache: new Map([["role-1", {}]]) }, permissions: { has: () => false } },
     author: { username: "reviewer" },
     content: "Could you share your posting schedule?",
