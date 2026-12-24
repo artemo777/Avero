@@ -39,7 +39,7 @@ export async function startCreatorConversation(interaction, prisma, application)
   const permissions = channel.permissionsFor(botMember);
   const required = ["ViewChannel", "SendMessages", "CreatePrivateThreads", "SendMessagesInThreads", "ManageThreads"];
   if (!permissions?.has(required)) {
-    throw new RangeError("Avero needs View Channel, Send Messages, Create Private Threads, and Send Messages in Threads in the applications channel.");
+    throw new RangeError("Avero needs View Channel, Send Messages, Create Private Threads, Send Messages in Threads, and Manage Threads in the applications channel.");
   }
 
   let thread = application.conversationStatus === "open" && application.conversationThreadId
