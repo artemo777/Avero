@@ -12,6 +12,21 @@ Creator Boost is server-scoped. The application and manual submission workflow r
 
 Invite tracking is opt-in at the bot deployment level and can be disabled by each creator with `/creator privacy`. Invite attribution is deliberately conservative: Avero attributes a join only when exactly one invite's use count increased. If multiple invite counts change, invite access is unavailable, or the invite cannot identify an inviter, the join is left unattributed rather than guessed. Vanity invite joins are not attributed.
 
+## Application follow-up conversations
+
+Pending application review cards include **Ask questions**. A reviewer can open a private staff-only thread from the configured application channel. Staff messages in that thread are sent to the applicant by Discord DM; applicant replies sent as ordinary DM text or through the **Reply to staff** button are relayed back into the private thread. The applicant is never added to the staff thread.
+
+- The application channel must be a standard Discord server text channel, hidden from `@everyone`.
+- Avero needs View Channel, Send Messages, Create Private Threads, Send Messages in Threads, and Manage Threads in that channel.
+- Only configured Creator Boost reviewer roles or members with Manage Server can start or close conversations and send messages to applicants.
+- The applicant must allow DMs from the server. If Discord blocks the DM, Avero reports that the conversation could not be started.
+- Private threads auto-archive after inactivity. An applicant DM reply reopens the thread automatically. Staff can close the conversation with the thread's **Close conversation** control.
+- If an applicant has multiple open Creator Boost conversations, they should use the **Reply to staff** button in the relevant DM to select the correct application.
+
+Avero stores the conversation thread ID, open/closed state, and timestamps in its database so replies can be routed. It does not write the conversation text to the Avero database; messages are relayed between Discord DMs and the private server thread. Discord stores the messages on its own platform.
+
+The bot client subscribes to the non-privileged Direct Messages gateway intent and the Channel partial so it can receive applicant DM messages. The existing Message Content intent is used to read text replies.
+
 ## Creator analytics, leaderboard and rewards
 
 - `/creator dashboard` shows a creator's approved status, submitted videos, platform split, attributed joins, available platform metrics, earned rewards and milestone progress.
