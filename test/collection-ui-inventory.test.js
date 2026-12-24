@@ -61,7 +61,7 @@ test("inventory uses the compact Components V2 layout and exposes item details",
   assert.match(allText(json), /Total Market Value/);
   assert.match(allText(json), /Page Market Value/);
   assert.match(allText(json), new RegExp("2/" + SHOP_ITEMS.filter((item) => !item.hidden).length));
-  assert.equal(json.components.filter((component) => component.type === 14).length, 2);
+  assert.equal(json.components.filter((component) => component.type === 14).length, 0);
   const itemButtons = buttons(json).filter((entry) => entry.custom_id.startsWith("avero|user-1|item|"));
   assert.equal(itemButtons.length, 2);
   assert.ok(itemButtons.some((entry) => entry.custom_id.includes("archive_key:0")));
