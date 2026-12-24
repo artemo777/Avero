@@ -406,7 +406,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } catch (error) {
       console.error("Profile accent update failed:", error);
       const payload = { content: "Avero couldn't save your profile accent. Please try again.", flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
     return;
