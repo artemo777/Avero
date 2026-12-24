@@ -1356,6 +1356,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
     default: return unavailable();
   }
   await interaction.update({
+    flags: payload.flags ?? MessageFlags.IsComponentsV2,
     components: payload.components,
     files: payload.files ?? [],
     attachments: []
