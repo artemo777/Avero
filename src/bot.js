@@ -224,6 +224,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
     return;
   }
+  if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-creator-dm|reply|")) {
+    try {
+      await showCreatorConversationReplyModal(interaction);
+    } catch (error) {
+      console.error("Creator Boost DM reply modal failed:", error);
+      const payload = { content: "Avero couldn't open the reply form. Please try again.", flags: MessageFlags.Ephemeral };
+      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
+      else await interaction.reply(payload).catch(() => {});
+    }
+    return;
+  }
   if (isButtonLikeInteraction(interaction) || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isUserSelectMenu() || interaction.isChannelSelectMenu()) {
     if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-ask|")) {
       try {
@@ -391,17 +402,6 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } catch (error) {
       console.error("Game component failed:", error);
       const payload = { content: "Avero could not complete that action. Please try again.", flags: MessageFlags.Ephemeral };
-      if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
-      else await interaction.reply(payload).catch(() => {});
-    }
-    return;
-  }
-  if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-creator-dm|reply|")) {
-    try {
-      await showCreatorConversationReplyModal(interaction);
-    } catch (error) {
-      console.error("Creator Boost DM reply modal failed:", error);
-      const payload = { content: "Avero couldn't open the reply form. Please try again.", flags: MessageFlags.Ephemeral };
       if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
     }
