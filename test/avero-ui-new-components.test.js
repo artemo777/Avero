@@ -36,6 +36,7 @@ test("collapsible builder enforces Discord item and child-component limits", () 
   assert.throws(() => createCollapsible({ items: [{ label: "Empty", components: [] }] }), /at least one/);
   assert.throws(() => createCollapsible({ items: [{ label: "Bad child", components: [{ type: 25, groups: [] }] }] }), /not supported/);
   assert.throws(() => createCollapsible({ items: [{ label: "x".repeat(101), components: [{ type: 10, content: "Text" }] }] }), /100 characters/);
+  assert.throws(() => createCollapsible({ items: [{ label: "Too many children", components: Array.from({ length: 41 }, () => ({ type: 10, content: "Text" })) }] }), /no more than 40/);
 });
 
 test("overflow menu builder supports action and link items with grouped actions", () => {
@@ -76,6 +77,9 @@ test("overflow menus enforce action-row placement helper and component-embed lin
   assert.throws(() => createOverflowMenu({
     groups: [{ items: [{ label: "Bad URL", style: "link", url: "javascript:alert(1)" }] }]
   }), /HTTPS/);
+  assert.throws(() => createOverflowMenu({
+    groups: [{ items: [{ label: "Long URL", style: "link", url: "https://example.com/" + "a".repeat(500) }] }]
+  }), /512 characters/);
 });
 
 test("overflow menu builder enforces Discord group and item limits", () => {
