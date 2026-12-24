@@ -75,9 +75,9 @@ export function showCreatorApplicationModal(interaction) {
     .setCustomId("avero-creator-apply|" + interaction.user.id)
     .setTitle("Creator Boost application")
     .addLabelComponents(
-      new LabelBuilder().setLabel("Platform").setTextInputComponent(platform),
-      new LabelBuilder().setLabel("Public profile URL").setTextInputComponent(profileUrl),
-      new LabelBuilder().setLabel("What content do you make?").setTextInputComponent(about)
+      new LabelBuilder().setLabel("Platform").setDescription("Select YouTube or TikTok.").setTextInputComponent(platform),
+      new LabelBuilder().setLabel("Public profile URL").setDescription("Paste your public creator profile link, not a video link.").setTextInputComponent(profileUrl),
+      new LabelBuilder().setLabel("What content do you make?").setDescription("Tell reviewers what you create and what you plan to share.").setTextInputComponent(about)
     );
   return interaction.showModal(modal);
 }

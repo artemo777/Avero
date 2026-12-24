@@ -730,13 +730,10 @@ export function renderPromotionAnnouncement(result, userId) {
     2: "Manager's note: Excellent progress. You have earned the team's trust.",
     3: "Manager's note: Outstanding work. You are now at the top rank."
   };
-  return gamePayload(createGamePanel({
-    title: flaticonEmoji("trophy", "🏆") + " Promotion unlocked!",
-    eyebrow: "CAREER MILESTONE",
-    description: "<@" + userId + "> congratulations on reaching **" + rank + "** as **" + result.job.name + "**!\n\n-# " + (comments[result.promotion] ?? "Manager's note: Well earned. Keep up the great work."),
-    color: THEME.colors.success,
-    footer: "PROMOTION AWARDED"
-  }));
+  return {
+    content: flaticonEmoji("trophy", "🏆") + " **Promotion unlocked!**\\n<@" + userId + "> congratulations on reaching **" + rank + "** as **" + result.job.name + "**!\\n\\n-# " + (comments[result.promotion] ?? "Manager's note: Well earned. Keep up the great work.") + "\\n\\n**PROMOTION AWARDED**",
+    allowedMentions: { users: [userId] }
+  };
 }
 export async function runWork(prisma, guildId, userId) {
   const purchases = await getCurrencyPurchases(prisma, guildId, userId);

@@ -60,6 +60,11 @@ test("creator apply opens a private three-field Discord modal with no slash-comm
   assert.equal(payload.components.length, 3);
   assert.ok(payload.components.every((label) => label.type === 18), "all modal fields use Discord Label components");
   assert.deepEqual(payload.components.map((label) => label.component.custom_id), ["platform", "profile_url", "about"]);
+  assert.deepEqual(payload.components.map((label) => label.description), [
+    "Select YouTube or TikTok.",
+    "Paste your public creator profile link, not a video link.",
+    "Tell reviewers what you create and what you plan to share."
+  ]);
 
   const apply = creatorCommand.data.options.find((option) => option.name === "apply");
   assert.ok(apply);
