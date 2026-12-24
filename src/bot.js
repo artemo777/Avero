@@ -27,6 +27,7 @@ import { processCreatorMilestoneRewards } from "./bot/creator-rewards.js";
 import { startCreatorUploadMonitoring } from "./bot/creator-monitor.js";
 import { startCommandReminders } from "./bot/reminders.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
+import { isButtonLikeInteraction } from "./bot/component-interactions.js";
 
 // eCloudserv may launch this file directly via MAIN_FILE.
 // Keep the bot offline during the database cutover, regardless of entrypoint.
@@ -168,7 +169,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await interaction.reply({ content: help[topic] ?? "Run /help to browse Avero's command guide.", flags: MessageFlags.Ephemeral });
       return;
     }
-  if (interaction.isButton() && interaction.customId.startsWith("avero-rep|")) {
+  if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-rep|")) {
     try {
       const action = interaction.customId.split("|")[1];
       // The negative-vote action opens a modal and must remain the initial response.
@@ -185,7 +186,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
     return;
   }
-  if (interaction.isButton() && interaction.customId.startsWith("avero-creator|")) {
+  if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-creator|")) {
     try {
       await handleCreatorReviewButton(interaction, getPrismaClient());
     } catch (error) {
@@ -196,8 +197,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
     return;
   }
-  if (interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isUserSelectMenu() || interaction.isChannelSelectMenu()) {
-    if (interaction.isButton() && interaction.customId.startsWith("avero-ask|")) {
+  if (isButtonLikeInteraction(interaction) || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isUserSelectMenu() || interaction.isChannelSelectMenu()) {
+    if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-ask|")) {
       try {
         const acknowledgedInteraction = await acknowledgeComponentUpdate(interaction);
         const prisma = getPrismaClient();
@@ -212,7 +213,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
       return;
     }
-    if ((interaction.isButton() || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isUserSelectMenu() || interaction.isChannelSelectMenu()) &&
+    if ((isButtonLikeInteraction(interaction) || interaction.isStringSelectMenu() || interaction.isRoleSelectMenu() || interaction.isUserSelectMenu() || interaction.isChannelSelectMenu()) &&
         interaction.customId.startsWith("avero-config-select|")) {
       try {
         const [, action, extra] = interaction.customId.split("|");
@@ -240,7 +241,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
       return;
     }
-    if (interaction.isButton() && interaction.customId.startsWith("avero-autoresponder|")) {
+    if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-autoresponder|")) {
       try {
         const action = interaction.customId.slice("avero-autoresponder|".length).split("|")[0];
         const opensModal = action === "milestone-add" || action === "advanced-edit";
@@ -277,7 +278,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
       return;
     }
-    if (interaction.isButton() && interaction.customId.startsWith("avero-config|")) {
+    if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-config|")) {
       try {
         await handleConfigButton(interaction, getPrismaClient());
       } catch (error) {
