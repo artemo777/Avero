@@ -4,6 +4,10 @@ import { helpCommand } from "../src/bot/commands/help.js";
 import { AVERO_PERMISSION_COMMANDS } from "../src/bot/command-permissions.js";
 
 function collectText(node, output = []) {
+  if (Array.isArray(node)) {
+    for (const child of node) collectText(child, output);
+    return output;
+  }
   if (!node || typeof node !== "object") return output;
   if (typeof node.content === "string") output.push(node.content);
   for (const child of node.components ?? []) collectText(child, output);
