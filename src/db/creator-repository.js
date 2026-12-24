@@ -92,6 +92,6 @@ export async function listOpenCreatorConversationsForUser(prisma, userId) {
   return prisma.creatorApplication.findMany({
     where: { userId, conversationStatus: "open", conversationThreadId: { not: null } },
     orderBy: { conversationStartedAt: "desc" },
-    take: 10
+    take: 2
   });
 }
