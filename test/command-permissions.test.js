@@ -1,3 +1,4 @@
+import { MessageFlags } from "discord.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { isAveroCommandAllowed, AVERO_PERMISSION_COMMANDS, handleCommandPermissionsButton, updatePanel } from "../src/bot/command-permissions.js";
