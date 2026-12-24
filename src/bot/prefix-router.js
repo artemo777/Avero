@@ -4,7 +4,7 @@ import { getGuildSettings } from "../db/guild-settings-repository.js";
 import { answerAveroQuestion } from "./ai.js";
 import { isAveroCommandAllowed } from "./command-permissions.js";
 
-const PREFIX_COMMAND_ALIASES = Object.freeze({
+export const PREFIX_COMMAND_ALIASES = Object.freeze({
   wallet: "balance", bal: "balance", coins: "balance",
   claim: "daily", payday: "daily",
   expedition: "scavenge", explore: "scavenge",
