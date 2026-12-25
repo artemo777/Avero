@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { tokenizePrefixArguments, resolvePrefixCommandName, parseCommandArguments, PREFIX_COMMAND_ALIASES } from "../src/bot/prefix-router.js";
+import { tokenizePrefixArguments, resolvePrefixCommandName, parseCommandArguments, PREFIX_COMMAND_ALIASES, parseAveroImageRequest } from "../src/bot/prefix-router.js";
 import { commands } from "../src/bot/commands/index.js";
-import { answerAveroQuestion, resetAveroAiCooldownsForTests } from "../src/bot/ai.js";
+import { answerAveroQuestion, generateAveroImage, resetAveroAiCooldownsForTests } from "../src/bot/ai.js";
 
 test("every Avero prefix alias resolves to a registered slash command", () => {
   const names = new Set(commands.map((command) => command.data.name));
@@ -149,4 +149,51 @@ test("AI helper accepts a slash-command prompt without a Message object", async 
   assert.equal(result, "Components V2 is Discord's newer message layout system.");
   assert.equal(requestBody.contents[0].parts[0].text, "Explain Components V2 in one sentence.");
   assert.match(requestBody.systemInstruction.parts[0].text, /Current date and time reference \(UTC\):/);
+});
+
+test("Avero recognizes natural image-generation phrases without swallowing ordinary prompts", () => {
+  assert.equal(parseAveroImageRequest("generate picture of a cat with a red shirt"), "a cat with a red shirt");
+  assert.equal(parseAveroImageRequest("create an image of a tiny space station"), "a tiny space station");
+  assert.equal(parseAveroImageRequest("make me a photo of a mountain lake"), "a mountain lake");
+  assert.equal(parseAveroImageRequest("what is a picture of a cat?"), null);
+});
+
+test("Avero image generation requests one small image and returns it in memory", async () => {
+  resetAveroAiCooldownsForTests();
+  let requestBody;
+  const result = await generateAveroImage({
+    prompt: "a cat wearing a red shirt",
+    userId: "image-user-1",
+    env: { GEMINI_API_KEY: "test-key" },
+    fetchImpl: async (url, options) => {
+      assert.match(url, /gemini-3\.1-flash-lite-image:generateContent/);
+      requestBody = JSON.parse(options.body);
+      return { ok: true, json: async () => ({
+        candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: Buffer.from("tiny-image").toString("base64") } }] } }]
+      }) };
+    }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.filename, "avero-generated.png");
+  assert.equal(result.buffer.toString(), "tiny-image");
+  assert.deepEqual(requestBody.generationConfig.responseModalities, ["IMAGE"]);
+  assert.deepEqual(requestBody.generationConfig.imageConfig, { aspectRatio: "1:1", imageSize: "1K" });
+});
+
+test("Avero keeps a bounded private conversation context for follow-up questions", async () => {
+  resetAveroAiCooldownsForTests();
+  let timestamp = 100000;
+  const requests = [];
+  const common = { author: { id: "context-user" }, guildId: "guild-1", channelId: "channel-1" };
+  const fetchImpl = async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    const text = requests.length === 1 ? "We were discussing a trip to Oslo." : "Pack layers and a rain jacket for Oslo.";
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) };
+  };
+  await answerAveroQuestion({ message: { ...common, content: "avero I am planning a trip to Oslo" }, env: { GEMINI_API_KEY: "test-key" }, fetchImpl, now: () => timestamp });
+  timestamp += 9000;
+  await answerAveroQuestion({ message: { ...common, content: "avero what should I pack?" }, env: { GEMINI_API_KEY: "test-key" }, fetchImpl, now: () => timestamp });
+  assert.equal(requests[1].contents[0].parts[0].text, "I am planning a trip to Oslo");
+  assert.equal(requests[1].contents[1].parts[0].text, "We were discussing a trip to Oslo.");
+  assert.equal(requests[1].contents[2].parts[0].text, "what should I pack?");
 });
