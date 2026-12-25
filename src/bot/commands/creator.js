@@ -25,6 +25,7 @@ export function normalizeCreatorProfileUrl(value) {
   // forms before parsing so the stored and displayed link remains usable.
   const cleaned = value.trim()
     .replace(/\p{Cf}/gu, "")
+    .replace(/\\u(?:200b|200c|200d|2060|feff)/gi, "")
     .replace(/%(?:E2%80%8B|E2%80%8C|E2%80%8D|E2%81%A0|EF%BB%BF)/gi, "");
   if (!cleaned || cleaned.length > 500) return null;
   let url;
