@@ -214,7 +214,7 @@ function prefixInteraction(message, options) {
 }
 
 export function parseAveroImageRequest(input) {
-  const match = String(input ?? "").trim().match(/^(?:generate|create|make)\s+(?:me\s+)?(?:a\s+)?(?:picture|image|photo|illustration|drawing)\s+(?:of\s+)?([\s\S]+)$/i);
+  const match = String(input ?? "").trim().match(/^(?:generate|create|make)\s+(?:me\s+)?(?:an?\s+)?(?:picture|image|photo|illustration|drawing)\s+(?:of\s+)?([\s\S]+)$/i);
   return match?.[1]?.trim().slice(0, 800) || null;
 }
 
