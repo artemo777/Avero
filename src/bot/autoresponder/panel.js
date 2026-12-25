@@ -306,6 +306,12 @@ const FILTER_FIELDS = Object.freeze({
   allowedRoleIds: { label: "Allowed roles", kind: "role", empty: "All roles" },
   ignoredRoleIds: { label: "Ignored roles", kind: "role", empty: "No roles ignored" }
 });
+
+export function isAutoresponderPanelModalAction(action, field) {
+  return action === "milestone-add" ||
+    action === "advanced-edit" ||
+    (action === "filter-open" && FILTER_FIELDS[field]?.kind === "channel");
+}
 function filterSummary(rule) {
   return [
     "Allowed channels: " + (rule.allowedChannelIds.length ? rule.allowedChannelIds.map((id) => "<#" + id + ">").join(", ") : "All"),
