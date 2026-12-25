@@ -276,11 +276,13 @@ export async function generateAveroImage({ prompt, userId, env = process.env, fe
   const previous = imageCooldowns.get(userId) ?? 0;
   if (now - previous < IMAGE_COOLDOWN_MS) return { ok: false, message: "Give image generation a moment before requesting another picture." };
   if (activeImageGenerations >= MAX_CONCURRENT_IMAGE_GENERATIONS) return { ok: false, message: "Avero is generating another image right now. Try again in a moment." };
-  imageCooldowns.set(userId, now); activeImageGenerations += 1;
+  imageCooldowns.set(userId, now);
+  while (imageCooldowns.size > 5000) imageCooldowns.delete(imageCooldowns.keys().next().value);
+  activeImageGenerations += 1;
   try {
     const response = await fetchImpl("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(IMAGE_MODEL) + ":generateContent", {
       method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": apiKey }, signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
-      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Generate one original image from this description: " + cleanPrompt }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } } })
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Generate one original image from this description: " + cleanPrompt }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } }, safetySettings: [{ category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_MEDIUM_AND_ABOVE" }, { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" }, { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_MEDIUM_AND_ABOVE" }, { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_MEDIUM_AND_ABOVE" }] })
     });
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
