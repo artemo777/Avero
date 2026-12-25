@@ -287,7 +287,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
     if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-autoresponder|")) {
       try {
-        const [, action, field] = interaction.customId.match(/^avero-autoresponder\|([^|]+)(?:\|[^|]*)?(?:\|([^|]+))?$/) ?? [];
+        const [, action, , field] = interaction.customId.split("|");
         const opensModal = isAutoresponderPanelModalAction(action, field);
         const componentInteraction = opensModal || action === "refresh"
           ? interaction
