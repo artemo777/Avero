@@ -170,7 +170,9 @@ test("prefix reputation confirmation displays mentions without notifying either 
   };
   const handled = await handleReputationPrefix(message, fakePrisma());
   assert.equal(handled, true);
-  assert.match(response.content, /<@11111111111111111>/);
-  assert.match(response.content, /<@22222222222222222>/);
+  assert.ok(Array.isArray(response.components));
+  const rendered = JSON.stringify(response.components.map((component) => component.toJSON()));
+  assert.match(rendered, /<@11111111111111111>/);
+  assert.match(rendered, /<@22222222222222222>/);
   assert.deepEqual(response.allowedMentions, { parse: [] });
 });
