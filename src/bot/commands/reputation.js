@@ -1,7 +1,7 @@
 import {
-  ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, LabelBuilder, MessageFlags,
-  ModalBuilder, TextInputBuilder, TextInputStyle
+  ButtonStyle, LabelBuilder, MessageFlags, ModalBuilder, TextInputBuilder, TextInputStyle
 } from "discord.js";
+import { createGamePanel, gamePayload } from "../game-ui.js";
 import {
   giveReputation, getReputationSummary, getReputationHistory, resolveReputationDailyLimit
 } from "../../db/reputation-repository.js";
@@ -9,7 +9,6 @@ import { getServerEmoji } from "../../../averoui/server-emojis.js";
 import { getGuildSettings } from "../../db/guild-settings-repository.js";
 import { isAveroCommandAllowed } from "../command-permissions.js";
 
-const DARK = 0x343840;
 const fmt = (value) => Number(value ?? 0).toLocaleString("en-US");
 function reputationLimitMessage(result) {
   const retryAt = Math.floor((result.retryAt ?? new Date(Date.now() + 2000)).getTime() / 1000);
@@ -28,58 +27,63 @@ const repButtonEmoji = (purpose, fallback) => {
 
 function profilePayload(target, summary, note = "") {
   const net = Number(summary.net ?? 0);
-  const scoreLabel = net > 0 ? "Positive standing" : net < 0 ? "Needs improvement" : "Neutral standing";
-  const embed = new EmbedBuilder()
-    .setColor(net > 0 ? 0x36a879 : net < 0 ? 0xc46b72 : DARK)
-    .setAuthor({ name: "AVERO  /  MEMBER REPUTATION" })
-    .setTitle((target.globalName ?? target.username) + "'s reputation")
-    .setDescription([
-      note,
-      "## " + (net > 0 ? "+" : "") + fmt(net),
-      scoreLabel,
-      "A server-scoped score based on recorded member feedback."
-    ].filter(Boolean).join("\n"))
-    .addFields(
-      { name: "Positive", value: "**" + fmt(summary.positive) + "** received", inline: true },
-      { name: "Negative", value: "**" + fmt(summary.negative) + "** received", inline: true },
-      { name: "Total votes", value: "**" + fmt(summary.total) + "**", inline: true }
-    )
-    .setThumbnail(target.displayAvatarURL({ size: 128 }))
-    .setFooter({ text: "3 votes per UTC day by default · Higher role/user limits may apply · This server only" });
-  const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(repId("give", target.id)).setLabel("Give positive").setEmoji(repButtonEmoji("reputation-positive", "👍")).setStyle(ButtonStyle.Success),
-    new ButtonBuilder().setCustomId(repId("negative", target.id)).setLabel("Give negative").setEmoji(repButtonEmoji("reputation-negative", "👎")).setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder().setCustomId(repId("history", target.id)).setLabel("View history").setEmoji("🕘").setStyle(ButtonStyle.Secondary)
-  );
-  return { embeds: [embed], components: [row], allowedMentions: { parse: [] } };
+  const score = (net > 0 ? "+" : "") + fmt(net);
+  return {
+    ...gamePayload(createGamePanel({
+      title: (target.globalName ?? target.username) + "'s reputation",
+      eyebrow: "MEMBER / REPUTATION",
+      description: "<@" + target.id + "> · " + (net > 0 ? "Positive standing" : net < 0 ? "Needs improvement" : "Neutral standing") +
+        (note ? "\n" + note : ""),
+      sections: [
+        "**" + score + "** net reputation",
+        "Positive · **" + fmt(summary.positive) + "**  /  Negative · **" + fmt(summary.negative) + "**  /  Total · **" + fmt(summary.total) + "**"
+      ],
+      buttons: [
+        { customId: repId("give", target.id), label: "Give positive", style: ButtonStyle.Secondary },
+        { customId: repId("negative", target.id), label: "Give negative", style: ButtonStyle.Secondary },
+        { customId: repId("history", target.id), label: "History", style: ButtonStyle.Secondary }
+      ],
+      footer: "SERVER-SCOPED · 3 VOTES PER UTC DAY BY DEFAULT"
+    })),
+    allowedMentions: { parse: [] }
+  };
 }
 
 function historyPayload(target, history) {
-  const embed = new EmbedBuilder()
-    .setColor(DARK)
-    .setAuthor({ name: "AVERO  /  REPUTATION ACTIVITY" })
-    .setTitle((target.globalName ?? target.username) + "'s reputation history")
-    .setDescription(history.length
-      ? "Recent reputation votes recorded for this member in this server."
-      : "No reputation activity has been recorded for this member yet.")
-    .setThumbnail(target.displayAvatarURL({ size: 128 }))
-    .setFooter({ text: "Latest " + history.length + " of up to 25 recorded votes" });
-  if (history.length) {
-    embed.addFields(history.slice(0, 10).map((vote, index) => ({
-      name: (vote.value > 0 ? "Positive  •  +1" : "Negative  •  −1") + "  ·  " + (index + 1),
-      value: [
-        "From <@" + vote.giverId + ">",
-        vote.reason ? "Reason: " + vote.reason : null,
-        "<t:" + Math.floor(vote.createdAt.getTime() / 1000) + ":f>  ·  <t:" + Math.floor(vote.createdAt.getTime() / 1000) + ":R>"
-      ].filter(Boolean).join("\n").slice(0, 1024),
-      inline: false
-    })));
-  }
+  const sections = history.length
+    ? history.slice(0, 10).map((vote, index) => {
+      const timestamp = Math.floor(vote.createdAt.getTime() / 1000);
+      return (vote.value > 0 ? "**+1 Positive**" : "**−1 Negative**") + " · " + (index + 1) +
+        "\nFrom <@" + vote.giverId + ">" +
+        (vote.reason ? "\n" + vote.reason : "") +
+        "\n<t:" + timestamp + ":f> · <t:" + timestamp + ":R>";
+    })
+    : ["No reputation activity has been recorded for this member yet."];
   return {
-    embeds: [embed],
-    components: [new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setCustomId(repId("profile", target.id)).setLabel("Back to reputation").setEmoji("↩️").setStyle(ButtonStyle.Secondary)
-    )],
+    ...gamePayload(createGamePanel({
+      title: (target.globalName ?? target.username) + " · Reputation history",
+      eyebrow: "MEMBER / ACTIVITY",
+      description: "<@" + target.id + "> · Recent reputation votes in this server.",
+      sections,
+      buttons: [{ customId: repId("profile", target.id), label: "Back to profile", style: ButtonStyle.Secondary }],
+      footer: "LATEST " + Math.min(history.length, 10) + " · UP TO 25 RECORDED VOTES"
+    })),
+    allowedMentions: { parse: [] }
+  };
+}
+
+function reputationConfirmation(giver, target, value, reason = null) {
+  const positive = value > 0;
+  return {
+    ...gamePayload(createGamePanel({
+      title: positive ? "Reputation awarded" : "Reputation recorded",
+      eyebrow: "AVERO / REPUTATION",
+      description: (positive ? "A positive point was awarded to " : "A negative point was recorded for ") +
+        "<@" + target.id + ">." +
+        (reason ? "\nReason · " + reason : "") +
+        "\nGiven by <@" + giver.id + ">.",
+      footer: "SERVER-SCOPED · DAILY VOTE LIMITS APPLY"
+    })),
     allowedMentions: { parse: [] }
   };
 }
@@ -248,7 +252,7 @@ export async function handleReputationPrefix(message, prisma) {
     await message.reply({
       content: (value > 0 ? repEmoji("reputation-positive", "👍") + " " : repEmoji("reputation-negative", "👎") + " ") + message.author + " gave " + (value > 0 ? "positive" : "negative") +
         " reputation to " + member + "." + (value < 0 ? "\nReason: " + reason : ""),
-      allowedMentions: { users: [message.author.id, member.id] }
+      allowedMentions: { parse: [] }
     });
   } catch (error) {
     const content = error instanceof RangeError || error instanceof TypeError
