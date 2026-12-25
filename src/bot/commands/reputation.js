@@ -18,6 +18,18 @@ function reputationLimitMessage(result) {
 const repId = (action, targetId = "") => ["avero-rep", action, targetId].filter(Boolean).join("|");
 const repEmoji = (purpose, fallback) => getServerEmoji(purpose, fallback);
 
+function reputationNoticePayload(description) {
+  return {
+    ...gamePayload(createGamePanel({
+      title: "Reputation",
+      eyebrow: "AVERO / REPUTATION",
+      description,
+      footer: "SERVER-SCOPED"
+    })),
+    allowedMentions: { parse: [] }
+  };
+}
+
 function profilePayload(target, summary, note = "") {
   const net = Number(summary.net ?? 0);
   const score = (net > 0 ? "+" : "") + fmt(net);
@@ -63,6 +75,11 @@ function historyPayload(target, history) {
     })),
     allowedMentions: { parse: [] }
   };
+}
+
+async function resolveUser(interaction, userId) {
+  if (userId === interaction.user.id) return interaction.user;
+  return interaction.guild.members.fetch(userId).then((member) => member.user);
 }
 
 async function getTargetUser(interaction, optionName = "member") {
@@ -131,11 +148,11 @@ export const reputationCommand = Object.freeze({
     // /rep give is private; profile and history remain public. The dispatcher
     // also acknowledges these before its guild-settings lookup, so this is
     // idempotent when invoked through the live bot.
-    await interaction.deferReply({ flags: action === "give" ? MessageFlags.Ephemeral : undefined });
+    await interaction.deferReply({ flags: action === "give" ? MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 : MessageFlags.IsComponentsV2 });
     if (action === "profile") {
       const target = await getTargetUser(interaction);
       if (target.id !== interaction.user.id && !await interaction.guild.members.fetch(target.id).catch(() => null)) {
-        await interaction.editReply({ content: "That account is not a member of this server." });
+        await interaction.editReply(reputationNoticePayload("That account is not a member of this server."));
         return;
       }
       await showProfile(interaction, prisma, target);
@@ -147,7 +164,7 @@ export const reputationCommand = Object.freeze({
         target = await getTargetUser(interaction);
       } catch (error) {
         if (error instanceof RangeError || error instanceof TypeError) {
-          await interaction.editReply({ content: error.message });
+          await interaction.editReply(reputationNoticePayload(error.message));
           return;
         }
         throw error;
@@ -158,7 +175,7 @@ export const reputationCommand = Object.freeze({
         return;
       }
       if (targetMember.user.bot) {
-        await interaction.editReply({ content: "Bots cannot receive reputation." });
+        await interaction.editReply(reputationNoticePayload("Bots cannot receive reputation."));
         return;
       }
       const type = interaction.options.getString("type");
@@ -178,7 +195,7 @@ export const reputationCommand = Object.freeze({
         throw error;
       }
       if (!result.ok) {
-        await interaction.editReply({ content: reputationLimitMessage(result) });
+        await interaction.editReply(reputationNoticePayload(reputationLimitMessage(result)));
         return;
       }
       await interaction.editReply(reputationConfirmation(interaction.user, target, value, interaction.options.getString("reason")));
@@ -281,11 +298,11 @@ export async function handleReputationComponent(interaction, prisma) {
 export async function handleReputationModal(interaction, prisma) {
   const [, action, targetId] = interaction.customId.split("|");
   if (action !== "negative-submit") return false;
-  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
   const reason = interaction.fields.getTextInputValue("reason");
   const targetMember = await interaction.guild.members.fetch(targetId);
   if (targetMember.user.bot) {
-    await interaction.editReply({ content: "Bots cannot receive reputation." });
+    await interaction.editReply(reputationNoticePayload("Bots cannot receive reputation."));
     return true;
   }
   const settings = await getGuildSettings(prisma, interaction.guildId);
@@ -294,13 +311,10 @@ export async function handleReputationModal(interaction, prisma) {
     dailyLimit: resolveReputationDailyLimit(settings, interaction.member, interaction.user.id)
   });
   if (!result.ok) {
-    await interaction.editReply({ content: reputationLimitMessage(result) });
+    await interaction.editReply(reputationNoticePayload(reputationLimitMessage(result)));
     return true;
   }
   const target = await resolveUser(interaction, targetId);
-  await interaction.editReply({
-    content: repEmoji("reputation-negative", "👎") + " Negative reputation recorded for " + target + ". Reason: " + reason,
-    allowedMentions: { users: [targetId] }
-  });
+  await interaction.editReply(reputationConfirmation(interaction.user, target, -1, reason));
   return true;
 }
