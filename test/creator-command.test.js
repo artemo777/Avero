@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canReviewCreatorApplication, creatorCommand, creatorResponseIsEphemeral, normalizeCreatorPlatform, normalizeCreatorProfileUrl, showCreatorApplicationModal, validateCreatorUrl } from "../src/bot/commands/creator.js";
+import { canReviewCreatorApplication, creatorCommand, creatorResponseIsEphemeral, normalizeCreatorPlatform, normalizeCreatorProfileUrl, showCreatorApplicationModal, showCreatorRejectionModal, validateCreatorUrl } from "../src/bot/commands/creator.js";
 import { PermissionFlagsBits } from "discord.js";
 
 test("creator profile and video links must use HTTPS and the selected platform", () => {
@@ -35,6 +35,24 @@ test("Creator Boost reviewer role access supports cached and raw Discord member 
   assert.equal(canReviewCreatorApplication(memberWithCache, [], admin), true);
 });
 
+
+test("rejecting a Creator Boost application opens a required reason modal", async () => {
+  let modal;
+  const interaction = {
+    showModal: async (value) => { modal = value; return true; }
+  };
+  await showCreatorRejectionModal(interaction, "application-123");
+  const payload = modal.toJSON();
+
+  assert.equal(payload.custom_id, "avero-creator-reject|application-123");
+  assert.equal(payload.title, "Reject creator application");
+  assert.equal(payload.components.length, 1);
+  assert.equal(payload.components[0].component.custom_id, "reason");
+  assert.equal(payload.components[0].component.required, true);
+  assert.equal(payload.components[0].component.style, 2);
+  assert.equal(payload.components[0].component.min_length, 3);
+  assert.equal(payload.components[0].component.max_length, 500);
+});
 
 test("Creator Boost keeps personal actions private and its leaderboard public", () => {
   for (const action of ["apply", "status", "withdraw", "submit", "dashboard", "privacy", "connect", "disconnect"]) {
