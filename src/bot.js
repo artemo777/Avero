@@ -158,12 +158,18 @@ client.on(Events.MessageCreate, async (message) => {
 
   // Open the intro only for an explicit @Avero mention.
   if (client.user && hasExplicitAveroMention(message, client.user.id)) {
+    const guildSettings = await getGuildSettings(getPrismaClient(), message.guildId);
+    const introSettings = guildSettings.introSettings ?? {};
     const intro = new ContainerBuilder().setAccentColor(0x3A3D45);
     intro.addTextDisplayComponents(new TextDisplayBuilder().setContent(
-      "-# AVERO • SERVER ASSISTANT\n## " + getFlaticonEmoji("handshake", "👋") + " Hey, I'm Avero.\nGames, coins, collectibles. The good stuff.\n-# Start with **/games**, **/daily** or **/shop**."
+      "-# AVERO • SERVER ASSISTANT\n## " + getFlaticonEmoji("handshake", "👋") + " " + (introSettings.title || "Hey, I'm Avero.") + "\n" +
+      (introSettings.description || "Games, coins, collectibles. The good stuff.") + "\n-# Start with **/games**, **/daily** or **/shop**."
     ));
+    const introButtons = Array.isArray(introSettings.buttons) && introSettings.buttons.length
+      ? introSettings.buttons.slice(0, 2)
+      : [{ label: "Support", url: AVERO_SUPPORT_URL }];
     intro.addActionRowComponents(new ActionRowBuilder().addComponents(
-      new ButtonBuilder().setLabel("Support").setStyle(ButtonStyle.Link).setURL(AVERO_SUPPORT_URL)
+      introButtons.map((button) => new ButtonBuilder().setLabel(button.label).setStyle(ButtonStyle.Link).setURL(button.url))
     ));
     await message.channel.send({
       flags: MessageFlags.IsComponentsV2,
