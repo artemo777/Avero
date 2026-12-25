@@ -15,7 +15,7 @@ import { handleAutoReactionMessage } from "./bot/auto-reactions.js";
 import { handleAutoResponseMessage } from "./bot/autoresponder/engine.js";
 import { handleMemberMessageMilestone } from "./bot/autoresponder/milestones.js";
 import { registerLiveLeaderboardEvents, startLiveLeaderboards } from "./bot/live-leaderboards.js";
-import { handleAutoresponderPanelButton, handleAutoresponderPanelSelect, handleAutoresponderPanelModal } from "./bot/autoresponder/panel.js";
+import { handleAutoresponderPanelButton, handleAutoresponderPanelSelect, handleAutoresponderPanelModal, isAutoresponderPanelModalAction } from "./bot/autoresponder/panel.js";
 import { handleProfileBioModal, showProfileBioModal, handleProfileAccentModal, showProfileAccentModal } from "./bot/commands/profile.js";
 import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
 import { isAveroCommandAllowed } from "./bot/command-permissions.js";
@@ -287,8 +287,8 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
     if (isButtonLikeInteraction(interaction) && interaction.customId.startsWith("avero-autoresponder|")) {
       try {
-        const action = interaction.customId.slice("avero-autoresponder|".length).split("|")[0];
-        const opensModal = action === "milestone-add" || action === "advanced-edit";
+        const [, action, , field] = interaction.customId.split("|");
+        const opensModal = isAutoresponderPanelModalAction(action, field);
         const componentInteraction = opensModal || action === "refresh"
           ? interaction
           : await acknowledgeComponentUpdate(interaction);
