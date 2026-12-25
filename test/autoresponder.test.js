@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { matchesAutoResponseRule, normalizeTriggerText, renderAutoResponseTemplate } from "../src/bot/autoresponder/engine.js";
-import { validatePanelRule } from "../src/bot/autoresponder/panel.js";
+import { uploadedAttachment, validatePanelRule } from "../src/bot/autoresponder/panel.js";
 import { decodeAutoResponseContent, encodeAutoResponseContent, MAX_AUTORESPONSE_MEDIA_BYTES, validateAutoResponseUploadMetadata } from "../src/bot/autoresponder/media.js";
 const rule = (overrides = {}) => ({ matchType: "contains", trigger: "hello", caseSensitive: false, ...overrides });
 const message = (content, extra = {}) => ({ content, attachments: { size: 0 }, mentions: { users: { size: 0, has: () => false } }, ...extra });
@@ -226,4 +226,19 @@ test("member-mention trigger requires a literal mention token, not Discord's rep
     mentions: { users: { size: 1, has: (id) => id === targetId }, repliedUser: { id: targetId } }
   });
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: targetId }), explicit), true);
+});
+
+
+test("autoresponder finds uploaded media through discord.js and raw modal resolution", () => {
+  const attachment = { id: "123", url: "https://cdn.discordapp.com/file.png", content_type: "image/png" };
+  assert.equal(uploadedAttachment({ fields: { getUploadedFiles: () => ({ first: () => attachment }) } }), attachment);
+  assert.equal(uploadedAttachment({ fields: {
+    fields: new Map([["media", { type: 19, values: ["123"] }]]),
+    resolved: { attachments: new Map([["123", attachment]]) }
+  } }), attachment);
+  assert.equal(uploadedAttachment({ fields: {
+    components: [{ component: { custom_id: "media", values: ["123"] } }],
+    resolved: { attachments: { "123": attachment } }
+  } }), attachment);
+  assert.equal(uploadedAttachment({ fields: { getUploadedFiles: () => null } }), null);
 });
