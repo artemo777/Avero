@@ -171,7 +171,7 @@ export const reputationCommand = Object.freeze({
       }
       const targetMember = await interaction.guild.members.fetch(target.id).catch(() => null);
       if (!targetMember) {
-        await interaction.editReply({ content: "That account is not a member of this server." });
+        await interaction.editReply(reputationNoticePayload("That account is not a member of this server."));
         return;
       }
       if (targetMember.user.bot) {
@@ -189,7 +189,7 @@ export const reputationCommand = Object.freeze({
         });
       } catch (error) {
         if (error instanceof RangeError || error instanceof TypeError) {
-          await interaction.editReply({ content: error.message });
+          await interaction.editReply(reputationNoticePayload(error.message));
           return;
         }
         throw error;
