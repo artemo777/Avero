@@ -247,8 +247,8 @@ export async function answerAveroQuestion({ message, prompt: suppliedPrompt, use
       if (!calls.length) {
         const answer = parts.map((part) => typeof part.text === "string" ? part.text : "").join("\n").trim();
         const finalAnswer = answer || "I could not form a useful answer. Please try phrasing that another way."; 
-rememberConversationTurn(message, userId, prompt, finalAnswer);
-return finalAnswer;
+        rememberConversationTurn(message, userId, prompt, finalAnswer);
+        return finalAnswer;
       }
       if (!prisma) return "Persistent memory is unavailable right now, so I couldn't save or retrieve that information.";
 
