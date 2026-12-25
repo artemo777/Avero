@@ -136,3 +136,28 @@ test("custom role bonuses support any role and both currencies without stacking"
     roleBonusRules: [{ roleId: "12345678901234568", coins: 0, gems: 0 }]
   }), /must award coins, gems, or set a reputation vote limit/);
 });
+
+
+test("server intro settings validate copy and safe HTTPS link buttons", async () => {
+  const prisma = fakePrisma();
+  await getGuildSettings(prisma, "12345678901234567");
+  const saved = await updateGuildSettings(prisma, "12345678901234567", {
+    introSettings: {
+      title: "Welcome to our server",
+      description: "Start with /games and /daily.",
+      buttons: [{ label: "Community", url: "https://example.com/community" }]
+    }
+  });
+  assert.equal(saved.introSettings.title, "Welcome to our server");
+  assert.equal(saved.introSettings.buttons[0].url, "https://example.com/community");
+  await assert.rejects(updateGuildSettings(prisma, "12345678901234567", {
+    introSettings: { title: "Bad link", description: "Nope", buttons: [{ label: "Click", url: "javascript:alert(1)" }] }
+  }), /HTTPS/);
+  await assert.rejects(updateGuildSettings(prisma, "12345678901234567", {
+    introSettings: { title: "Too many", description: "Nope", buttons: [
+      { label: "One", url: "https://example.com/1" },
+      { label: "Two", url: "https://example.com/2" },
+      { label: "Three", url: "https://example.com/3" }
+    ] }
+  }), /up to two/);
+});

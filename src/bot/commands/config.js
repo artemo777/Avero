@@ -557,6 +557,14 @@ export function buildConfigPanel(settings, guildName) {
       ]
     },
     {
+      label: "Avero intro message",
+      description: (settings.introSettings?.title || "Hey, I'm Avero.") + " · " + (settings.introSettings?.buttons?.length ?? 0) + " link button(s)",
+      components: [
+        { type: 10, content: "**MENTION INTRO**\nTitle · " + (settings.introSettings?.title || "Hey, I'm Avero.") + "\nDescription · " + (settings.introSettings?.description || "Games, coins, collectibles. The good stuff.") + "\nButtons · " + ((settings.introSettings?.buttons ?? []).map((button) => button.label).join(" · ") || "Default Support link") },
+        ...makeRows([{ customId: "avero-config|intro", label: "Edit intro & links", style: ButtonStyle.Primary }])
+      ]
+    },
+    {
       label: "Diagnostics",
       description: "Health & setup checks",
       components: [
@@ -812,6 +820,18 @@ export async function handleConfigButton(interaction, prisma) {
     await interaction.editReply(buildConfigPanel(settings, interaction.guild.name));
     return true;
   }
+  if (action === "intro") {
+    const current = settings.introSettings ?? {};
+    const buttonLines = (current.buttons ?? []).map((button) => button.label + " | " + button.url).join("\n");
+    const modal = new ModalBuilder().setCustomId("avero-config-modal|intro").setTitle("Customize Avero intro");
+    modal.addLabelComponents(
+      textInput("introTitle", "Heading (max 80)", current.title ?? "Hey, I'm Avero.", { required: true, maxLength: 80 }),
+      textInput("introDescription", "Description (max 1800)", current.description ?? "Games, coins, collectibles. The good stuff.", { style: TextInputStyle.Paragraph, required: true, maxLength: 1800 }),
+      textInput("introButtons", "Buttons: Label | HTTPS URL (up to 2 lines)", buttonLines, { style: TextInputStyle.Paragraph, maxLength: 1000 })
+    );
+    await interaction.showModal(modal);
+    return true;
+  }
   if (action === "diagnostics") {
     await interaction.deferUpdate();
     await interaction.editReply(await buildDiagnosticsPanel(prisma, interaction.guildId, interaction.guild.name));
@@ -898,6 +918,20 @@ export async function handleConfigModal(interaction, prisma) {
     return true;
   }
   const [, kind, modalRoleId] = interaction.customId.split("|");
+
+  if (kind === "intro") {
+    const title = interaction.fields.getTextInputValue("introTitle").trim();
+    const description = interaction.fields.getTextInputValue("introDescription").trim();
+    const rawButtons = interaction.fields.getTextInputValue("introButtons").trim();
+    const buttons = rawButtons ? rawButtons.split("\n").map((line) => {
+      const separator = line.indexOf("|");
+      if (separator < 1) throw new TypeError("Each button must use: Label | https://example.com");
+      return { label: line.slice(0, separator).trim(), url: line.slice(separator + 1).trim() };
+    }) : [];
+    await updateGuildSettings(prisma, interaction.guildId, { introSettings: { title, description, buttons } });
+    await interaction.reply({ content: "✓ Avero's server intro has been updated. The new design will appear the next time someone explicitly mentions Avero.", flags: MessageFlags.Ephemeral });
+    return true;
+  }
 
   if (kind === "creator-boost-milestone") {
     const key = interaction.fields.getTextInputValue("key").trim().toLowerCase();

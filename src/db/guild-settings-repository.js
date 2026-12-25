@@ -2,7 +2,7 @@ const DEFAULTS = Object.freeze({
   gamesEnabled: true, currencyEnabled: true, dailyReward: 100,
   workMinReward: 60, workMaxReward: 120,
   boosterRoleId: null, funderRoleId: null, voterRoleId: null, roleBonusRules: [], commandRolePermissions: [],
-  profileName: null, profileBio: null, profileTheme: "violet", creatorBoostSettings: { enabled: true, applicationChannelId: null, showcaseChannelId: null, reviewerRoleIds: [] }
+  profileName: null, profileBio: null, profileTheme: "violet", introSettings: { title: "Hey, I'm Avero.", description: "Games, coins, collectibles. The good stuff.", buttons: [] }, creatorBoostSettings: { enabled: true, applicationChannelId: null, showcaseChannelId: null, reviewerRoleIds: [] }
 });
 const ROLE_FIELDS = new Set(["boosterRoleId", "funderRoleId", "voterRoleId"]);
 const BOOLEAN_FIELDS = new Set(["gamesEnabled", "currencyEnabled"]);
@@ -75,6 +75,24 @@ function validateSettings(input) {
       for (const id of [value.applicationChannelId, value.showcaseChannelId]) if (id != null && (typeof id !== "string" || !/^\d{17,20}$/.test(id))) throw new TypeError("Creator Boost channel IDs must be valid Discord IDs.");
       if (typeof (value.enabled ?? true) !== "boolean") throw new TypeError("Creator Boost enabled must be true or false.");
       data[field] = { enabled: value.enabled ?? true, applicationChannelId: value.applicationChannelId ?? null, showcaseChannelId: value.showcaseChannelId ?? null, reviewerRoleIds };
+    } else if (field === "introSettings") {
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError("introSettings must be an object.");
+      const title = value.title ?? "Hey, I'm Avero.";
+      const description = value.description ?? "Games, coins, collectibles. The good stuff.";
+      const buttons = value.buttons ?? [];
+      if (typeof title !== "string" || title.length > 80 || typeof description !== "string" || description.length > 1800) {
+        throw new TypeError("Intro title must be 80 characters or fewer and description 1800 characters or fewer.");
+      }
+      if (!Array.isArray(buttons) || buttons.length > 2) throw new TypeError("Intro supports up to two link buttons.");
+      const normalizedButtons = buttons.map((button) => {
+        if (!button || typeof button.label !== "string" || button.label.trim().length < 1 || button.label.length > 80 ||
+            typeof button.url !== "string" || button.url.length > 500) throw new TypeError("Each intro button needs a label and URL.");
+        let parsed;
+        try { parsed = new URL(button.url); } catch { throw new TypeError("Intro button URLs must be valid HTTPS links."); }
+        if (parsed.protocol !== "https:") throw new TypeError("Intro button URLs must use HTTPS.");
+        return { label: button.label.trim(), url: parsed.toString() };
+      });
+      data[field] = { title: title.trim(), description: description.trim(), buttons: normalizedButtons };
     } else if (field === "profileTheme") {
       if (!THEMES.has(value)) throw new TypeError("Choose a supported Avero profile theme.");
       data[field] = value;

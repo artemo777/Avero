@@ -105,6 +105,7 @@ model GuildSettings {
   profileName     String?
   profileBio      String?
   profileTheme    String   @default("violet")
+  introSettings   Json?
   creatorBoostSettings Json?
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt

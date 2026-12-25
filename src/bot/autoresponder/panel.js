@@ -392,9 +392,22 @@ function modalValue(interaction, customId) {
   if (!component || typeof component.value !== "string") throw new TypeError("The form is missing the " + customId + " field. Please try again.");
   return component.value;
 }
-function uploadedAttachment(interaction) {
-  const uploads = interaction.fields?.getUploadedFiles?.("media");
-  return uploads?.first?.() ?? null;
+export function uploadedAttachment(interaction) {
+  const fields = interaction.fields;
+  const uploads = fields?.getUploadedFiles?.("media");
+  const fromHelper = uploads?.first?.() ?? uploads?.values?.().next?.().value ?? null;
+  if (fromHelper) return fromHelper;
+
+  // Keep compatibility with raw modal-submit payloads and discord.js versions
+  // where the convenience resolver does not expose the uploaded file.
+  const component = fields?.fields?.get?.("media") ??
+    fields?.components?.flatMap?.((entry) => entry.components ?? [entry])
+      .map((entry) => entry.component ?? entry)
+      .find((entry) => entry?.customId === "media" || entry?.custom_id === "media");
+  const attachmentId = component?.values?.[0];
+  if (!attachmentId) return null;
+  const resolved = fields?.resolved?.attachments ?? interaction.data?.resolved?.attachments;
+  return resolved?.get?.(attachmentId) ?? resolved?.[attachmentId] ?? null;
 }
 
 export async function handleAutoresponderPanelButton(i, prisma) {
