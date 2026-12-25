@@ -214,7 +214,7 @@ export async function handleReputationPrefix(message, prisma) {
   const match = String(message.content ?? "").trim().match(/^([+-])rep\s+(?:<@!?(\d{15,22})>|(\d{15,22}))(?:\s+([\s\S]+))?$/i);
   if (!match) {
     if (/^[+-]rep\b/i.test(String(message.content ?? "").trim())) {
-      await message.reply({ content: "Use `+rep @member` or `+rep USER_ID`; for negative reputation, add a short respectful reason.", allowedMentions: { parse: [] } });
+      await message.reply(reputationNoticePayload("Use +rep @member or +rep USER_ID. For negative reputation, add a short respectful reason."));
       return true;
     }
     return false;
@@ -227,7 +227,7 @@ export async function handleReputationPrefix(message, prisma) {
     if (member.user.bot) throw new RangeError("Bots cannot receive reputation.");
     const settings = await getGuildSettings(prisma, message.guildId);
     if (!isAveroCommandAllowed(settings, message.member, "rep", message.guild.ownerId)) {
-      await message.reply({ content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config.", allowedMentions: { parse: [] } });
+      await message.reply(reputationNoticePayload("You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config."));
       return true;
     }
     const result = await giveReputation(prisma, {
@@ -235,14 +235,14 @@ export async function handleReputationPrefix(message, prisma) {
       dailyLimit: resolveReputationDailyLimit(settings, message.member, message.author.id)
     });
     if (!result.ok) {
-      await message.reply({ content: reputationLimitMessage(result), allowedMentions: { parse: [] } });
+      await message.reply(reputationNoticePayload(reputationLimitMessage(result)));
       return true;
     }
-    await message.reply({
-      content: (value > 0 ? repEmoji("reputation-positive", "👍") + " " : repEmoji("reputation-negative", "👎") + " ") + message.author + " gave " + (value > 0 ? "positive" : "negative") +
-        " reputation to " + member + "." + (value < 0 ? "\nReason: " + reason : ""),
-      allowedMentions: { parse: [] }
-    });
+    await message.reply(reputationNoticePayload(
+      (value > 0 ? repEmoji("reputation-positive", "👍") + " Positive reputation was awarded to " : repEmoji("reputation-negative", "👎") + " Negative reputation was recorded for ") +
+      "<@" + member.id + ">." + (value < 0 ? "\nReason · " + reason : "") +
+      "\nGiven by <@" + message.author.id + ">."
+    ));;
   } catch (error) {
     const content = error instanceof RangeError || error instanceof TypeError
       ? error.message
