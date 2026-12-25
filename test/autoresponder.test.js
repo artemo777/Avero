@@ -23,11 +23,14 @@ test("case-sensitive matching respects capitalization", () => {
 });
 test("supports attachment and targeted mention triggers", () => {
   assert.equal(matchesAutoResponseRule(rule({ matchType: "attachment" }), message("", { attachments: { size: 1 } })), true);
-  const mentions = { users: { size: 1, has: (id) => id === "12345678901234567" } };
-  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "12345678901234567" }), message("", { mentions })), true);
-  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "22345678901234567" }), message("", { mentions })), false);
+  const targetId = "12345678901234567";
+  const mentions = { users: { size: 1, has: (id) => id === targetId } };
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: targetId }), message("<@" + targetId + ">", { mentions })), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: targetId }), message("", { mentions })), false);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "22345678901234567" }), message("<@" + targetId + ">", { mentions })), false);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "" }), message("", { mentions })), false);
-  assert.equal(matchesAutoResponseRule(rule({ matchType: "bot_mention" }), message("", { mentions: { users: { size: 1, has: (id) => id === "bot" } } }), "bot"), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "bot_mention" }), message("hello <@bot>", { mentions: { users: { size: 1, has: (id) => id === "bot" } } }), "bot"), true);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "bot_mention" }), message("", { mentions: { users: { size: 1, has: (id) => id === "bot" } } }), "bot"), false);
 });
 test("member-message trigger only matches the selected author", () => {
   const author = { id: "11111111111111111" };
@@ -202,18 +205,25 @@ test("autoresponder upload validation enforces the 8 MB limit and supported medi
 
 test("member mention trigger can target one exact user ID or Discord mention", () => {
   const mentions = { size: 2, has: (id) => ["111111111111111111", "222222222222222222"].includes(id) };
-  const msg = message("", { mentions: { users: mentions } });
+  const msg = message("hello <@111111111111111111>", { mentions: { users: mentions } });
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "<@111111111111111111>" }), msg), true);
-  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "<@!111111111111111111>" }), msg), true);
+  const nicknameMention = message("hello <@!111111111111111111>", { mentions: { users: mentions } });
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "<@!111111111111111111>" }), nicknameMention), true);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "333333333333333333" }), msg), false);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "" }), msg), false);
   assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention" }), message("no ping")), false);
 });
 
-test("member-mention trigger requires an explicit user mention, not a reply reference", () => {
+test("member-mention trigger requires a literal mention token, not Discord's reply-derived parsed mention", () => {
+  const targetId = "111111111111111111";
   const replyOnly = message("", {
     reference: { messageId: "message-id" },
-    mentions: { users: { size: 0, has: () => false }, repliedUser: { id: "111111111111111111" } }
+    mentions: { users: { size: 1, has: (id) => id === targetId }, repliedUser: { id: targetId } }
   });
-  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: "111111111111111111" }), replyOnly), false);
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: targetId }), replyOnly), false);
+  const explicit = message("hey <@" + targetId + ">", {
+    reference: { messageId: "message-id" },
+    mentions: { users: { size: 1, has: (id) => id === targetId }, repliedUser: { id: targetId } }
+  });
+  assert.equal(matchesAutoResponseRule(rule({ matchType: "user_mention", trigger: targetId }), explicit), true);
 });

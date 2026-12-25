@@ -22,14 +22,14 @@ export function matchesAutoResponseRule(rule, message, botUserId) {
     case "attachment": return Boolean(message.attachments?.size);
     case "user_message": return Boolean(/^\d{17,20}$/.test(String(rule.trigger ?? "")) && message.author?.id === rule.trigger);
     case "user_mention": {
-      const mentions = message.mentions?.users;
-      if (!mentions?.size) return false;
-      // A mention rule must always target one specific member.
+      // Only a literal mention token in the message body counts. Discord's
+      // parsed mentions collection can also include the replied-to author.
       const match = String(rule.trigger ?? "").trim().match(/^(?:<@!?(\d+)>|(\d{15,22}))$/);
       const targetId = match?.[1] ?? match?.[2];
-      return Boolean(targetId && mentions.has(targetId));
+      return Boolean(targetId && new RegExp("<@!?" + targetId + ">").test(content));
     }
-    case "bot_mention": return Boolean(botUserId && message.mentions?.users?.has(botUserId));
+    case "bot_mention":
+      return Boolean(botUserId && new RegExp("<@!?" + botUserId + ">").test(content));
     default: return false;
   }
 }
