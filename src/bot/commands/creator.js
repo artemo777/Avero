@@ -18,11 +18,25 @@ const PLATFORM_HOSTS = Object.freeze({
   tiktok: new Set(["tiktok.com", "www.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"])
 });
 
-export function validateCreatorUrl(value, platform) {
-  if (typeof value !== "string" || value.length > 500) return false;
+export function normalizeCreatorProfileUrl(value) {
+  if (typeof value !== "string") return null;
+  // Discord/mobile keyboards can append invisible Unicode format characters
+  // (notably U+2060 WORD JOINER) to pasted URLs. Remove literal and encoded
+  // forms before parsing so the stored and displayed link remains usable.
+  const cleaned = value.trim()
+    .replace(/\\p{Cf}/gu, "")
+    .replace(/%(?:E2%80%8B|E2%80%8C|E2%80%8D|E2%81%A0|EF%BB%BF)/gi, "");
+  if (!cleaned || cleaned.length > 500) return null;
   let url;
-  try { url = new URL(value); } catch { return false; }
-  if (url.protocol !== "https:" || url.username || url.password) return false;
+  try { url = new URL(cleaned); } catch { return null; }
+  if (url.protocol !== "https:" || url.username || url.password) return null;
+  return url.toString();
+}
+
+export function validateCreatorUrl(value, platform) {
+  const normalized = normalizeCreatorProfileUrl(value);
+  if (!normalized) return false;
+  const url = new URL(normalized);
   return Boolean(PLATFORM_HOSTS[platform]?.has(url.hostname.toLowerCase()));
 }
 
@@ -142,8 +156,8 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
     await interaction.reply(creatorEphemeralNotice("Platform not supported", "Choose YouTube or TikTok, then submit the form again.", THEME.colors.warning));
     return true;
   }
-  const profileUrl = interaction.fields.getTextInputValue("profile_url").trim();
-  if (!validateCreatorUrl(profileUrl, platform)) {
+  const profileUrl = normalizeCreatorProfileUrl(interaction.fields.getTextInputValue("profile_url"));
+  if (!profileUrl || !validateCreatorUrl(profileUrl, platform)) {
     await interaction.reply(creatorEphemeralNotice("Profile link not accepted", "Use a public HTTPS YouTube or TikTok profile link that matches your selected platform.", THEME.colors.warning));
     return true;
   }
