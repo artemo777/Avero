@@ -793,7 +793,8 @@ test("config dashboard keeps every compact control inside its matching collapsib
   assert.equal(controls.length, 16);
   assert.ok(collapsible.items.flatMap((item) => item.components).filter((component) => component.type === 1).every((row) => row.components.length <= 5));
   assert.equal(new Set(controls.map((button) => button.custom_id)).size, 16);
-  assert.ok(controls.every((button) => button.style === 2));
+  assert.ok(controls.every((button) => button.style === 1 || button.style === 2));
+  assert.equal(controls.find((button) => button.custom_id === "avero-config|intro")?.style, 1);
   assert.ok(controls.some((button) => button.custom_id === "avero-config|creator-boost"));
   assert.ok(controls.some((button) => button.custom_id === "avero-config|diagnostics"));
   assert.ok(controls.some((button) => button.custom_id === "avero-config|live-boards"));
