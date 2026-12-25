@@ -7,6 +7,45 @@ const MAX_TOOL_ROUNDS = 2;
 const REQUEST_TIMEOUT_MS = 15_000;
 const RETRYABLE_STATUS = new Set([502, 503, 504]);
 const userCooldowns = new Map();
+const imageCooldowns = new Map();
+const conversationCache = new Map();
+const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3.1-flash-lite-image";
+const IMAGE_TIMEOUT_MS = 45_000;
+const IMAGE_COOLDOWN_MS = 60_000;
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+const MAX_CONCURRENT_IMAGE_GENERATIONS = 1;
+const CONVERSATION_TTL_MS = 30 * 60 * 1000;
+const MAX_CONVERSATIONS = 300;
+const MAX_CONVERSATION_TURNS = 4;
+const CACHE_CLEAR_INTERVAL_MS = 24 * 60 * 60 * 1000;
+let activeImageGenerations = 0;
+
+export function clearAveroAiCaches() { userCooldowns.clear(); imageCooldowns.clear(); conversationCache.clear(); }
+const cacheClearTimer = setInterval(clearAveroAiCaches, CACHE_CLEAR_INTERVAL_MS);
+cacheClearTimer.unref?.();
+
+function conversationKey(message, userId) {
+  if (!message?.guildId || !message?.channelId || !userId) return null;
+  return message.guildId + ":" + message.channelId + ":" + userId;
+}
+function getConversationHistory(message, userId) {
+  const key = conversationKey(message, userId);
+  if (!key) return [];
+  const entry = conversationCache.get(key);
+  if (!entry) return [];
+  if (Date.now() - entry.updatedAt > CONVERSATION_TTL_MS) { conversationCache.delete(key); return []; }
+  conversationCache.delete(key); entry.updatedAt = Date.now(); conversationCache.set(key, entry);
+  return entry.turns;
+}
+function rememberConversationTurn(message, userId, prompt, answer) {
+  const key = conversationKey(message, userId);
+  if (!key || !prompt || !answer) return;
+  const entry = conversationCache.get(key) ?? { turns: [], updatedAt: Date.now() };
+  entry.turns.push({ prompt: prompt.slice(0, 1200), answer: answer.slice(0, 1200) });
+  if (entry.turns.length > MAX_CONVERSATION_TURNS) entry.turns.splice(0, entry.turns.length - MAX_CONVERSATION_TURNS);
+  entry.updatedAt = Date.now(); conversationCache.delete(key); conversationCache.set(key, entry);
+  while (conversationCache.size > MAX_CONVERSATIONS) conversationCache.delete(conversationCache.keys().next().value);
+}
 
 function commandGuide(commands) {
   return commands.map((command) => {
@@ -56,6 +95,7 @@ function buildSystemInstruction(commands, memories, currentDateTime) {
     "Reason carefully, check calculations, explain complex topics clearly, help with writing, learning, coding, brainstorming, and everyday questions.",
     "Automatically respond in the language of the user's latest message. Adapt immediately when they switch languages. Respect explicit saved language preferences unless they ask otherwise.",
     "Adapt detail, tone, examples, and terminology to the user's context and demonstrated knowledge. Be natural, clear, and appropriately concise.",
+    "Match conversational energy: concise questions get concise answers; long brainstorms get fuller collaborative answers. Keep casual tone natural without forced slang. Use recent turns to resolve follow-ups.",
     "Be honest about uncertainty. Never invent facts, capabilities, commands, actions, or memories. If you cannot perform an action, explain what the user can do.",
     "Current date and time reference (UTC): " + currentDateTime + ". Treat this as the authoritative present-time anchor for this request. For questions about today, now, current dates, or whether a date is upcoming or past, calculate from this timestamp instead of relying on training data or assumptions. Do not claim an earlier year is the current year. If the user asks for local time or a local calendar date and their timezone is unknown, ask for their timezone or clearly qualify the answer as UTC. Explicit historical or hypothetical dates supplied by the user remain valid context and must not be mistaken for the current date.",
     "The Discord command catalogue below is a factual reference for Avero's actual commands, not a limit on your general knowledge. Do not invent commands or claim you executed one. Explain the exact prefix or slash syntax only when it is relevant.",
@@ -134,14 +174,14 @@ async function requestGemini({ apiKey, systemInstruction, contents, fetchImpl, p
   });
 }
 
-export async function answerAveroQuestion({ message, prompt: suppliedPrompt, userId: suppliedUserId, commands = [], env = process.env, fetchImpl = fetch, prisma: suppliedPrisma, clock = () => new Date() } = {}) {
+export async function answerAveroQuestion({ message, prompt: suppliedPrompt, userId: suppliedUserId, commands = [], env = process.env, fetchImpl = fetch, prisma: suppliedPrisma, clock = () => new Date(), now: nowFn = () => Date.now() } = {}) {
   const apiKey = env.GEMINI_API_KEY?.trim();
   if (!apiKey) return "Avero AI is not configured yet. An administrator needs to add GEMINI_API_KEY to the bot environment.";
 
   const userId = suppliedUserId ?? message?.author?.id;
   if (!userId) return "I couldn't identify the Discord user for this request.";
 
-  const now = Date.now();
+  const now = nowFn();
   const previous = userCooldowns.get(userId) ?? 0;
   if (now - previous < USER_COOLDOWN_MS) return "Give me a moment before asking another AI question.";
   userCooldowns.set(userId, now);
@@ -179,7 +219,14 @@ export async function answerAveroQuestion({ message, prompt: suppliedPrompt, use
   const prompt = rawPrompt.trim().slice(0, 1800) || "What can you help me with?";
   const currentDateTime = clock().toISOString();
   const systemInstruction = buildSystemInstruction(commands, memories, currentDateTime);
-  let contents = [{ role: "user", parts: [{ text: prompt }] }];
+  const history = getConversationHistory(message, userId);
+  let contents = [
+    ...history.flatMap((turn) => [
+      { role: "user", parts: [{ text: turn.prompt }] },
+      { role: "model", parts: [{ text: turn.answer }] }
+    ]),
+    { role: "user", parts: [{ text: prompt }] }
+  ];
 
   try {
     for (let round = 0; round <= MAX_TOOL_ROUNDS; round += 1) {
@@ -199,7 +246,9 @@ export async function answerAveroQuestion({ message, prompt: suppliedPrompt, use
       const calls = parts.filter((part) => part.functionCall?.name);
       if (!calls.length) {
         const answer = parts.map((part) => typeof part.text === "string" ? part.text : "").join("\n").trim();
-        return answer || "I couldn't form a useful answer. Please try phrasing that another way.";
+        const finalAnswer = answer || "I could not form a useful answer. Please try phrasing that another way."; 
+rememberConversationTurn(message, userId, prompt, finalAnswer);
+return finalAnswer;
       }
       if (!prisma) return "Persistent memory is unavailable right now, so I couldn't save or retrieve that information.";
 
@@ -218,6 +267,38 @@ export async function answerAveroQuestion({ message, prompt: suppliedPrompt, use
   }
 }
 
-export function resetAveroAiCooldownsForTests() {
-  userCooldowns.clear();
+export async function generateAveroImage({ prompt, userId, env = process.env, fetchImpl = fetch } = {}) {
+  const apiKey = env.GEMINI_API_KEY?.trim();
+  if (!apiKey) return { ok: false, message: "Image generation is not configured. Add GEMINI_API_KEY to the bot environment." };
+  const cleanPrompt = typeof prompt === "string" ? prompt.trim().slice(0, 800) : "";
+  if (!cleanPrompt || !userId) return { ok: false, message: "Provide an image description and try again." };
+  const now = Date.now();
+  const previous = imageCooldowns.get(userId) ?? 0;
+  if (now - previous < IMAGE_COOLDOWN_MS) return { ok: false, message: "Give image generation a moment before requesting another picture." };
+  if (activeImageGenerations >= MAX_CONCURRENT_IMAGE_GENERATIONS) return { ok: false, message: "Avero is generating another image right now. Try again in a moment." };
+  imageCooldowns.set(userId, now); activeImageGenerations += 1;
+  try {
+    const response = await fetchImpl("https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(IMAGE_MODEL) + ":generateContent", {
+      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": apiKey }, signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Generate one original image from this description: " + cleanPrompt }] }], generationConfig: { responseModalities: ["IMAGE"], imageConfig: { aspectRatio: "1:1", imageSize: "1K" } } })
+    });
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.error("[Avero AI] Image generation request failed:", response.status, detail.slice(0, 300));
+      if (response.status === 429) return { ok: false, message: "The image service is at its usage limit. Please try again later." };
+      if (response.status === 400 || response.status === 404) return { ok: false, message: "The configured image model is unavailable for this API key. Check GEMINI_IMAGE_MODEL and Gemini API model access." };
+      return { ok: false, message: "I could not generate that image right now. Please try again shortly." };
+    }
+    const data = await response.json(); const parts = data.candidates?.[0]?.content?.parts ?? [];
+    const imagePart = parts.find((part) => part.inlineData?.data && typeof part.inlineData.mimeType === "string");
+    if (!imagePart) return { ok: false, message: "The image model did not return an image. Try a clearer description." };
+    const mimeType = imagePart.inlineData.mimeType.toLowerCase();
+    const extension = mimeType === "image/png" ? "png" : mimeType === "image/jpeg" ? "jpg" : mimeType === "image/webp" ? "webp" : null;
+    if (!extension) return { ok: false, message: "The image service returned an unsupported image format." };
+    const buffer = Buffer.from(imagePart.inlineData.data, "base64");
+    if (!buffer.length || buffer.length > MAX_IMAGE_BYTES) return { ok: false, message: "The generated image was too large to attach. Try a simpler prompt." };
+    return { ok: true, buffer, mimeType, filename: "avero-generated." + extension };
+  } catch (error) { console.error("[Avero AI] Image generation failed:", error?.message ?? error); return { ok: false, message: "Image generation timed out or failed. Please try again shortly." }; }
+  finally { activeImageGenerations = Math.max(0, activeImageGenerations - 1); }
 }
+export function resetAveroAiCooldownsForTests() { clearAveroAiCaches(); }
