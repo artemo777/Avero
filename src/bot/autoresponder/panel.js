@@ -324,6 +324,15 @@ function ruleFiltersPanel(rule) {
   return panel("Channel and role filters", "**" + rule.name + "**\\nChoose one filter to edit. The current selections are shown below. Each filter has its own picker so it remains visible on mobile.",
     [filterSummary(rule).join("\\n")], buttons);
 }
+function channelFilterModal(rule, field) {
+  const config = FILTER_FIELDS[field];
+  const input = new TextInputBuilder().setCustomId("channel_ids").setStyle(TextInputStyle.Paragraph)
+    .setRequired(false).setMaxLength(500).setPlaceholder("123456789012345678, 234567890123456789");
+  return new ModalBuilder().setCustomId(PREFIX + "filter-channel-save|" + rule.id + "|" + field)
+    .setTitle(config.label).addLabelComponents(new LabelBuilder().setLabel("Channel IDs")
+      .setDescription("Paste up to 25 channel IDs, separated by commas or new lines. Leave blank to clear.")
+      .setTextInputComponent(input));
+}
 function ruleFilterPickerPanel(rule, field) {
   const config = FILTER_FIELDS[field];
   if (!config) throw new TypeError("That filter is not supported.");
@@ -415,7 +424,9 @@ export async function handleAutoresponderPanelButton(i, prisma) {
     const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
     if (!rule) throw new Error("That rule no longer exists.");
     if (action === "filter-open") {
-      await i.editReply(ruleFilterPickerPanel(rule, field));
+      if (!Object.hasOwn(FILTER_FIELDS, field)) throw new TypeError("That filter is not supported.");
+      if (FILTER_FIELDS[field].kind === "channel") await i.showModal(channelFilterModal(rule, field));
+      else await i.editReply(ruleFilterPickerPanel(rule, field));
     } else if (action === "filter-clear") {
       if (!Object.hasOwn(FILTER_FIELDS, field)) throw new TypeError("That filter is not supported.");
       await updateAutoResponseRule(prisma, i.guildId, ruleId, { [field]: [] });
@@ -639,6 +650,21 @@ export async function handleAutoresponderPanelModal(i, prisma) {
   }
   const parts = i.customId.slice(PREFIX.length).split("|");
   const action = parts[0];
+  if (action === "filter-channel-save") {
+    const ruleId = parts[1];
+    const field = parts[2];
+    if (!["allowedChannelIds", "ignoredChannelIds"].includes(field)) throw new TypeError("That channel filter is not supported.");
+    const raw = modalValue(i, "channel_ids").trim();
+    const values = [...new Set(raw.split(/[\s,]+/).filter(Boolean))];
+    if (values.length > 25 || values.some((value) => !/^\d{17,20}$/.test(value))) {
+      throw new TypeError("Enter up to 25 valid Discord channel IDs (17–20 digits), separated by commas or new lines.");
+    }
+    const rule = (await listAutoResponseRules(prisma, i.guildId, { force: true })).find((entry) => entry.id === ruleId);
+    if (!rule) throw new Error("That rule no longer exists.");
+    await updateAutoResponseRule(prisma, i.guildId, ruleId, { [field]: values });
+    await i.reply({ ...ruleFiltersPanel({ ...rule, [field]: values }), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+    return true;
+  }
   if (action === "member-target-save") {
     const ruleId = parts[1] ?? "new";
     const purpose = parts[2];
