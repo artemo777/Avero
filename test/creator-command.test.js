@@ -10,6 +10,8 @@ test("creator profile and video links must use HTTPS and the selected platform",
   assert.equal(normalizeCreatorProfileUrl("https://www.tiktok.com/@lightxdiscord\\u2060"), "https://www.tiktok.com/@lightxdiscord");
   assert.equal(normalizeCreatorProfileUrl("https://www.tiktok.com/@lightxdiscord%E2%81%A0"), "https://www.tiktok.com/@lightxdiscord");
   assert.equal(validateCreatorUrl("https://www.tiktok.com/@lightxdiscord\\u2060", "tiktok"), true);
+  assert.equal(normalizeCreatorProfileUrl("https://www.tiktok.com/@sample\\u200B"), "https://www.tiktok.com/@sample");
+  assert.equal(normalizeCreatorProfileUrl("https://www.tiktok.com/@sample%EF%BB%BF"), "https://www.tiktok.com/@sample");
   assert.equal(validateCreatorUrl("http://www.youtube.com/@sample", "youtube"), false);
   assert.equal(validateCreatorUrl("https://example.com/video", "youtube"), false);
   assert.equal(validateCreatorUrl("https://www.youtube.com/@sample", "tiktok"), false);
