@@ -157,12 +157,13 @@ test("prefix reputation confirmation displays mentions without notifying either 
   const { target } = interactionFor();
   let response;
   const author = { id: "11111111111111111", bot: false, toString() { return "<@" + this.id + ">"; } };
+  const member = { id: target.id, user: target, toString() { return target.toString(); } };
   const message = {
     guildId: "33333333333333333",
     author,
     content: "+rep <@" + target.id + ">",
     member: { roles: { cache: new Map() } },
-    guild: { ownerId: author.id, members: { fetch: async () => target } },
+    guild: { ownerId: author.id, members: { fetch: async () => member } },
     reply: async (payload) => { response = payload; }
   };
   const handled = await handleReputationPrefix(message, fakePrisma());
