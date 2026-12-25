@@ -85,8 +85,8 @@ function reputationConfirmation(giver, target, value, reason = null) {
       eyebrow: "AVERO / REPUTATION",
       description: (positive ? "A positive point was awarded to " : "A negative point was recorded for ") +
         "<@" + target.id + ">." +
-        (reason ? "\\nReason · " + reason : "") +
-        "\\nGiven by <@" + giver.id + ">.",
+        (reason ? "\nReason · " + reason : "") +
+        "\nGiven by <@" + giver.id + ">.",
       footer: "SERVER-SCOPED · DAILY VOTE LIMITS APPLY"
     })),
     allowedMentions: { parse: [] }
