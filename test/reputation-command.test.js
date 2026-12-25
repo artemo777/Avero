@@ -133,7 +133,7 @@ test("negative reputation modal acknowledges before member and database work", a
   };
   await handleReputationModal(interaction, fakePrisma());
   assert.equal(calls[0][0], "deferReply");
-  assert.equal(calls[0][1].flags, MessageFlags.Ephemeral);
+  assert.equal(calls[0][1].flags, MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
   assert.equal(calls[1][0], "editReply");
   assert.ok((calls[1][1].flags & MessageFlags.IsComponentsV2) !== 0);
   assert.deepEqual(calls[1][1].allowedMentions, { parse: [] });
