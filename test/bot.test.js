@@ -771,7 +771,7 @@ test("title purchases return a compact ephemeral Components V2 panel", async () 
   assert.equal(response.embeds, undefined);
 });
 
-test("config dashboard groups compact monochrome controls inside its Components V2 container", () => {
+test("config dashboard keeps every compact control inside its matching collapsible section", () => {
   const settings = {
     gamesEnabled: true, currencyEnabled: true, dailyReward: 100,
     workMinReward: 20, workMaxReward: 80, boosterRoleId: null,
@@ -780,18 +780,24 @@ test("config dashboard groups compact monochrome controls inside its Components 
   };
   const payload = buildConfigPanel(settings, "Test Server");
   assert.equal(payload.flags, MessageFlags.IsComponentsV2);
-  const panel = payload.components[0].toJSON();
+  const panel = payload.components[0].toJSON?.() ?? payload.components[0];
   assert.equal(panel.type, 17);
   assert.equal(panel.accent_color, THEME.colors.primary);
-  const rows = panel.components.filter((component) => component.type === 1);
-  assert.equal(rows.length, 3);
-  const buttons = rows.flatMap((row) => row.components);
-  assert.equal(buttons.length, 15);
-  assert.ok(buttons.every((button) => button.style === 2));
-  assert.ok(buttons.some((button) => button.custom_id === "avero-config|creator-boost"));
-  assert.ok(buttons.some((button) => button.custom_id === "avero-config|diagnostics"));
-  assert.ok(buttons.some((button) => button.custom_id === "avero-config|live-boards"));
-  assert.ok(buttons.some((button) => button.custom_id === "avero-config|theme|mono"));
+  const collapsible = panel.components.find((component) => component.type === 24);
+  assert.ok(collapsible);
+  assert.equal(collapsible.items.length, 6);
+  assert.ok(panel.components.every((component) => component.type !== 1));
+  const controls = collapsible.items.flatMap((item) => item.components)
+    .filter((component) => component.type === 1)
+    .flatMap((row) => row.components);
+  assert.equal(controls.length, 15);
+  assert.ok(collapsible.items.flatMap((item) => item.components).filter((component) => component.type === 1).every((row) => row.components.length <= 5));
+  assert.equal(new Set(controls.map((button) => button.custom_id)).size, 15);
+  assert.ok(controls.every((button) => button.style === 2));
+  assert.ok(controls.some((button) => button.custom_id === "avero-config|creator-boost"));
+  assert.ok(controls.some((button) => button.custom_id === "avero-config|diagnostics"));
+  assert.ok(controls.some((button) => button.custom_id === "avero-config|live-boards"));
+  assert.ok(controls.some((button) => button.custom_id === "avero-config|theme|mono"));
 });
 
 

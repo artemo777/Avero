@@ -18,18 +18,20 @@ test("config dashboard summarizes role bonuses and separates understandable sett
     workMinReward: 60, workMaxReward: 120, roleBonusRules: [{ roleId: "12345678901234567", coins: 25, gems: 2 }],
     profileName: "Avero", profileBio: "A friendly bot", profileTheme: "violet"
   }, "Test Server");
-  const content = panel.components[0].toJSON().components
-    .filter((part) => part.type === 10 || part.type === 9)
-    .map((part) => part.type === 10 ? part.content : part.components.map((entry) => entry.content ?? "").join("\\n"))
-    .join("\\n");
+  const container = panel.components[0].toJSON?.() ?? panel.components[0];
+  const collapsible = container.components.find((part) => part.type === 24);
+  assert.ok(collapsible);
+  const labels = collapsible.items.map((item) => item.label);
+  assert.deepEqual(labels, ["System & economy", "Rewards & activity", "Roles & permissions", "Creator Boost", "Server identity", "Diagnostics"]);
+  const content = collapsible.items.flatMap((item) => item.components)
+    .filter((part) => part.type === 10).map((part) => part.content).join("\\n");
   assert.match(content, /SYSTEM STATUS/);
   assert.match(content, /DAILY ECONOMY/);
   assert.match(content, /1 custom reward and vote rule configured/);
-  const componentIds = panel.components[0].toJSON().components.flatMap((part) =>
-    part.type === 1 ? part.components.map((entry) => entry.custom_id) :
-      part.type === 9 && part.accessory?.custom_id ? [part.accessory.custom_id] : []
-  );
-  assert.equal(new Set(componentIds).size, componentIds.length);
+  const ids = collapsible.items.flatMap((item) => item.components)
+    .filter((part) => part.type === 1).flatMap((row) => row.components.map((entry) => entry.custom_id));
+  assert.equal(ids.length, 15);
+  assert.equal(new Set(ids).size, ids.length);
 });
 
 
