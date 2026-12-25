@@ -17,13 +17,6 @@ function reputationLimitMessage(result) {
 }
 const repId = (action, targetId = "") => ["avero-rep", action, targetId].filter(Boolean).join("|");
 const repEmoji = (purpose, fallback) => getServerEmoji(purpose, fallback);
-const repButtonEmoji = (purpose, fallback) => {
-  const value = repEmoji(purpose, fallback);
-  const match = value.match(/^<a?:([a-zA-Z0-9_]+):(\d+)>$/);
-  return match
-    ? { id: match[2], name: match[1], animated: value.startsWith("<a:") }
-    : { name: value };
-};
 
 function profilePayload(target, summary, note = "") {
   const net = Number(summary.net ?? 0);
@@ -80,44 +73,11 @@ function reputationConfirmation(giver, target, value, reason = null) {
       eyebrow: "AVERO / REPUTATION",
       description: (positive ? "A positive point was awarded to " : "A negative point was recorded for ") +
         "<@" + target.id + ">." +
-        (reason ? "\nReason · " + reason : "") +
-        "\nGiven by <@" + giver.id + ">.",
+        (reason ? "\\nReason · " + reason : "") +
+        "\\nGiven by <@" + giver.id + ">.",
       footer: "SERVER-SCOPED · DAILY VOTE LIMITS APPLY"
     })),
     allowedMentions: { parse: [] }
-  };
-}
-
-async function resolveUser(interaction, userId) {
-  if (userId === interaction.user.id) return interaction.user;
-  return interaction.guild.members.fetch(userId).then((member) => member.user);
-}
-
-async function getTargetUser(interaction, optionName = "member") {
-  const selected = interaction.options.getUser(optionName);
-  const rawId = interaction.options.getString("user_id")?.trim();
-  if (selected && rawId) throw new TypeError("Choose either a member or a user ID, not both.");
-  const id = selected?.id ?? rawId;
-  if (!id) return interaction.user;
-  if (!/^[0-9]{15,22}$/.test(id)) throw new TypeError("Enter a valid Discord user ID (15–22 digits).");
-  const user = await interaction.client.users.fetch(id).catch(() => null);
-  if (!user) throw new RangeError("I couldn’t find a Discord account with that ID.");
-  return user;
-}
-
-function reputationConfirmation(giver, target, value, reason = null) {
-  const positive = value > 0;
-  return { embeds: [new EmbedBuilder().setColor(positive ? 0x38b779 : 0xc65c67)
-    .setAuthor({ name: "AVERO  /  REPUTATION UPDATE" })
-    .setTitle(positive ? "Positive reputation awarded" : "Negative reputation recorded")
-    .setDescription((positive ? "A positive reputation point has been awarded to " : "A negative reputation point has been recorded for ") + target + ".")
-    .addFields(
-      { name: "Given by", value: giver.toString(), inline: true },
-      { name: "Recipient", value: target.toString(), inline: true },
-      ...(reason ? [{ name: "Reason", value: reason }] : [])
-    )
-    .setFooter({ text: "Avero Reputation • Daily vote limits apply" })],
-    allowedMentions: { users: [target.id] }
   };
 }
 
