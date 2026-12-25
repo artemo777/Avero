@@ -436,7 +436,15 @@ client.on(Events.InteractionCreate, async (interaction) => {
       await handleReputationModal(interaction, getPrismaClient());
     } catch (error) {
       console.error("Reputation modal failed:", error);
-      const payload = { content: error instanceof RangeError || error instanceof TypeError ? error.message : "Avero couldn't save that reputation vote.", flags: MessageFlags.Ephemeral };
+      const payload = {
+        ...gamePayload(createGamePanel({
+          title: "Reputation unavailable",
+          eyebrow: "AVERO / REPUTATION",
+          description: error instanceof RangeError || error instanceof TypeError ? error.message : "Avero couldn't save that reputation vote.",
+          footer: "SERVER-SCOPED"
+        })),
+        allowedMentions: { parse: [] }
+      };
       if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
       else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
@@ -540,7 +548,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       : interaction.commandName === "profile-edit"
         ? await acknowledgeProfileCommand(interaction, MessageFlags.Ephemeral)
         : interaction.commandName === "rep"
-          ? await acknowledgeProfileCommand(interaction, interaction.options.getSubcommand() === "give" ? MessageFlags.Ephemeral : undefined)
+          ? await acknowledgeProfileCommand(interaction, interaction.options.getSubcommand() === "give" ? MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 : MessageFlags.IsComponentsV2)
           : interaction.commandName === "work"
             ? await acknowledgeProfileCommand(interaction)
             : interaction;
@@ -551,12 +559,13 @@ client.on(Events.InteractionCreate, async (interaction) => {
     const settings = await getGuildSettings(prisma, interaction.guildId);
     if (!isAveroCommandAllowed(settings, interaction.member, interaction.commandName, interaction.guild?.ownerId, interaction.memberPermissions)) {
       const denied = { content: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config.", flags: MessageFlags.Ephemeral };
-      if (interaction.commandName === "pet" || interaction.commandName === "profile") {
-        const isPet = interaction.commandName === "pet";
+      if (["pet", "profile", "rep"].includes(interaction.commandName)) {
+        const screen = interaction.commandName === "pet" ? "PET CLUB" : interaction.commandName === "rep" ? "REPUTATION" : "PROFILE";
         await commandInteraction.editReply(gamePayload(createGamePanel({
           title: "Command unavailable",
-          eyebrow: isPet ? "AVERO / PET CLUB" : "AVERO / PROFILE",
-          description: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config."
+          eyebrow: "AVERO / " + screen,
+          description: "You do not have permission to use this Avero command. Ask a server administrator to review Roles & Permissions in /config.",
+          footer: "SERVER-SCOPED"
         })));
       } else if (commandInteraction.deferred || commandInteraction.replied) await commandInteraction.editReply(denied);
       else await commandInteraction.reply(denied);
@@ -603,6 +612,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     const v2DeferredCommand = new Map([
       ["pet", ["Pet feature unavailable", "AVERO / PET CLUB"]],
       ["profile", ["Profile unavailable", "AVERO / PROFILE"]],
+      ["rep", ["Reputation unavailable", "AVERO / REPUTATION"]],
       ["config", ["Settings unavailable", "AVERO / CONFIG"]],
       ["setup", ["Setup check unavailable", "AVERO / SETUP"]],
       ["perks", ["Role perks unavailable", "AVERO / PERKS"]],
@@ -616,7 +626,9 @@ client.on(Events.InteractionCreate, async (interaction) => {
         ? "Avero couldn't complete that pet action. Please open /pet view and try again."
         : interaction.commandName === "profile"
           ? "Avero couldn't load that profile. Please try again in a moment."
-          : "Avero couldn't complete that screen. Please try again in a moment.";
+          : interaction.commandName === "rep"
+            ? "Avero couldn't complete that reputation action. Please try again in a moment."
+            : "Avero couldn't complete that screen. Please try again in a moment.";
       await interaction.editReply(gamePayload(createGamePanel({
         title: v2DeferredCommand[0],
         eyebrow: v2DeferredCommand[1],
