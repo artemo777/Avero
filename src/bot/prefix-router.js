@@ -1,7 +1,7 @@
 import { MessageFlags } from "discord.js";
 import { getPrismaClient } from "../db/client.js";
 import { getGuildSettings } from "../db/guild-settings-repository.js";
-import { answerAveroQuestion } from "./ai.js";
+import { answerAveroQuestion, generateAveroImage } from "./ai.js";
 import { isAveroCommandAllowed } from "./command-permissions.js";
 
 export const PREFIX_COMMAND_ALIASES = Object.freeze({
@@ -213,11 +213,42 @@ function prefixInteraction(message, options) {
   return interaction;
 }
 
+export function parseAveroImageRequest(input) {
+  const match = String(input ?? "").trim().match(/^(?:generate|create|make)\s+(?:me\s+)?(?:an?\s+)?(?:picture|image|photo|illustration|drawing)\s+(?:of\s+)?([\s\S]+)$/i);
+  return match?.[1]?.trim().slice(0, 800) || null;
+}
+
 export async function handleAveroPrefixMessage(message, commands) {
   if (!message.guildId || message.author.bot || message.webhookId) return false;
   const content = String(message.content ?? "").trim();
   const match = content.match(/^avero(?:\s+([\s\S]*))?$/i);
   if (!match) return false;
+
+  const imagePrompt = parseAveroImageRequest(match[1] ?? "");
+  if (imagePrompt) {
+    let typingTimer;
+    try {
+      await message.channel.sendTyping().catch(() => {});
+      typingTimer = setInterval(() => { message.channel.sendTyping().catch(() => {}); }, 8000);
+      typingTimer.unref?.();
+      const generated = await generateAveroImage({ prompt: imagePrompt, userId: message.author.id });
+      if (!generated.ok) {
+        await message.reply({ content: generated.message, allowedMentions: { parse: [], repliedUser: false } });
+      } else {
+        await message.reply({
+          content: "🎨 Here is the picture you asked for.",
+          files: [{ attachment: generated.buffer, name: generated.filename }],
+          allowedMentions: { parse: [], repliedUser: false }
+        });
+      }
+    } catch (error) {
+      console.error("Avero image generation handler failed:", error?.message ?? error);
+      await message.reply({ content: "I could not generate that image right now. Please try again shortly.", allowedMentions: { parse: [], repliedUser: false } }).catch(() => {});
+    } finally {
+      if (typingTimer) clearInterval(typingTimer);
+    }
+    return true;
+  }
 
   const input = tokenizePrefixArguments(match[1] ?? "");
   const commandName = input.shift()?.toLowerCase();
