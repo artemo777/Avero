@@ -492,19 +492,25 @@ export function buildConfigPanel(settings, guildName) {
   const profileBio = settings.profileBio || "No bio set.";
   const roleBonusCount = Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules.length : 0;
   const rolePermissionCount = Array.isArray(settings.commandRolePermissions) ? settings.commandRolePermissions.length : 0;
-  const makeRow = (buttons) => ({
-    type: 1,
-    components: buttons.map(({ customId, label, style = ButtonStyle.Secondary }) => ({
-      type: 2, style, custom_id: customId, label
-    }))
-  });
+  const makeRows = (buttons) => {
+    const rows = [];
+    for (let index = 0; index < buttons.length; index += 5) {
+      rows.push({
+        type: 1,
+        components: buttons.slice(index, index + 5).map(({ customId, label, style = ButtonStyle.Secondary }) => ({
+          type: 2, style, custom_id: customId, label
+        }))
+      });
+    }
+    return rows;
+  };
   const collapsibles = [
     {
       label: "System & economy",
       description: (settings.gamesEnabled ? "Games on" : "Games paused") + " · " + (settings.currencyEnabled ? "Currency on" : "Currency paused"),
       components: [
         { type: 10, content: "**SYSTEM STATUS**\nGames · " + (settings.gamesEnabled ? "On" : "Paused") + "  /  Currency · " + (settings.currencyEnabled ? "On" : "Paused") + "\n**DAILY ECONOMY**\nDaily reward · " + settings.dailyReward.toLocaleString("en-US") + " coins\nWork range · " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US") + " coins" },
-        makeRow([
+        ...makeRows([
           { customId: "avero-config|toggle-games", label: settings.gamesEnabled ? "Pause games" : "Enable games" },
           { customId: "avero-config|toggle-currency", label: settings.currencyEnabled ? "Pause currency" : "Enable currency" },
           { customId: "avero-config|games", label: "Edit rewards" }
@@ -516,7 +522,7 @@ export function buildConfigPanel(settings, guildName) {
       description: roleBonusCount + " custom reward rule(s)",
       components: [
         { type: 10, content: "**REWARDS & ACTIVITY**\n" + roleBonusCount + " custom reward and vote rule" + (roleBonusCount === 1 ? "" : "s") + " configured · Live activity boards · Reaction perks." },
-        makeRow([
+        ...makeRows([
           { customId: "avero-config|role-bonuses", label: "Role bonuses" },
           { customId: "avero-config|live-boards", label: "Live boards" },
           { customId: "avero-config|reaction-perks", label: "Reaction perks" }
@@ -528,7 +534,7 @@ export function buildConfigPanel(settings, guildName) {
       description: rolePermissionCount + " access rule(s)",
       components: [
         { type: 10, content: "**COMMAND ACCESS**\n" + rolePermissionCount + " role access rule(s). Choose which Avero commands each server role can use." },
-        makeRow([{ customId: "avero-config|permissions-open", label: "Manage permissions" }])
+        ...makeRows([{ customId: "avero-config|permissions-open", label: "Manage permissions" }])
       ]
     },
     {
@@ -536,7 +542,7 @@ export function buildConfigPanel(settings, guildName) {
       description: (settings.creatorBoostSettings?.enabled === false ? "Paused" : "Enabled") + " · " + (settings.creatorBoostSettings?.reviewerRoleIds?.length ?? 0) + " reviewer role(s)",
       components: [
         { type: 10, content: "**CREATOR BOOST**\n" + (settings.creatorBoostSettings?.enabled === false ? "Paused" : "Enabled") + " · " + (settings.creatorBoostSettings?.reviewerRoleIds?.length ?? 0) + " reviewer role(s)." },
-        makeRow([{ customId: "avero-config|creator-boost", label: "Creator Boost settings" }])
+        ...makeRows([{ customId: "avero-config|creator-boost", label: "Creator Boost settings" }])
       ]
     },
     {
@@ -544,7 +550,7 @@ export function buildConfigPanel(settings, guildName) {
       description: profileName + " · " + themeLabel,
       components: [
         { type: 10, content: "**SERVER IDENTITY**\nName · " + profileName + "\nTheme · " + themeLabel + "\nBio · " + profileBio },
-        makeRow([{ customId: "avero-config|profile", label: "Edit identity" }, ...GUILD_PROFILE_THEMES.map((name) => ({
+        ...makeRows([{ customId: "avero-config|profile", label: "Edit identity" }, ...GUILD_PROFILE_THEMES.map((name) => ({
           customId: "avero-config|theme|" + name,
           label: (settings.profileTheme === name ? "✓ " : "") + THEME_LABELS[name]
         }))])
@@ -555,7 +561,7 @@ export function buildConfigPanel(settings, guildName) {
       description: "Health & setup checks",
       components: [
         { type: 10, content: "Review Avero's operational snapshot and setup diagnostics for this server." },
-        makeRow([{ customId: "avero-config|diagnostics", label: "Open diagnostics" }])
+        ...makeRows([{ customId: "avero-config|diagnostics", label: "Open diagnostics" }])
       ]
     }
   ].map((item) => ({ ...item, expanded: false }));
