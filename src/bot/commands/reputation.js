@@ -242,7 +242,7 @@ export async function handleReputationPrefix(message, prisma) {
       (value > 0 ? repEmoji("reputation-positive", "👍") + " Positive reputation was awarded to " : repEmoji("reputation-negative", "👎") + " Negative reputation was recorded for ") +
       "<@" + member.id + ">." + (value < 0 ? "\nReason · " + reason : "") +
       "\nGiven by <@" + message.author.id + ">."
-    ));;
+    ));
   } catch (error) {
     const content = error instanceof RangeError || error instanceof TypeError
       ? error.message
