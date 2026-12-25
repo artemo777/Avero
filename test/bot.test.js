@@ -791,6 +791,7 @@ test("config dashboard keeps every compact control inside its matching collapsib
     .filter((component) => component.type === 1)
     .flatMap((row) => row.components);
   assert.equal(controls.length, 15);
+  assert.ok(collapsible.items.flatMap((item) => item.components).filter((component) => component.type === 1).every((row) => row.components.length <= 5));
   assert.equal(new Set(controls.map((button) => button.custom_id)).size, 15);
   assert.ok(controls.every((button) => button.style === 2));
   assert.ok(controls.some((button) => button.custom_id === "avero-config|creator-boost"));
