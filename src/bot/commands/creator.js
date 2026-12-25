@@ -24,7 +24,7 @@ export function normalizeCreatorProfileUrl(value) {
   // (notably U+2060 WORD JOINER) to pasted URLs. Remove literal and encoded
   // forms before parsing so the stored and displayed link remains usable.
   const cleaned = value.trim()
-    .replace(/\\p{Cf}/gu, "")
+    .replace(/\p{Cf}/gu, "")
     .replace(/%(?:E2%80%8B|E2%80%8C|E2%80%8D|E2%81%A0|EF%BB%BF)/gi, "");
   if (!cleaned || cleaned.length > 500) return null;
   let url;
