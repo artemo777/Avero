@@ -207,7 +207,7 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
     sections: [
       creatorMetric("Applicant", userMention(interaction.user.id)),
       creatorMetric("Platform", platform === "youtube" ? "YouTube" : "TikTok"),
-      creatorMetric("Profile", maskedLink("Open profile", profileUrl)),
+      creatorMetric("Profile", maskedLink("Open profile", normalizeCreatorProfileUrl(profileUrl) ?? profileUrl)),
       "**Content**\n" + escapeMarkdown(about),
       "**Application ID** · `" + saved.application.id + "`"
     ],
@@ -430,7 +430,7 @@ export const creatorCommand = Object.freeze({
         creatorMetric("Status", creatorStatusLabel(application.status)),
         creatorMetric("Submitted", discordTimestamp(application.createdAt, "R")),
         creatorMetric("Platform", application.platform === "youtube" ? "YouTube" : "TikTok"),
-        creatorMetric("Profile", maskedLink("Open your profile", application.profileUrl))
+        creatorMetric("Profile", maskedLink("Open your profile", normalizeCreatorProfileUrl(application.profileUrl) ?? application.profileUrl))
       ];
       if (application.reviewedAt) sections.push(creatorMetric("Last update", discordTimestamp(application.reviewedAt, "R")));
       if (application.status === "rejected" && application.reviewReason && application.reviewReason !== "Withdrawn by applicant") sections.push("**Staff feedback**\n" + escapeMarkdown(application.reviewReason).slice(0, 700));
