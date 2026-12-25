@@ -84,7 +84,7 @@ test("reputation slash give acknowledges privately before fetching the target", 
   });
   await reputationCommand.execute(interaction, { prisma: fakePrisma() });
   assert.equal(calls[0][0], "deferReply");
-  assert.equal(calls[0][1].flags, MessageFlags.Ephemeral);
+  assert.equal(calls[0][1].flags, MessageFlags.Ephemeral | MessageFlags.IsComponentsV2);
   assert.equal(replies.length, 1);
   assert.ok((replies[0].flags & MessageFlags.IsComponentsV2) !== 0);
   assert.equal(replies[0].embeds, undefined);
@@ -98,7 +98,8 @@ test("reputation slash give reports a missing server member by editing the defer
   const { interaction, replies, calls } = interactionFor({ memberExists: false });
   await reputationCommand.execute(interaction, { prisma: fakePrisma() });
   assert.equal(replies.length, 1);
-  assert.equal(replies[0].content, "That account is not a member of this server.");
+  const text = replies[0].components[0].toJSON().components.filter((part) => part.type === 10).map((part) => part.content).join("\\n");
+  assert.match(text, /not a member of this server/);
   assert.equal(calls.some(([name]) => name === "reply"), false);
 });
 
@@ -106,7 +107,8 @@ test("reputation slash give reports invalid user IDs without editing a nonexiste
   const { interaction, replies, calls } = interactionFor({ userIdOption: "not-a-discord-id" });
   await reputationCommand.execute(interaction, { prisma: fakePrisma() });
   assert.equal(replies.length, 1);
-  assert.match(replies[0].content, /valid Discord user ID/);
+  const text = replies[0].components[0].toJSON().components.filter((part) => part.type === 10).map((part) => part.content).join("\\n");
+  assert.match(text, /valid Discord user ID/);
   assert.equal(calls.some(([name]) => name === "reply"), false);
 });
 
