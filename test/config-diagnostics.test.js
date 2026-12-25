@@ -22,7 +22,7 @@ test("config dashboard summarizes role bonuses and separates understandable sett
   const collapsible = container.components.find((part) => part.type === 24);
   assert.ok(collapsible);
   const labels = collapsible.items.map((item) => item.label);
-  assert.deepEqual(labels, ["System & economy", "Rewards & activity", "Roles & permissions", "Creator Boost", "Server identity", "Diagnostics"]);
+  assert.deepEqual(labels, ["System & economy", "Rewards & activity", "Roles & permissions", "Creator Boost", "Server identity", "Avero intro message", "Diagnostics"]);
   const content = collapsible.items.flatMap((item) => item.components)
     .filter((part) => part.type === 10).map((part) => part.content).join("\\n");
   assert.match(content, /SYSTEM STATUS/);
@@ -30,7 +30,7 @@ test("config dashboard summarizes role bonuses and separates understandable sett
   assert.match(content, /1 custom reward and vote rule configured/);
   const ids = collapsible.items.flatMap((item) => item.components)
     .filter((part) => part.type === 1).flatMap((row) => row.components.map((entry) => entry.custom_id));
-  assert.equal(ids.length, 15);
+  assert.equal(ids.length, 16);
   assert.equal(new Set(ids).size, ids.length);
 });
 
