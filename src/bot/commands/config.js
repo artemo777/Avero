@@ -4,6 +4,7 @@ import {
   StringSelectMenuOptionBuilder, TextInputBuilder, TextInputStyle
 } from "discord.js";
 import { THEME } from "../../../averoui/theme.js";
+import { createCollapsible } from "../../../averoui/new-components.js";
 import { getServerEmoji, getFlaticonEmoji } from "../../../averoui/server-emojis.js";
 import { createGamePanel, gamePayload } from "../game-ui.js";
 import { getGuildSettings, updateGuildSettings, GUILD_PROFILE_THEMES } from "../../db/guild-settings-repository.js";
@@ -489,40 +490,84 @@ export function buildConfigPanel(settings, guildName) {
   const themeLabel = THEME_LABELS[settings.profileTheme] || "Mono";
   const profileName = settings.profileName || "Avero";
   const profileBio = settings.profileBio || "No bio set.";
-  const themeButtons = GUILD_PROFILE_THEMES.map((name) => ({
-    customId: "avero-config|theme|" + name,
-    label: (settings.profileTheme === name ? "✓ " : "") + THEME_LABELS[name],
-    style: ButtonStyle.Secondary
-  }));
   const roleBonusCount = Array.isArray(settings.roleBonusRules) ? settings.roleBonusRules.length : 0;
-  return gamePayload(createGamePanel({
+  const rolePermissionCount = Array.isArray(settings.commandRolePermissions) ? settings.commandRolePermissions.length : 0;
+  const makeRow = (buttons) => ({
+    type: 1,
+    components: buttons.map(({ customId, label, style = ButtonStyle.Secondary }) => ({
+      type: 2, style, custom_id: customId, label
+    }))
+  });
+  const collapsibles = [
+    {
+      label: "System & economy",
+      description: (settings.gamesEnabled ? "Games on" : "Games paused") + " · " + (settings.currencyEnabled ? "Currency on" : "Currency paused"),
+      components: [
+        { type: 10, content: "**SYSTEM STATUS**\nGames · " + (settings.gamesEnabled ? "On" : "Paused") + "  /  Currency · " + (settings.currencyEnabled ? "On" : "Paused") + "\nDaily reward · " + settings.dailyReward.toLocaleString("en-US") + " coins\nWork range · " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US") + " coins" },
+        makeRow([
+          { customId: "avero-config|toggle-games", label: settings.gamesEnabled ? "Pause games" : "Enable games" },
+          { customId: "avero-config|toggle-currency", label: settings.currencyEnabled ? "Pause currency" : "Enable currency" },
+          { customId: "avero-config|games", label: "Edit rewards" }
+        ])
+      ]
+    },
+    {
+      label: "Rewards & activity",
+      description: roleBonusCount + " custom reward rule(s)",
+      components: [
+        { type: 10, content: "**REWARDS & ACTIVITY**\n" + roleBonusCount + " role or user reward rule(s) · Reputation vote limits · Live activity boards · Reaction perks." },
+        makeRow([
+          { customId: "avero-config|role-bonuses", label: "Role bonuses" },
+          { customId: "avero-config|live-boards", label: "Live boards" },
+          { customId: "avero-config|reaction-perks", label: "Reaction perks" }
+        ])
+      ]
+    },
+    {
+      label: "Roles & permissions",
+      description: rolePermissionCount + " access rule(s)",
+      components: [
+        { type: 10, content: "**COMMAND ACCESS**\n" + rolePermissionCount + " role access rule(s). Choose which Avero commands each server role can use." },
+        makeRow([{ customId: "avero-config|permissions-open", label: "Manage permissions" }])
+      ]
+    },
+    {
+      label: "Creator Boost",
+      description: (settings.creatorBoostSettings?.enabled === false ? "Paused" : "Enabled") + " · " + (settings.creatorBoostSettings?.reviewerRoleIds?.length ?? 0) + " reviewer role(s)",
+      components: [
+        { type: 10, content: "**CREATOR BOOST**\n" + (settings.creatorBoostSettings?.enabled === false ? "Paused" : "Enabled") + " · " + (settings.creatorBoostSettings?.reviewerRoleIds?.length ?? 0) + " reviewer role(s)." },
+        makeRow([{ customId: "avero-config|creator-boost", label: "Creator Boost settings" }])
+      ]
+    },
+    {
+      label: "Server identity",
+      description: profileName + " · " + themeLabel,
+      components: [
+        { type: 10, content: "**SERVER IDENTITY**\nName · " + profileName + "\nTheme · " + themeLabel + "\nBio · " + profileBio },
+        makeRow([{ customId: "avero-config|profile", label: "Edit identity" }, ...GUILD_PROFILE_THEMES.map((name) => ({
+          customId: "avero-config|theme|" + name,
+          label: (settings.profileTheme === name ? "✓ " : "") + THEME_LABELS[name]
+        }))])
+      ]
+    },
+    {
+      label: "Diagnostics",
+      description: "Health & setup checks",
+      components: [
+        { type: 10, content: "Review Avero's operational snapshot and setup diagnostics for this server." },
+        makeRow([{ customId: "avero-config|diagnostics", label: "Open diagnostics" }])
+      ]
+    }
+  ].map((item) => ({ ...item, expanded: false }));
+  const panel = createGamePanel({
     title: getServerEmoji("admin", "⚙️") + " Avero control center",
     eyebrow: "SERVER SETTINGS",
-    description: "**" + guildName + "**\nManage Avero with clear sections. Every setting here applies only to this server.",
-    sections: [
-      "**SYSTEM STATUS**\nGames: " + (settings.gamesEnabled ? "On" : "Paused") + " · Currency: " + (settings.currencyEnabled ? "On" : "Paused"),
-      "**DAILY ECONOMY**\nDaily base: " + settings.dailyReward.toLocaleString("en-US") + " coins · Work range: " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US") + " coins",
-      "**ROLE REWARD BONUSES & VOTE LIMITS**\n" + roleBonusCount + " custom reward and vote rule" + (roleBonusCount === 1 ? "" : "s") + " configured. Set daily rewards and higher reputation limits for roles or individual users.",
-      "**ROLES & PERMISSIONS**\n" + (Array.isArray(settings.commandRolePermissions) ? settings.commandRolePermissions.length : 0) + " role access rule(s). Choose which Avero commands each server role can use.",
-      "**CREATOR BOOST**\n" + (settings.creatorBoostSettings?.enabled === false ? "Paused" : "Enabled") + " · " + (settings.creatorBoostSettings?.reviewerRoleIds?.length ?? 0) + " reviewer role(s)",
-      "**SERVER IDENTITY & APPEARANCE**\nName: " + profileName + " · Theme: **" + themeLabel + "**\n" + profileBio
-    ],
-    buttons: [
-      { customId: "avero-config|toggle-games", label: settings.gamesEnabled ? "Pause games" : "Enable games" },
-      { customId: "avero-config|toggle-currency", label: settings.currencyEnabled ? "Pause currency" : "Enable currency" },
-      { customId: "avero-config|games", label: "Edit reward amounts" },
-      { customId: "avero-config|role-bonuses", label: "Configure role bonuses" },
-      { customId: "avero-config|live-boards", label: "Live leaderboards" },
-      { customId: "avero-config|reaction-perks", label: "Reaction perks" },
-      ...themeButtons,
-      { customId: "avero-config|permissions-open", label: "Roles & permissions", style: ButtonStyle.Secondary },
-      { customId: "avero-config|creator-boost", label: "Creator Boost settings", style: ButtonStyle.Secondary },
-      { customId: "avero-config|profile", label: "Edit server identity" },
-      { customId: "avero-config|diagnostics", label: "Diagnostics" }
-    ],
-    footer: "ADMIN OR ASSIGNED /CONFIG STAFF • SAFE, SERVER-SCOPED CONTROLS",
+    description: "**" + guildName + "** · Server-scoped settings. Expand a section to manage it.",
+    footer: "ADMIN OR ASSIGNED /CONFIG STAFF • SERVER-SCOPED",
     separators: true
-  }));
+  }).toJSON();
+  panel.components.push(createCollapsible({ items: collapsibles }));
+  return gamePayload(panel);
 }
 async function loadUploadedAvatar(attachment) {
   if (!attachment) return null;
