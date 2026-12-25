@@ -503,7 +503,7 @@ export function buildConfigPanel(settings, guildName) {
       label: "System & economy",
       description: (settings.gamesEnabled ? "Games on" : "Games paused") + " · " + (settings.currencyEnabled ? "Currency on" : "Currency paused"),
       components: [
-        { type: 10, content: "**SYSTEM STATUS**\nGames · " + (settings.gamesEnabled ? "On" : "Paused") + "  /  Currency · " + (settings.currencyEnabled ? "On" : "Paused") + "\nDaily reward · " + settings.dailyReward.toLocaleString("en-US") + " coins\nWork range · " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US") + " coins" },
+        { type: 10, content: "**SYSTEM STATUS**\nGames · " + (settings.gamesEnabled ? "On" : "Paused") + "  /  Currency · " + (settings.currencyEnabled ? "On" : "Paused") + "\n**DAILY ECONOMY**\nDaily reward · " + settings.dailyReward.toLocaleString("en-US") + " coins\nWork range · " + settings.workMinReward.toLocaleString("en-US") + "–" + settings.workMaxReward.toLocaleString("en-US") + " coins" },
         makeRow([
           { customId: "avero-config|toggle-games", label: settings.gamesEnabled ? "Pause games" : "Enable games" },
           { customId: "avero-config|toggle-currency", label: settings.currencyEnabled ? "Pause currency" : "Enable currency" },
@@ -515,7 +515,7 @@ export function buildConfigPanel(settings, guildName) {
       label: "Rewards & activity",
       description: roleBonusCount + " custom reward rule(s)",
       components: [
-        { type: 10, content: "**REWARDS & ACTIVITY**\n" + roleBonusCount + " role or user reward rule(s) · Reputation vote limits · Live activity boards · Reaction perks." },
+        { type: 10, content: "**REWARDS & ACTIVITY**\n" + roleBonusCount + " custom reward and vote rule" + (roleBonusCount === 1 ? "" : "s") + " configured · Live activity boards · Reaction perks." },
         makeRow([
           { customId: "avero-config|role-bonuses", label: "Role bonuses" },
           { customId: "avero-config|live-boards", label: "Live boards" },
@@ -563,10 +563,11 @@ export function buildConfigPanel(settings, guildName) {
     title: getServerEmoji("admin", "⚙️") + " Avero control center",
     eyebrow: "SERVER SETTINGS",
     description: "**" + guildName + "** · Server-scoped settings. Expand a section to manage it.",
-    footer: "ADMIN OR ASSIGNED /CONFIG STAFF • SERVER-SCOPED",
-    separators: true
+    footer: "",
+    separators: false
   }).toJSON();
   panel.components.push(createCollapsible({ items: collapsibles }));
+  panel.components.push({ type: 10, content: "-# ADMIN OR ASSIGNED /CONFIG STAFF • SERVER-SCOPED" });
   return gamePayload(panel);
 }
 async function loadUploadedAvatar(attachment) {
