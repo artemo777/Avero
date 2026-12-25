@@ -291,7 +291,7 @@ export async function handleCreatorRejectionModal(interaction, prisma) {
     decision: "rejected",
     reason
   });
-  if (result.status !== "decided") {
+  if (result.status !== "updated") {
     await interaction.editReply({ content: result.status === "already_decided"
       ? "This application has already been reviewed."
       : "This application could not be found. Refresh the staff review panel." });
