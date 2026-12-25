@@ -90,7 +90,7 @@ test("reputation slash give acknowledges privately before fetching the target", 
   assert.equal(replies[0].embeds, undefined);
   assert.deepEqual(replies[0].allowedMentions, { parse: [] });
   const panel = replies[0].components[0].toJSON();
-  const text = panel.components.filter((part) => part.type === 10).map((part) => part.content).join("\\n");
+  const text = panel.components.filter((part) => part.type === 10).map((part) => part.content).join("\n");
   assert.match(text, /<@22222222222222222>/);
 });
 
@@ -136,7 +136,7 @@ test("negative reputation modal acknowledges before member and database work", a
   assert.ok((calls[1][1].flags & MessageFlags.IsComponentsV2) !== 0);
   assert.deepEqual(calls[1][1].allowedMentions, { parse: [] });
   const panel = calls[1][1].components[0].toJSON();
-  const text = panel.components.filter((part) => part.type === 10).map((part) => part.content).join("\\n");
+  const text = panel.components.filter((part) => part.type === 10).map((part) => part.content).join("\n");
   assert.match(text, /Reputation recorded/);
   assert.match(text, /<@22222222222222222>/);
 });
