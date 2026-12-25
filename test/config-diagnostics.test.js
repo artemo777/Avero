@@ -18,7 +18,7 @@ test("config dashboard summarizes role bonuses and separates understandable sett
     workMinReward: 60, workMaxReward: 120, roleBonusRules: [{ roleId: "12345678901234567", coins: 25, gems: 2 }],
     profileName: "Avero", profileBio: "A friendly bot", profileTheme: "violet"
   }, "Test Server");
-  const container = panel.components[0].toJSON();
+  const container = panel.components[0].toJSON?.() ?? panel.components[0];
   const collapsible = container.components.find((part) => part.type === 24);
   assert.ok(collapsible);
   const labels = collapsible.items.map((item) => item.label);
