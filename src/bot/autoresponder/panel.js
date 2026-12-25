@@ -321,8 +321,8 @@ function ruleFiltersPanel(rule) {
     style: ButtonStyle.Primary
   }));
   buttons.push({ customId: PREFIX + "rule-action-back|" + rule.id, label: "Back to rule", style: ButtonStyle.Secondary });
-  return panel("Channel and role filters", "**" + rule.name + "**\\nChoose one filter to edit. The current selections are shown below. Each filter has its own picker so it remains visible on mobile.",
-    [filterSummary(rule).join("\\n")], buttons);
+  return panel("Channel and role filters", "**" + rule.name + "**\nChoose one filter to edit. The current selections are shown below. Each filter has its own picker so it remains visible on mobile.",
+    [filterSummary(rule).join("\n")], buttons);
 }
 function channelFilterModal(rule, field) {
   const config = FILTER_FIELDS[field];
@@ -342,7 +342,7 @@ function ruleFilterPickerPanel(rule, field) {
       .setPlaceholder("Select up to 25 channels").setMinValues(1).setMaxValues(25))
     : new ActionRowBuilder().addComponents(new RoleSelectMenuBuilder().setCustomId(customId)
       .setPlaceholder("Select up to 25 roles").setMinValues(1).setMaxValues(25));
-  return panel(config.label, "**" + rule.name + "**\\nSelect up to 25 items. Your selection saves immediately. Use Clear filter to remove all selections.",
+  return panel(config.label, "**" + rule.name + "**\nSelect up to 25 items. Your selection saves immediately. Use Clear filter to remove all selections.",
     [config.empty + " is the current default when this filter is empty."], [
       { customId: PREFIX + "filter-clear|" + rule.id + "|" + field, label: "Clear filter", style: ButtonStyle.Danger },
       { customId: PREFIX + "filter-list|" + rule.id, label: "All filters", style: ButtonStyle.Secondary }
