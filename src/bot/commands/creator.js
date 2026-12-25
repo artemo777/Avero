@@ -18,11 +18,26 @@ const PLATFORM_HOSTS = Object.freeze({
   tiktok: new Set(["tiktok.com", "www.tiktok.com", "vm.tiktok.com", "vt.tiktok.com"])
 });
 
-export function validateCreatorUrl(value, platform) {
-  if (typeof value !== "string" || value.length > 500) return false;
+export function normalizeCreatorProfileUrl(value) {
+  if (typeof value !== "string") return null;
+  // Discord/mobile keyboards can append invisible Unicode format characters
+  // (notably U+2060 WORD JOINER) to pasted URLs. Remove literal and encoded
+  // forms before parsing so the stored and displayed link remains usable.
+  const cleaned = value.trim()
+    .replace(/\p{Cf}/gu, "")
+    .replace(/\\u(?:200b|200c|200d|2060|feff)/gi, "")
+    .replace(/%(?:E2%80%8B|E2%80%8C|E2%80%8D|E2%81%A0|EF%BB%BF)/gi, "");
+  if (!cleaned || cleaned.length > 500) return null;
   let url;
-  try { url = new URL(value); } catch { return false; }
-  if (url.protocol !== "https:" || url.username || url.password) return false;
+  try { url = new URL(cleaned); } catch { return null; }
+  if (url.protocol !== "https:" || url.username || url.password) return null;
+  return url.toString();
+}
+
+export function validateCreatorUrl(value, platform) {
+  const normalized = normalizeCreatorProfileUrl(value);
+  if (!normalized) return false;
+  const url = new URL(normalized);
   return Boolean(PLATFORM_HOSTS[platform]?.has(url.hostname.toLowerCase()));
 }
 
@@ -142,8 +157,8 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
     await interaction.reply(creatorEphemeralNotice("Platform not supported", "Choose YouTube or TikTok, then submit the form again.", THEME.colors.warning));
     return true;
   }
-  const profileUrl = interaction.fields.getTextInputValue("profile_url").trim();
-  if (!validateCreatorUrl(profileUrl, platform)) {
+  const profileUrl = normalizeCreatorProfileUrl(interaction.fields.getTextInputValue("profile_url"));
+  if (!profileUrl || !validateCreatorUrl(profileUrl, platform)) {
     await interaction.reply(creatorEphemeralNotice("Profile link not accepted", "Use a public HTTPS YouTube or TikTok profile link that matches your selected platform.", THEME.colors.warning));
     return true;
   }
@@ -193,7 +208,7 @@ export async function handleCreatorApplicationModal(interaction, prisma) {
     sections: [
       creatorMetric("Applicant", userMention(interaction.user.id)),
       creatorMetric("Platform", platform === "youtube" ? "YouTube" : "TikTok"),
-      creatorMetric("Profile", maskedLink("Open profile", profileUrl)),
+      creatorMetric("Profile", maskedLink("Open profile", normalizeCreatorProfileUrl(profileUrl) ?? profileUrl)),
       "**Content**\n" + escapeMarkdown(about),
       "**Application ID** · `" + saved.application.id + "`"
     ],
@@ -232,6 +247,99 @@ export function canReviewCreatorApplication(member, reviewerRoleIds = [], member
   return configuredRoles.length ? hasReviewerRole || isServerManager : isServerManager;
 }
 
+export function showCreatorRejectionModal(interaction, applicationId) {
+  const reason = new TextInputBuilder()
+    .setCustomId("reason")
+    .setStyle(TextInputStyle.Paragraph)
+    .setRequired(true)
+    .setMinLength(3)
+    .setMaxLength(500)
+    .setPlaceholder("Explain why this application was not approved.");
+  const modal = new ModalBuilder()
+    .setCustomId("avero-creator-reject|" + applicationId)
+    .setTitle("Reject creator application")
+    .addLabelComponents(
+      new LabelBuilder()
+        .setLabel("Reason for rejection")
+        .setDescription("Required · This feedback will be sent privately to the applicant.")
+        .setTextInputComponent(reason)
+    );
+  return interaction.showModal(modal);
+}
+
+export async function handleCreatorRejectionModal(interaction, prisma) {
+  const [, applicationId] = interaction.customId.split("|");
+  const reason = interaction.fields.getTextInputValue("reason").trim();
+  if (reason.length < 3 || reason.length > 500) {
+    await interaction.reply(creatorEphemeralNotice("Reason required", "Enter a rejection reason between 3 and 500 characters.", THEME.colors.warning));
+    return true;
+  }
+  if (!interaction.guildId) {
+    await interaction.reply(creatorEphemeralNotice("Server required", "Creator Boost reviews are only available inside a server.", THEME.colors.warning));
+    return true;
+  }
+  const settings = await getGuildSettings(prisma, interaction.guildId);
+  const reviewerRoleIds = settings.creatorBoostSettings?.reviewerRoleIds ?? [];
+  if (!canReviewCreatorApplication(interaction.member, reviewerRoleIds, interaction.memberPermissions)) {
+    await interaction.reply(creatorEphemeralNotice("Reviewer access required", "You no longer have permission to review Creator Boost applications.", THEME.colors.warning));
+    return true;
+  }
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  const result = await decideCreatorApplication(prisma, {
+    applicationId,
+    guildId: interaction.guildId,
+    reviewerId: interaction.user.id,
+    decision: "rejected",
+    reason
+  });
+  if (result.status !== "updated") {
+    await interaction.editReply({ content: result.status === "already_decided"
+      ? "This application has already been reviewed."
+      : "This application could not be found. Refresh the staff review panel." });
+    return true;
+  }
+  const application = result.application;
+  const reviewPanel = creatorPanel({
+    eyebrow: "STAFF REVIEW · COMPLETED",
+    title: "Application not approved",
+    description: "<@" + application.userId + ">’s Creator Boost application was not approved.",
+    sections: [
+      "**Application** · `" + application.id + "`",
+      "**Reviewed by** · <@" + interaction.user.id + ">",
+      "**Status** · Not approved",
+      "**Rejection reason**\n" + escapeMarkdown(reason).slice(0, 700)
+    ],
+    accentColor: THEME.colors.danger,
+    footer: "Staff review complete · review controls closed"
+  });
+  const channel = await interaction.guild.channels.fetch(application.applicationChannelId).catch(() => null);
+  const message = channel?.messages ? await channel.messages.fetch(application.applicationMessageId).catch(() => null) : null;
+  if (message) {
+    await message.edit({
+      flags: MessageFlags.IsComponentsV2,
+      components: [reviewPanel],
+      allowedMentions: { parse: [] }
+    }).catch(() => {});
+  }
+  const applicant = await interaction.client.users.fetch(application.userId).catch(() => null);
+  if (applicant) {
+    await applicant.send({
+      flags: MessageFlags.IsComponentsV2,
+      components: [creatorPanel({
+        eyebrow: "AVERO / CREATOR BOOST · APPLICATION UPDATE",
+        title: "Application update",
+        description: "Thanks for applying. Your Creator Boost application was not approved this time.",
+        sections: ["**Staff feedback**\n" + escapeMarkdown(reason).slice(0, 700)],
+        accentColor: THEME.colors.muted,
+        footer: "Avero · Creator Boost"
+      })],
+      allowedMentions: { parse: [] }
+    }).catch(() => {});
+  }
+  await interaction.editReply({ content: "Application rejected. The reason was saved and sent privately to the applicant." });
+  return true;
+}
+
 export async function handleCreatorReviewButton(interaction, prisma) {
   const [, action, applicationId] = interaction.customId.split("|");
   if (!["ask", "approve", "reject", "close"].includes(action) || !applicationId) return false;
@@ -262,6 +370,15 @@ export async function handleCreatorReviewButton(interaction, prisma) {
         flags: MessageFlags.Ephemeral
       });
     }
+    return true;
+  }
+  if (action === "reject") {
+    const application = await getCreatorApplication(prisma, applicationId, interaction.guildId);
+    if (!application || application.status !== "pending") {
+      await interaction.reply(creatorEphemeralNotice("Application unavailable", "Only pending Creator Boost applications can be rejected.", THEME.colors.warning));
+      return true;
+    }
+    await showCreatorRejectionModal(interaction, applicationId);
     return true;
   }
   if (action === "close") {
@@ -416,7 +533,7 @@ export const creatorCommand = Object.freeze({
         creatorMetric("Status", creatorStatusLabel(application.status)),
         creatorMetric("Submitted", discordTimestamp(application.createdAt, "R")),
         creatorMetric("Platform", application.platform === "youtube" ? "YouTube" : "TikTok"),
-        creatorMetric("Profile", maskedLink("Open your profile", application.profileUrl))
+        creatorMetric("Profile", maskedLink("Open your profile", normalizeCreatorProfileUrl(application.profileUrl) ?? application.profileUrl))
       ];
       if (application.reviewedAt) sections.push(creatorMetric("Last update", discordTimestamp(application.reviewedAt, "R")));
       if (application.status === "rejected" && application.reviewReason && application.reviewReason !== "Withdrawn by applicant") sections.push("**Staff feedback**\n" + escapeMarkdown(application.reviewReason).slice(0, 700));

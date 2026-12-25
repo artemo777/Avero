@@ -21,7 +21,7 @@ import { handleAveroPrefixMessage } from "./bot/prefix-router.js";
 import { isAveroCommandAllowed } from "./bot/command-permissions.js";
 import { handleReputationPrefix, handleReputationComponent, handleReputationModal } from "./bot/commands/reputation.js";
 import { handlePetComponent } from "./bot/pet-ui.js";
-import { handleCreatorApplicationModal, handleCreatorReviewButton } from "./bot/commands/creator.js";
+import { handleCreatorApplicationModal, handleCreatorRejectionModal, handleCreatorReviewButton } from "./bot/commands/creator.js";
 import { handleCreatorApplicantDM, handleCreatorStaffThreadMessage, handleCreatorConversationReplyModal, showCreatorConversationReplyModal } from "./bot/creator-conversations.js";
 import { handleCreatorMemberJoin, warmCreatorInviteCache } from "./bot/creator-invites.js";
 import { processCreatorMilestoneRewards } from "./bot/creator-rewards.js";
@@ -413,6 +413,18 @@ client.on(Events.InteractionCreate, async (interaction) => {
     } catch (error) {
       console.error("Creator Boost DM reply failed:", error);
       const payload = { content: "Avero couldn't deliver your reply. Please try again.", flags: MessageFlags.Ephemeral };
+      if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
+      else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
+      else await interaction.reply(payload).catch(() => {});
+    }
+    return;
+  }
+  if (interaction.isModalSubmit() && interaction.customId.startsWith("avero-creator-reject|")) {
+    try {
+      await handleCreatorRejectionModal(interaction, getPrismaClient());
+    } catch (error) {
+      console.error("Creator rejection form failed:", error);
+      const payload = { content: "Avero couldn't reject that Creator Boost application. Please try again.", flags: MessageFlags.Ephemeral };
       if (interaction.deferred) await interaction.editReply(payload).catch(() => {});
       else if (interaction.replied) await interaction.followUp(payload).catch(() => {});
       else await interaction.reply(payload).catch(() => {});
