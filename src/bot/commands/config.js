@@ -391,6 +391,7 @@ async function creatorBoostStaffOverview(prisma, guildId) {
   ]);
   return gamePayload(createGamePanel({
     title: "Creator Boost · staff overview", eyebrow: "AVERO / CONFIG / CREATOR BOOST",
+    description: "Review creator applications, server activity, connected accounts, and active reward milestones.",
     sections: [
       "**CREATORS** · " + approved + " approved · " + pending + " pending",
       "**ACTIVITY** · " + videos + " videos · " + invites + " attributed invites",
@@ -417,6 +418,7 @@ async function creatorBoostMilestonesPanel(prisma, guildId) {
   )] : [];
   return gamePayload(createGamePanel({
     title: "Creator Boost · milestones", eyebrow: "AVERO / CONFIG / CREATOR BOOST",
+    description: "Review active reward milestones, add or edit thresholds, and configure milestone roles for this server.",
     sections, selectMenus,
     buttons: [
       { customId: "avero-config|creator-boost-milestone-add", label: "Add / edit milestone", style: ButtonStyle.Primary },
