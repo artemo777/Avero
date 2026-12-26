@@ -28,19 +28,26 @@ function createMessage({ bot = false, webhookId = null, failFirstSend = false } 
   return { message, sent, channel };
 }
 
-function fakePrisma({ count, config = null }) {
+function fakePrisma({ count, config = null, countSequence = null }) {
   let award = null;
   let transactions = 0;
   let currentCount = count;
+  let sequenceIndex = 0;
   let retryQueries = 0;
   const prisma = {
     $transaction: async () => { transactions += 1; throw new Error("Milestone hot path must not use an interactive transaction."); },
-    memberMessageCounter: { upsert: async () => ({ count: currentCount++ }) },
+    memberMessageCounter: { upsert: async () => ({
+      count: countSequence ? countSequence[Math.min(sequenceIndex++, countSequence.length - 1)] : currentCount++
+    }) },
     autoResponseMilestone: { findUnique: async () => config },
     memberMessageMilestoneAward: {
-      createMany: async ({ data }) => {
-        if (!award) award = { id: "award-1", ...data[0], status: "pending", attempts: 0 };
-        return { count: 1 };
+      upsert: async ({ where, create, update }) => {
+        assert.deepEqual(where.guildId_userId_threshold, {
+          guildId: create.guildId, userId: create.userId, threshold: create.threshold
+        });
+        assert.deepEqual(update, {});
+        if (!award) award = { id: "award-1", ...create, status: "pending", attempts: 0 };
+        return award;
       },
       findMany: async () => { retryQueries += 1; return award?.status === "pending" ? [award] : []; },
       updateMany: async ({ data }) => {
@@ -105,6 +112,24 @@ test("creates and delivers a milestone once at the configured count", async () =
   assert.equal(state.getAward().status, "sent");
   assert.deepEqual(await handleMemberMessageMilestone(message, state.prisma), { count: 5001, delivered: 0 });
   assert.equal(sent.length, 1);
+});
+
+
+test("uses the composite-key upsert safely when the same milestone event is processed twice", async () => {
+  const { message, sent } = createMessage();
+  const state = fakePrisma({
+    count: 5000,
+    countSequence: [5000, 5000],
+    config: { enabled: true, responseContent: "You reached {milestone}!" }
+  });
+  const first = await handleMemberMessageMilestone(message, state.prisma);
+  const originalAward = state.getAward();
+  const second = await handleMemberMessageMilestone(message, state.prisma);
+  assert.deepEqual(first, { count: 5000, delivered: 1 });
+  assert.deepEqual(second, { count: 5000, delivered: 0 });
+  assert.equal(state.getAward(), originalAward);
+  assert.equal(sent.length, 1);
+  assert.equal(originalAward.status, "sent");
 });
 
 test("does not create an award between thresholds or for disabled milestones", async () => {

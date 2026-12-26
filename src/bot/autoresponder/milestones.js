@@ -103,8 +103,15 @@ export async function handleMemberMessageMilestone(message, prisma) {
       select: { enabled: true, responseContent: true }
     });
     if (config?.enabled) {
-      await prisma.memberMessageMilestoneAward.createMany({
-        data: [{
+      await prisma.memberMessageMilestoneAward.upsert({
+        where: {
+          guildId_userId_threshold: {
+            guildId: message.guildId,
+            userId: message.author.id,
+            threshold: counter.count
+          }
+        },
+        create: {
           guildId: message.guildId,
           userId: message.author.id,
           threshold: counter.count,
@@ -112,8 +119,8 @@ export async function handleMemberMessageMilestone(message, prisma) {
           channelId: message.channelId,
           responseContent: config.responseContent,
           status: "pending"
-        }],
-        skipDuplicates: true
+        },
+        update: {}
       });
     }
   }
