@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL("../" + path, import.meta.url), "utf8");
-test("dispatcher passes Discord event time and career shifts use it", () => {
- assert.match(read("src/bot.js"), /now: new Date\(interaction\.createdTimestamp\)/);
+test("dispatcher passes Discord event time and safely falls back when absent", () => {
+ assert.match(read("src/bot.js"), /now: new Date\(interaction\.createdTimestamp\s*\?\?\s*Date\.now\(\)\)/);
  assert.match(read("src/bot/commands/work.js"), /bonusCoins:[\s\S]*?now/);
 });
 test("ping reports meaningful host clock drift", () => {
