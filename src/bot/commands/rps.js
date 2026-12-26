@@ -16,7 +16,7 @@ export const rpsCommand = Object.freeze({
       choices: [{ name: "Rock", value: "rock" }, { name: "Paper", value: "paper" }, { name: "Scissors", value: "scissors" }]
     }]
   }),
-  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp) } = {}) {
+  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp ?? Date.now()) } = {}) {
     if (!interaction.guildId) {
       await interaction.reply({ content: "Games can only be played inside a server.", flags: MessageFlags.Ephemeral });
       return;
