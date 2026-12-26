@@ -87,7 +87,16 @@ export async function runJobShift(prisma, guildId, userId, { now = new Date(), c
     });
     if (updatedJob.count !== 1) {
       const latest = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
-      return { worked: false, reason: "cooldown", nextAt: latest?.lastShiftAt ? new Date(latest.lastShiftAt.getTime() + cooldownMs) : null, current: latest, job, cooldownMs };
+      if (!latest || latest.jobId === "unemployed") {
+        return { worked: false, reason: "state_changed", current: latest, job };
+      }
+      const latestNextAt = latest.lastShiftAt ? new Date(latest.lastShiftAt.getTime() + cooldownMs) : null;
+      if (latestNextAt && latestNextAt > now) {
+        return { worked: false, reason: "cooldown", nextAt: latestNextAt, current: latest, job, cooldownMs };
+      }
+      // A stale snapshot or concurrent shift won the compare-and-set. Never
+      // report an expired timestamp as a cooldown; ask the member to retry.
+      return { worked: false, reason: "state_changed", current: latest, job };
     }
     await tx.currencyAccount.updateMany({ where: memberKey, data: { balance: { increment: salary } } });
     await tx.currencyTransaction.create({ data: { ...memberKey, amount: salary, currency: "coins", type: "work_shift", createdAt: now } });

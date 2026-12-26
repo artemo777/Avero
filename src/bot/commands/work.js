@@ -68,7 +68,8 @@ export const workCommand = Object.freeze({
         ? getFlaticonEmoji("coin-hand", "🪙") + " " + bold("+" + result.salary.toLocaleString("en-US") + " coins") + " · " + result.job.name + "\nWallet: **" + result.account.balance.toLocaleString("en-US") + "**\n" + result.current.shifts + " shifts · " + "★".repeat(result.current.promotions) + "☆".repeat(3 - result.current.promotions) +
           (result.promoted ? "\n\n" + getFlaticonEmoji("rocket", "★") + " Promotion earned! Your next shift pays more." : "")
         : result.reason === "not_employed" ? "Apply for a career first with " + inlineCode("/work list") + "."
-          : "Next shift " + discordTimestamp(result.nextAt, "R") + " (" + discordTimestamp(result.nextAt, "f") + ").";
+          : result.reason === "state_changed" ? "Your work status changed while this shift was processing. Please run " + inlineCode("/work shift") + " again."
+            : "Next shift " + discordTimestamp(result.nextAt, "R") + " (" + discordTimestamp(result.nextAt, "f") + ").";
       await interaction.editReply(panel(result.worked ? "Shift complete" : "Work unavailable", description));
       const promotionAnnouncement = renderPromotionAnnouncement(result, interaction.user.id);
       if (promotionAnnouncement && interaction.channel?.isTextBased?.() && typeof interaction.channel.send === "function") {
