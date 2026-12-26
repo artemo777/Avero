@@ -24,7 +24,7 @@ export const petCommand = Object.freeze({
       { type: 1, name: "tasks", description: "Claim your daily pet-care task." }
     ]
   }),
-  async execute(interaction, { prisma, now = new Date(interaction.createdTimestamp) } = {}) {
+  async execute(interaction, { prisma, now = new Date(interaction.createdTimestamp ?? Date.now()) } = {}) {
     if (!prisma) throw new Error("Pet command requires a database client.");
     if (!interaction.guildId) {
       await interaction.reply({ content: "Avero pets are available inside a server.", flags: MessageFlags.Ephemeral });

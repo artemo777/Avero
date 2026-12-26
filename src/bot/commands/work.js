@@ -25,7 +25,7 @@ export const workCommand = Object.freeze({
       { type: 1, name: "resign", description: "Leave your current job." }
     ]
   }),
-  async execute(interaction, { prisma, now = new Date(interaction.createdTimestamp) } = {}) {
+  async execute(interaction, { prisma, now = new Date(interaction.createdTimestamp ?? Date.now()) } = {}) {
     if (!prisma) throw new Error("Work command requires a database client.");
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!interaction.guildId) {

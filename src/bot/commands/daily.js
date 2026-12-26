@@ -9,7 +9,7 @@ export const dailyCommand = Object.freeze({
     name: "daily",
     description: "Grab your daily coin drop."
   }),
-  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp) } = {}) {
+  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp ?? Date.now()) } = {}) {
     if (!prisma) throw new Error("Daily command requires a database client.");
     if (!interaction.guildId) {
       await interaction.reply({ content: "Currency can only be used inside a server.", flags: MessageFlags.Ephemeral });

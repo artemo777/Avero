@@ -20,7 +20,7 @@ export const guessCommand = Object.freeze({
       max_value: MAX_GUESS
     }]
   }),
-  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp) } = {}) {
+  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp ?? Date.now()) } = {}) {
     if (!prisma) throw new Error("Guess command requires a database client.");
     if (!interaction.guildId) {
       await interaction.reply({ content: "Guess can only be played inside a server.", flags: MessageFlags.Ephemeral });

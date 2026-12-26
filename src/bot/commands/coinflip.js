@@ -13,7 +13,7 @@ export const coinflipCommand = Object.freeze({
       choices: [{ name: "Heads", value: "heads" }, { name: "Tails", value: "tails" }]
     }]
   }),
-  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp) } = {}) {
+  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp ?? Date.now()) } = {}) {
     if (!interaction.guildId) {
       await interaction.reply({ content: "Coinflip is available inside a server.", flags: MessageFlags.Ephemeral });
       return;
