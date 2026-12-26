@@ -125,4 +125,22 @@ test("resignation cannot overwrite a career state that changed concurrently", as
   const result = await resignFromJob(prisma, "guild", "member");
   assert.equal(result.resigned, false);
   assert.equal(result.reason, "state_changed");
+  assert.equal(result.current.jobId, "barista");
+});
+
+test("a work shift retries once when its first state comparison loses a race", async () => {
+  const prisma = fakePrisma();
+  await applyForJob(prisma, "guild", "member", "barista");
+  const originalUpdateMany = prisma.memberJob.updateMany.bind(prisma.memberJob);
+  let comparisons = 0;
+  prisma.memberJob.updateMany = async (args) => {
+    comparisons++;
+    if (comparisons === 1) return { count: 0 };
+    return originalUpdateMany(args);
+  };
+  const result = await runJobShift(prisma, "guild", "member", { now: new Date("2026-12-26T18:00:00.000Z") });
+  assert.equal(result.worked, true);
+  assert.equal(comparisons, 2);
+  assert.equal(prisma.ledger.length, 1);
+  assert.equal(prisma.ledger[0].amount, 70);
 });
