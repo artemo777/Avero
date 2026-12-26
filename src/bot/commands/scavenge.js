@@ -13,7 +13,7 @@ export const scavengeCommand = Object.freeze({
       choices: SCAVENGE_ROUTES.map((route) => ({ name: route.name, value: route.id }))
     }]
   }),
-  async execute(interaction, { prisma } = {}) {
+  async execute(interaction, { prisma, now = new Date(interaction.createdTimestamp ?? Date.now()) } = {}) {
     if (!prisma) throw new Error("Scavenge command requires a database client.");
     if (!interaction.guildId) {
       await interaction.reply({ content: "Scavenge expeditions are available inside a server.", flags: MessageFlags.Ephemeral });
@@ -25,6 +25,6 @@ export const scavengeCommand = Object.freeze({
       return;
     }
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    await interaction.editReply(await runScavenge(prisma, interaction.guildId, interaction.user.id, routeId));
+    await interaction.editReply(await runScavenge(prisma, interaction.guildId, interaction.user.id, routeId, now));
   }
 });

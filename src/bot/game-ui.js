@@ -677,7 +677,7 @@ export function renderScavenge(result, userId, route, item) {
     buttons: [button(userId, "scavenge", "Run it back", route.id, ButtonStyle.Primary, uiEmoji("scavenge", "🧭")), ...navButtons(userId, true).slice(0, 4)]
   }));
 }
-export async function runScavenge(prisma, guildId, userId, routeId = null) {
+export async function runScavenge(prisma, guildId, userId, routeId = null, now = new Date()) {
   const route = routeId
     ? SCAVENGE_ROUTES.find((candidate) => candidate.id === routeId)
     : SCAVENGE_ROUTES[randomInt(SCAVENGE_ROUTES.length)];
@@ -700,7 +700,8 @@ export async function runScavenge(prisma, guildId, userId, routeId = null) {
   const result = await claimScavengeReward(prisma, guildId, userId, {
     amount,
     cooldownMs: SCAVENGE_COOLDOWN_MS,
-    itemId
+    itemId,
+    now
   });
   return renderScavenge(result, userId, route, itemId ? SHOP_ITEMS.find((candidate) => candidate.id === itemId) : null);
 }
@@ -898,7 +899,7 @@ async function runGuess(prisma, guildId, userId, guess, rewardsEnabled = true) {
   const result = won && rewardsEnabled ? await awardGameReward(prisma, guildId, userId, GUESS_REWARD, { type: "guess_reward", cooldownMs: GUESS_REWARD_COOLDOWN_MS }) : null;
   return renderGuess(guess, answer, result, userId, rewardsEnabled);
 }
-export async function runCoinflip(prisma, guildId, call, userId, rewardsEnabled = true) {
+export async function runCoinflip(prisma, guildId, call, userId, rewardsEnabled = true, now = new Date()) {
   if (call !== "heads" && call !== "tails") throw new RangeError("Choose heads or tails.");
   const result = randomInt(2) === 0 ? "heads" : "tails";
   const won = call === result;
@@ -906,19 +907,21 @@ export async function runCoinflip(prisma, guildId, call, userId, rewardsEnabled 
   const reward = won && rewardsEnabled
     ? await awardGameReward(prisma, guildId, userId, GUESS_REWARD, {
       type: "coinflip_reward",
-      cooldownMs: GUESS_REWARD_COOLDOWN_MS
+      cooldownMs: GUESS_REWARD_COOLDOWN_MS,
+      now
     })
     : null;
   return renderCoinflip(call, result, reward, userId, rewardsEnabled);
 }
-export async function runRps(prisma, guildId, playerChoice, userId, rewardsEnabled = true) {
+export async function runRps(prisma, guildId, playerChoice, userId, rewardsEnabled = true, now = new Date()) {
   const botChoice = CHOICES[randomInt(CHOICES.length)];
   const outcome = playerChoice === botChoice ? "tie" : BEATS[playerChoice] === botChoice ? "win" : "loss";
   await recordGameResult(prisma, guildId, userId, "rps", outcome);
   const reward = outcome === "win" && rewardsEnabled
     ? await awardGameReward(prisma, guildId, userId, GUESS_REWARD, {
       type: "rps_reward",
-      cooldownMs: GUESS_REWARD_COOLDOWN_MS
+      cooldownMs: GUESS_REWARD_COOLDOWN_MS,
+      now
     })
     : null;
   return renderRps(playerChoice, botChoice, userId, reward, rewardsEnabled);

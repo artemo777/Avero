@@ -25,7 +25,7 @@ export const workCommand = Object.freeze({
       { type: 1, name: "resign", description: "Leave your current job." }
     ]
   }),
-  async execute(interaction, { prisma } = {}) {
+  async execute(interaction, { prisma, now = new Date(interaction.createdTimestamp ?? Date.now()) } = {}) {
     if (!prisma) throw new Error("Work command requires a database client.");
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     if (!interaction.guildId) {
@@ -61,7 +61,8 @@ export const workCommand = Object.freeze({
       const ownedTools = new Set(purchases.map((purchase) => purchase.itemId));
       const result = await runJobShift(prisma, interaction.guildId, interaction.user.id, {
         cooldownMs: ownedTools.has("hourglass") ? 55 * 60 * 1000 : undefined,
-        bonusCoins: ownedTools.has("repair_kit") ? 5 : 0
+        bonusCoins: ownedTools.has("repair_kit") ? 5 : 0,
+        now
       });
       const description = result.worked
         ? getFlaticonEmoji("coin-hand", "🪙") + " " + bold("+" + result.salary.toLocaleString("en-US") + " coins") + " · " + result.job.name + "\nWallet: **" + result.account.balance.toLocaleString("en-US") + "**\n" + result.current.shifts + " shifts · " + "★".repeat(result.current.promotions) + "☆".repeat(3 - result.current.promotions) +

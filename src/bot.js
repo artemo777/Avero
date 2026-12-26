@@ -606,7 +606,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
     const commandStartedAt = Date.now();
-    await command.execute(commandInteraction, { prisma, settings, commands });
+    await command.execute(commandInteraction, { prisma, settings, commands, now: new Date(interaction.createdTimestamp ?? Date.now()) });
     log.info("/" + interaction.commandName, ((Date.now() - commandStartedAt) + "ms"), "guild:" + interaction.guildId);
   } catch (error) {
     if (error?.code === 10062) {

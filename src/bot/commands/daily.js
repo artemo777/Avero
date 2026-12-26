@@ -9,7 +9,7 @@ export const dailyCommand = Object.freeze({
     name: "daily",
     description: "Grab your daily coin drop."
   }),
-  async execute(interaction, { prisma, settings } = {}) {
+  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp ?? Date.now()) } = {}) {
     if (!prisma) throw new Error("Daily command requires a database client.");
     if (!interaction.guildId) {
       await interaction.reply({ content: "Currency can only be used inside a server.", flags: MessageFlags.Ephemeral });
@@ -19,7 +19,7 @@ export const dailyCommand = Object.freeze({
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     const { amount, gemBonus, perk } = getDailyRewardForMember(settings.dailyReward ?? DAILY_REWARD, settings, interaction.member);
     const result = await claimDailyReward(prisma, interaction.guildId, interaction.user.id, {
-      amount, gemBonus, cooldownMs: DAILY_COOLDOWN_MS
+      amount, gemBonus, cooldownMs: DAILY_COOLDOWN_MS, now
     });
     await interaction.editReply(renderDaily(result, interaction.user.id, { reward: amount, perk, gemBonus }));
   }

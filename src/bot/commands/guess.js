@@ -20,7 +20,7 @@ export const guessCommand = Object.freeze({
       max_value: MAX_GUESS
     }]
   }),
-  async execute(interaction, { prisma, settings } = {}) {
+  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp ?? Date.now()) } = {}) {
     if (!prisma) throw new Error("Guess command requires a database client.");
     if (!interaction.guildId) {
       await interaction.reply({ content: "Guess can only be played inside a server.", flags: MessageFlags.Ephemeral });
@@ -37,7 +37,7 @@ export const guessCommand = Object.freeze({
     await recordGuessResult(prisma, interaction.guildId, interaction.user.id, won);
     const rewardsEnabled = settings?.currencyEnabled !== false;
     const result = won && rewardsEnabled
-      ? await awardGameReward(prisma, interaction.guildId, interaction.user.id, GUESS_REWARD, { type: "guess_reward", cooldownMs: GUESS_REWARD_COOLDOWN_MS })
+      ? await awardGameReward(prisma, interaction.guildId, interaction.user.id, GUESS_REWARD, { type: "guess_reward", cooldownMs: GUESS_REWARD_COOLDOWN_MS, now })
       : null;
     await interaction.editReply(renderGuess(guess, answer, result, interaction.user.id, rewardsEnabled));
   }
