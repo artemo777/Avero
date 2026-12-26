@@ -9,14 +9,17 @@ export const pingCommand = Object.freeze({
   }),
 
   async execute(interaction) {
-    const interactionLatency = Math.max(0, Date.now() - interaction.createdTimestamp);
+    const serverNow = Date.now();
+    const clockDriftMs = serverNow - interaction.createdTimestamp;
+    const interactionLatency = Math.max(0, clockDriftMs);
     const gatewayLatency = interaction.client.ws.ping;
     const gatewayStatus = gatewayLatency >= 0 ? gatewayLatency + " ms" : "connecting";
 
     const panel = createPanel({
       title: getFlaticonEmoji("atom", getServerEmoji("brand-mark-svg", ICONS.brand)) + "  Pong",
       description: getFlaticonEmoji("shield-check", getServerEmoji("success", ICONS.success)) + "  **Online**  ·  Interaction `" + interactionLatency +
-        " ms`  ·  Gateway `" + gatewayStatus + "`",
+        " ms`  ·  Gateway `" + gatewayStatus + "`" +
+        (Math.abs(clockDriftMs) > 5000 ? "\\n⚠️ Server clock differs from Discord by `" + Math.round(clockDriftMs / 1000) + "s`. Check host time synchronization." : ""),
       accentColor: THEME.colors.success
     });
 

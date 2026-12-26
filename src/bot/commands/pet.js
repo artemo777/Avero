@@ -24,7 +24,7 @@ export const petCommand = Object.freeze({
       { type: 1, name: "tasks", description: "Claim your daily pet-care task." }
     ]
   }),
-  async execute(interaction, { prisma } = {}) {
+  async execute(interaction, { prisma, now = new Date(interaction.createdTimestamp) } = {}) {
     if (!prisma) throw new Error("Pet command requires a database client.");
     if (!interaction.guildId) {
       await interaction.reply({ content: "Avero pets are available inside a server.", flags: MessageFlags.Ephemeral });
@@ -49,16 +49,16 @@ export const petCommand = Object.freeze({
             : "You need to own that accessory first. Visit /pet shop.");
     } else if (action === "feed" || action === "play") {
       const result = action === "feed"
-        ? await feedPet(prisma, interaction.guildId, interaction.user.id)
-        : await playWithPet(prisma, interaction.guildId, interaction.user.id);
+        ? await feedPet(prisma, interaction.guildId, interaction.user.id, now)
+        : await playWithPet(prisma, interaction.guildId, interaction.user.id, now);
       const notice = result.ok
         ? (action === "feed" ? "You fed " : "You played with ") + result.pet.name + " and earned **" + result.xpGained + " XP**." + (result.levelsGained ? " Level up! Your pet is now level **" + result.pet.level + "**." : "")
         : result.reason === "no_pet" ? "Adopt a pet first with /pet adopt."
-          : result.reason === "cooldown" ? "Your pet is ready again " + Math.ceil((result.nextAt.getTime() - Date.now()) / 60_000) + " minutes from now."
+          : result.reason === "cooldown" ? "Your pet is ready again " + "<t:" + Math.floor(result.nextAt.getTime() / 1000) + ":R>."
             : "Your pet is too tired to play right now. Let it rest.";
       payload = await renderPetDashboard(prisma, interaction.guildId, interaction.user.id, notice);
     } else if (action === "tasks") {
-      const result = await claimPetTask(prisma, interaction.guildId, interaction.user.id);
+      const result = await claimPetTask(prisma, interaction.guildId, interaction.user.id, now);
       const notice = result.ok ? "Daily care task complete! You earned **" + result.reward + " coins**."
         : result.reason === "no_pet" ? "Adopt a pet first with /pet adopt."
           : result.reason === "claimed" ? "You've already claimed today's pet-care task."

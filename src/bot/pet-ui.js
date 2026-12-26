@@ -2,6 +2,7 @@ import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, Contai
 import { createGamePanel, gamePayload } from "./game-ui.js";
 import { buyPetItem, claimPetTask, equipPetItem, feedPet, getPet, getPetInventory, PET_ITEMS, playWithPet, restPet } from "../db/pet-repository.js";
 import { PET_ANIMATION_FPS, PET_ANIMATION_FRAMES, renderAnimatedPetCard } from "../../averoui/pet-art.js";
+import { discordTimestamp } from "../../averoui/index.js";
 
 function id(userId, action, arg = "") {
   return ["avero", userId, action, arg].filter(Boolean).join("|");
@@ -135,7 +136,7 @@ export async function handlePetComponent(interaction, prisma) {
       : await playWithPet(prisma, interaction.guildId, userId);
     const notice = !result.ok
       ? result.reason === "no_pet" ? "Adopt a pet first with /pet adopt."
-        : result.reason === "cooldown" ? "Your pet is ready again " + Math.ceil((result.nextAt.getTime() - Date.now()) / 60_000) + " minutes from now."
+        : result.reason === "cooldown" ? "Your pet is ready again " + discordTimestamp(result.nextAt, "R") + "."
           : "Your pet is too tired to play right now. Let it rest."
       : (action === "pet_feed" ? "You fed " : action === "pet_walk" ? "You took " : "You played with ") + result.pet.name + " and earned **" + result.xpGained + " XP**." + (result.levelsGained ? " Level up! Your pet is now level **" + result.pet.level + "**." : "");
     payload = await renderPetDashboard(prisma, interaction.guildId, userId, notice);
