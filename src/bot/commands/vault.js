@@ -17,7 +17,7 @@ export const vaultCommand = Object.freeze({
       max_length: 3
     }]
   }),
-  async execute(interaction, { prisma, settings, now = new Date() } = {}) {
+  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp) } = {}) {
     if (!interaction.guildId) {
       await interaction.reply({ content: "The Vault is available inside a server.", flags: MessageFlags.Ephemeral });
       return;

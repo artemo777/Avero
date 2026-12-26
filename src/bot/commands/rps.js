@@ -16,7 +16,7 @@ export const rpsCommand = Object.freeze({
       choices: [{ name: "Rock", value: "rock" }, { name: "Paper", value: "paper" }, { name: "Scissors", value: "scissors" }]
     }]
   }),
-  async execute(interaction, { prisma, settings } = {}) {
+  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp) } = {}) {
     if (!interaction.guildId) {
       await interaction.reply({ content: "Games can only be played inside a server.", flags: MessageFlags.Ephemeral });
       return;
@@ -28,6 +28,6 @@ export const rpsCommand = Object.freeze({
     }
     if (!prisma) throw new Error("Rock-paper-scissors requires a database client.");
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    await interaction.editReply(await runRps(prisma, interaction.guildId, playerChoice, interaction.user.id, settings?.currencyEnabled !== false));
+    await interaction.editReply(await runRps(prisma, interaction.guildId, playerChoice, interaction.user.id, settings?.currencyEnabled !== false, now));
   }
 });

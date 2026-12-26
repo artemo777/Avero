@@ -13,7 +13,7 @@ export const coinflipCommand = Object.freeze({
       choices: [{ name: "Heads", value: "heads" }, { name: "Tails", value: "tails" }]
     }]
   }),
-  async execute(interaction, { prisma, settings } = {}) {
+  async execute(interaction, { prisma, settings, now = new Date(interaction.createdTimestamp) } = {}) {
     if (!interaction.guildId) {
       await interaction.reply({ content: "Coinflip is available inside a server.", flags: MessageFlags.Ephemeral });
       return;
@@ -25,6 +25,6 @@ export const coinflipCommand = Object.freeze({
     }
     if (!prisma) throw new Error("Coinflip requires a database client.");
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    await interaction.editReply(await runCoinflip(prisma, interaction.guildId, call, interaction.user.id, settings?.currencyEnabled !== false));
+    await interaction.editReply(await runCoinflip(prisma, interaction.guildId, call, interaction.user.id, settings?.currencyEnabled !== false, now));
   }
 });
