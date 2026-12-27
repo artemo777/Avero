@@ -13,6 +13,7 @@ test("a stale career snapshot cannot award a salary after a job-state change", a
       async findUnique() { return { balance: 0 }; }
     },
     memberJob: {
+      async findUnique() { return current; },
       async updateMany(args) {
         assert.equal(args.where.jobId, current.jobId);
         assert.equal(args.where.shifts, current.shifts);
@@ -32,7 +33,7 @@ test("a stale career snapshot cannot award a salary after a job-state change", a
 
   const result = await runJobShift(prisma, "guild-1", "user-1", { now: new Date("2026-11-20T12:00:00Z") });
   assert.equal(result.worked, false);
-  assert.equal(result.reason, "state_changed");
+  assert.equal(result.reason, "not_employed");
   assert.equal(salaryWrites, 0);
   assert.equal(ledgerWrites, 0);
 });

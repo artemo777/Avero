@@ -54,7 +54,13 @@ export const workCommand = Object.freeze({
     }
     if (action === "resign") {
       const result = await resignFromJob(prisma, interaction.guildId, interaction.user.id);
-      return interaction.editReply(panel(result.resigned ? "Career ended" : "No active job", result.resigned ? "You left your role. Your completed-shift history ends here." : "You don't have a job to resign from."));
+      const title = result.resigned ? "Career ended" : result.reason === "state_changed" ? "Job status changed" : "No active job";
+      const description = result.resigned
+        ? "You left your role. Your completed-shift history ends here."
+        : result.reason === "state_changed"
+          ? "Your job changed while this request was processing. Run " + inlineCode("/work info") + " to check your current status, then try again if needed."
+          : "You don't have a job to resign from.";
+      return interaction.editReply(panel(title, description));
     }
     if (action === "shift") {
       const purchases = await getCurrencyPurchases(prisma, interaction.guildId, interaction.user.id);
