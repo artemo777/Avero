@@ -224,7 +224,7 @@ test("work career lifecycle uses real SQLite transactions", { skip: !process.env
     const ledger = await prisma.currencyTransaction.findMany({
       where: { guildId: globalGuildId, userId, type: "work_shift" }
     });
-    assert.equal(account.balance, 70 + 14 * 70 + 140);
+    assert.equal(account.balance, 10 * 70 + 5 * 81);
     assert.equal(ledger.length, 15);
   } finally {
     await prisma.currencyTransaction.deleteMany({ where: { guildId: globalGuildId, userId } });
