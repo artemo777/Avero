@@ -72,9 +72,9 @@ test("rejects text, multiple emoji and malformed custom emoji", () => {
   assert.throws(() => normalizeReactionEmoji("<:outside:123>"), /standard emoji/);
 });
 
-test("does nothing on messages without actual user mentions", async () => {
-  const { message, added } = makeMessage({ mentions: 0, roles: ["staff"] });
-  const prisma = makePrisma({ perks: [{ roleId: "staff", emoji: "🛡️" }] });
+test("does not react when a personal perk owner is neither the author nor mentioned", async () => {
+  const { message, added } = makeMessage({ mentions: 0, roles: [] });
+  const prisma = makePrisma({ perks: [{ roleId: null, userId: "30000000000000009", emoji: "🛡️" }] });
   const originalWarn = console.warn;
   const warnings = [];
   console.warn = (...args) => warnings.push(args.join(" "));
