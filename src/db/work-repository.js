@@ -2,6 +2,26 @@ import { WORK_JOBS, WORK_PROMOTION_THRESHOLDS, WORK_SHIFT_COOLDOWN_MS } from "..
 
 const GLOBAL_SCOPE_ID = "__avero_global__";
 
+const MAX_TRANSACTION_ATTEMPTS = 3;
+
+function isRetryableTransactionError(error) {
+  const code = String(error?.code ?? "");
+  const message = String(error?.message ?? "");
+  return code === "P2034" || /SQLITE_BUSY|database is locked|transaction conflict|write conflict/i.test(message);
+}
+
+async function retryTransaction(prisma, operation) {
+  for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt++) {
+    try {
+      return await prisma.$transaction(operation);
+    } catch (error) {
+      if (!isRetryableTransactionError(error) || attempt === MAX_TRANSACTION_ATTEMPTS - 1) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
+    }
+  }
+  throw new Error("Work transaction retry limit reached.");
+}
+
 function key(guildId, userId) {
   if (typeof guildId !== "string" || !guildId.trim() || typeof userId !== "string" || !userId.trim()) {
     throw new TypeError("A guild and member are required.");
@@ -20,7 +40,7 @@ export async function applyForJob(prisma, guildId, userId, jobId) {
   if (!job) throw new RangeError("Choose a job from the Avero work list.");
 
   try {
-    return await prisma.$transaction(async (tx) => {
+    return await retryTransaction(prisma, async (tx) => {
       const existing = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
       if (existing && existing.jobId !== "unemployed") {
         return {
@@ -80,7 +100,7 @@ export async function applyForJob(prisma, guildId, userId, jobId) {
 
 export async function resignFromJob(prisma, guildId, userId) {
   const memberKey = key(guildId, userId);
-  return prisma.$transaction(async (tx) => {
+  return retryTransaction(prisma, async (tx) => {
     const current = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
     if (!current || current.jobId === "unemployed") return { resigned: false, reason: "not_employed" };
     const resigned = await tx.memberJob.updateMany({
@@ -112,7 +132,7 @@ export async function runJobShift(prisma, guildId, userId, { now = new Date(), c
   // resignation, or career change must not leave this command working from
   // a stale snapshot.
   for (let attempt = 0; attempt < 3; attempt++) {
-    const result = await prisma.$transaction(async (tx) => {
+    const result = await retryTransaction(prisma, async (tx) => {
       const current = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
       if (!current || current.jobId === "unemployed") return { worked: false, reason: "not_employed" };
       const job = WORK_JOBS.find((entry) => entry.id === current.jobId);
