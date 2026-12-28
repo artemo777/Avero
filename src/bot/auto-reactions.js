@@ -3,7 +3,8 @@ import { getAutoReactionSettings, getAutoReactionRolePerks } from "../db/auto-re
 
 const warnedPermissions = new Set();
 const CUSTOM_EMOJI_PATTERN = /^<(a?):([a-zA-Z0-9_]{2,32}):(\d{17,20})>$/u;
-const CUSTOM_EMOJI_ID_PATTERN = /^\\d{17,20}$/u;\nconst UNICODE_EMOJI_PATTERN = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
+const CUSTOM_EMOJI_ID_PATTERN = /^\d{17,20}$/u;
+const UNICODE_EMOJI_PATTERN = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20E3/u;
 const EMOJI_SHORTCODES = Object.freeze({
   rainbow_flag: "🏳️‍🌈", trans_flag: "🏳️‍⚧️", heart: "❤️", white_heart: "🤍",
   black_heart: "🖤", purple_heart: "💜", red_heart: "❤️", fire: "🔥",
