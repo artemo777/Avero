@@ -76,6 +76,28 @@ function reactionEmojiModal(roleId) {
     .setTitle("Paste reaction emoji")
     .addLabelComponents(new LabelBuilder().setLabel("Paste one emoji").setTextInputComponent(input));
 }
+function userReactionModeRow(userId) {
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId("avero-config-select|reaction-user-mode|" + userId)
+    .setPlaceholder("When should this member's emoji react?")
+    .addOptions(
+      new StringSelectMenuOptionBuilder().setLabel("Only when someone explicitly mentions them").setValue("mention").setDescription("Replies alone will not count as mentions."),
+      new StringSelectMenuOptionBuilder().setLabel("Every message they send").setValue("every"),
+      new StringSelectMenuOptionBuilder().setLabel("Both mentions and every message").setValue("both")
+    );
+  return [new ActionRowBuilder().addComponents(menu)];
+}
+function userReactionEmojiPickerRows(guild, userId, customEmojis, triggerMode) {
+  return emojiPickerRows(guild, userId, customEmojis).map((row) => {
+    const json = row.toJSON();
+    for (const component of json.components || []) {
+      if (component.custom_id) {
+        component.custom_id = component.custom_id.replace("|reaction-", "|reaction-user-") + "|" + triggerMode;
+      }
+    }
+    return json;
+  });
+}
 function emojiPickerRows(guild, roleId, customEmojis) {
   const unicodeMenu = new StringSelectMenuBuilder()
     .setCustomId("avero-config-select|reaction-unicode|" + roleId)
@@ -204,7 +226,7 @@ async function buildReactionPerksPanel(prisma, guildId, guildName) {
   return gamePayload(createGamePanel({
     title: getFlaticonEmoji("shield-check", getServerEmoji("staff", "🛡️")) + " Reaction Perks",
     eyebrow: "AVERO • CONFIG",
-    description: "Settings for **" + guildName + "**. Avero reacts when a configured role member or individually selected member mentions someone.",
+    description: "Settings for **" + guildName + "**. Personal perks can react only to explicit mentions, every message from that member, or both. Reply notifications alone never count as a mention.",
     color: THEME.colors.primary,
     sections: [
       "**STATUS** · " + (settings.enabled ? getFlaticonEmoji("shield-check", getServerEmoji("success", "✓")) + " Enabled" : getFlaticonEmoji("warning", getServerEmoji("staff-alert", "⚠️")) + " Paused"),
@@ -1380,14 +1402,32 @@ export async function handleConfigSelect(interaction, prisma) {
       await interaction.update({ content: removed ? "Removed the reaction perk for " + member.toString() + "." : member.toString() + " did not have a personal reaction perk.", components: [] });
       return true;
     }
-    const customEmojis = [...(await interaction.guild.emojis.fetch().catch(() => new Map())).values()].filter((emoji) => emoji.available).sort((a,b) => (a.name||"").localeCompare(b.name||""));
-    await interaction.update({ content: "Choose an emoji for " + member.toString() + ". You can also paste any Unicode or shared custom emoji.", components: emojiPickerRows(interaction.guild, userId, customEmojis.slice(0,25)).map((row) => {
-      const json = row.toJSON();
-      for (const component of json.components || []) {
-        if (component.custom_id) component.custom_id = component.custom_id.replace("|reaction-", "|reaction-user-");
-      }
-      return json;
-    }) });
+    await interaction.update({
+      content: "Choose when " + member.toString() + "'s personal reaction should be used.",
+      components: userReactionModeRow(userId)
+    });
+    return true;
+  }
+
+  if (action === "reaction-user-mode") {
+    const userId = extra;
+    const triggerMode = interaction.values?.[0];
+    if (!ROLE_ID_PATTERN.test(userId || "") || !["mention", "every", "both"].includes(triggerMode)) {
+      await interaction.update({ content: "That reaction mode selection was invalid. Please start again.", components: [] });
+      return true;
+    }
+    const member = await interaction.guild.members.fetch(userId).catch(() => null);
+    if (!member) {
+      await interaction.update({ content: "That member is no longer in this server.", components: [] });
+      return true;
+    }
+    const customEmojis = [...(await interaction.guild.emojis.fetch().catch(() => new Map())).values()]
+      .filter((emoji) => emoji.available)
+      .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    await interaction.update({
+      content: "Choose an emoji for " + member.toString() + ". Mode: **" + triggerMode + "**. You can paste any Unicode or shared custom emoji.",
+      components: userReactionEmojiPickerRows(interaction.guild, userId, customEmojis.slice(0, 25), triggerMode)
+    });
     return true;
   }
 
