@@ -85,7 +85,8 @@ export async function handleAutoReactionMessage(message, prisma) {
 
   const perks = await getAutoReactionRolePerks(prisma, message.guildId);
   const memberRoles = message.member?.roles?.cache;
-  const explicitMentions = getExplicitlyMentionedUserIds(message.content, perks);\n  const emojis = selectAutoReactionPerkEmojis(perks, memberRoles, explicitMentions, message.author.id);
+  const explicitMentions = getExplicitlyMentionedUserIds(message.content, perks);
+  const emojis = selectAutoReactionPerkEmojis(perks, memberRoles, explicitMentions, message.author.id);
   if (!emojis.length) return false;
 
   if (!message.reactions?.cache || typeof message.channel?.permissionsFor !== "function") return false;
