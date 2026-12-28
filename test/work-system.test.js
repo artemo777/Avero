@@ -21,6 +21,7 @@ function fakePrisma() {
         if (where.jobId && job.jobId !== where.jobId) return { count: 0 };
         if (where.shifts !== undefined && job.shifts !== where.shifts) return { count: 0 };
         if (where.promotions !== undefined && job.promotions !== where.promotions) return { count: 0 };
+        if (where.careerShifts !== undefined && job.careerShifts !== where.careerShifts) return { count: 0 };
         if (where.lastShiftAt !== undefined && job.lastShiftAt !== where.lastShiftAt) return { count: 0 };
         const allowed = where.OR
           ? where.OR.some((condition) => condition.lastShiftAt === null
@@ -143,4 +144,35 @@ test("a work shift retries once when its first state comparison loses a race", a
   assert.equal(comparisons, 2);
   assert.equal(prisma.ledger.length, 1);
   assert.equal(prisma.ledger[0].amount, 70);
+});
+
+test("concurrent first-time applications return the winning career instead of throwing", async () => {
+  const prisma = fakePrisma();
+  const originalCreate = prisma.memberJob.create.bind(prisma.memberJob);
+  let creates = 0;
+  prisma.memberJob.create = async ({ data }) => {
+    creates++;
+    if (creates === 1) {
+      await originalCreate({ data: { ...data, jobId: "barista" } });
+      const error = new Error("Unique constraint failed");
+      error.code = "P2002";
+      throw error;
+    }
+    return originalCreate({ data });
+  };
+  const result = await applyForJob(prisma, "guild", "member", "barista");
+  assert.equal(result.applied, false);
+  assert.equal(result.reason, "already_in_job");
+  assert.equal(result.current.jobId, "barista");
+});
+
+test("reapplying after resignation checks lifetime career shifts atomically", async () => {
+  const prisma = fakePrisma();
+  await applyForJob(prisma, "guild", "member", "barista");
+  await prisma.memberJob.update({ data: { jobId: "unemployed", careerShifts: 14 } });
+  const result = await applyForJob(prisma, "guild", "member", "developer");
+  assert.equal(result.applied, false);
+  assert.equal(result.reason, "locked");
+  assert.equal(result.requiredShifts, 15);
+  assert.equal(result.careerShifts, 14);
 });
