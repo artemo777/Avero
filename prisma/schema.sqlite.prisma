@@ -126,6 +126,7 @@ model AutoReactionRolePerk {
   roleId    String?
   userId    String?
   emoji     String
+  triggerMode String @default("both")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
