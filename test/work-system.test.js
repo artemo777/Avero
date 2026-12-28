@@ -226,6 +226,27 @@ test("work career lifecycle uses real SQLite transactions", { skip: !process.env
     });
     assert.equal(account.balance, 10 * 70 + 5 * 81);
     assert.equal(ledger.length, 15);
+
+    const concurrentUserId = userId + "-concurrent";
+    await applyForJob(prisma, "guild-a", concurrentUserId, "barista");
+    const concurrentNow = new Date("2026-12-29T12:00:00.000Z");
+    const concurrentResults = await Promise.all([
+      runJobShift(prisma, "guild-a", concurrentUserId, { now: concurrentNow }),
+      runJobShift(prisma, "guild-b", concurrentUserId, { now: concurrentNow })
+    ]);
+    assert.equal(concurrentResults.filter((result) => result.worked).length, 1);
+    assert.equal(concurrentResults.filter((result) => result.reason === "cooldown").length, 1);
+    const concurrentAccount = await prisma.currencyAccount.findUnique({
+      where: { guildId_userId: { guildId: globalGuildId, userId: concurrentUserId } }
+    });
+    const concurrentLedger = await prisma.currencyTransaction.findMany({
+      where: { guildId: globalGuildId, userId: concurrentUserId, type: "work_shift" }
+    });
+    assert.equal(concurrentAccount.balance, 70);
+    assert.equal(concurrentLedger.length, 1);
+    await prisma.currencyTransaction.deleteMany({ where: { guildId: globalGuildId, userId: concurrentUserId } });
+    await prisma.currencyAccount.deleteMany({ where: { guildId: globalGuildId, userId: concurrentUserId } });
+    await prisma.memberJob.deleteMany({ where: { guildId: globalGuildId, userId: concurrentUserId } });
   } finally {
     await prisma.currencyTransaction.deleteMany({ where: { guildId: globalGuildId, userId } });
     await prisma.currencyAccount.deleteMany({ where: { guildId: globalGuildId, userId } });
