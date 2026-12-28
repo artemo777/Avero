@@ -43,5 +43,6 @@ test("keeps role reaction perk persistence working", async () => {
 test("rejects malformed user IDs and empty emoji values", async () => {
   const prisma = makePrisma();
   await assert.rejects(upsertAutoReactionUserPerk(prisma, "52345678901234567", "not-an-id", "🌟"), /valid Discord ID/);
-  await assert.rejects(upsertAutoReactionUserPerk(prisma, "52345678901234567", "62345678901234567", " "), /non-empty string/);\n  await assert.rejects(upsertAutoReactionUserPerk(prisma, "52345678901234567", "62345678901234567", "🌟", "reply"), /triggerMode/);
+  await assert.rejects(upsertAutoReactionUserPerk(prisma, "52345678901234567", "62345678901234567", " "), /non-empty string/);
+  await assert.rejects(upsertAutoReactionUserPerk(prisma, "52345678901234567", "62345678901234567", "🌟", "reply"), /triggerMode/);
 });
