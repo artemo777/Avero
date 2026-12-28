@@ -40,7 +40,9 @@ function makeMessage({
     message: {
       guildId: String(nextGuildId),
       guild: { members: { me: {} } },
-      author: { bot, id: authorId },\n      content,\n      reference: repliedUserId ? { messageId: "reply-message" } : null,
+      author: { bot, id: authorId },
+      content,
+      reference: repliedUserId ? { messageId: "reply-message" } : null,
       webhookId,
       system,
       channelId,
