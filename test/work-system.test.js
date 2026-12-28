@@ -21,6 +21,7 @@ function fakePrisma() {
         if (where.jobId && job.jobId !== where.jobId) return { count: 0 };
         if (where.shifts !== undefined && job.shifts !== where.shifts) return { count: 0 };
         if (where.promotions !== undefined && job.promotions !== where.promotions) return { count: 0 };
+        if (where.careerShifts !== undefined && job.careerShifts !== where.careerShifts) return { count: 0 };
         if (where.lastShiftAt !== undefined && job.lastShiftAt !== where.lastShiftAt) return { count: 0 };
         const allowed = where.OR
           ? where.OR.some((condition) => condition.lastShiftAt === null
@@ -141,6 +142,138 @@ test("a work shift retries once when its first state comparison loses a race", a
   const result = await runJobShift(prisma, "guild", "member", { now: new Date("2026-12-26T18:00:00.000Z") });
   assert.equal(result.worked, true);
   assert.equal(comparisons, 2);
+  assert.equal(prisma.ledger.length, 1);
+  assert.equal(prisma.ledger[0].amount, 70);
+});
+
+test("concurrent first-time applications return the winning career instead of throwing", async () => {
+  const prisma = fakePrisma();
+  const originalCreate = prisma.memberJob.create.bind(prisma.memberJob);
+  let creates = 0;
+  prisma.memberJob.create = async ({ data }) => {
+    creates++;
+    if (creates === 1) {
+      await originalCreate({ data: { ...data, jobId: "barista" } });
+      const error = new Error("Unique constraint failed");
+      error.code = "P2002";
+      throw error;
+    }
+    return originalCreate({ data });
+  };
+  const result = await applyForJob(prisma, "guild", "member", "barista");
+  assert.equal(result.applied, false);
+  assert.equal(result.reason, "already_in_job");
+  assert.equal(result.current.jobId, "barista");
+});
+
+test("reapplying after resignation checks lifetime career shifts atomically", async () => {
+  const prisma = fakePrisma();
+  await applyForJob(prisma, "guild", "member", "barista");
+  await prisma.memberJob.update({ data: { jobId: "unemployed", careerShifts: 14 } });
+  const result = await applyForJob(prisma, "guild", "member", "developer");
+  assert.equal(result.applied, false);
+  assert.equal(result.reason, "locked");
+  assert.equal(result.requiredShifts, 15);
+  assert.equal(result.careerShifts, 14);
+});
+
+test("work career lifecycle uses real SQLite transactions", { skip: !process.env.AVERO_SQLITE_TEST_URL }, async () => {
+  const { PrismaBetterSqlite3 } = await import("@prisma/adapter-better-sqlite3");
+  const { PrismaClient } = await import("../generated/sqlite-client/client.ts");
+  const prisma = new PrismaClient({
+    adapter: new PrismaBetterSqlite3({ url: process.env.AVERO_SQLITE_TEST_URL })
+  });
+  const userId = "work-sqlite-test-" + process.pid + "-" + Date.now();
+  const globalGuildId = "__avero_global__";
+  try {
+    await applyForJob(prisma, "guild-a", userId, "barista");
+    const start = new Date("2026-12-28T12:00:00.000Z");
+    const first = await runJobShift(prisma, "guild-a", userId, { now: start });
+    assert.equal(first.worked, true);
+    assert.equal(first.salary, 70);
+    assert.equal(first.account.balance, 70);
+
+    const blocked = await runJobShift(prisma, "guild-b", userId, {
+      now: new Date(start.getTime() + 1000)
+    });
+    assert.equal(blocked.worked, false);
+    assert.equal(blocked.reason, "cooldown");
+
+    for (let shift = 2; shift <= 15; shift++) {
+      const result = await runJobShift(prisma, "guild-a", userId, {
+        now: new Date(start.getTime() + (shift - 1) * 60 * 60 * 1000)
+      });
+      assert.equal(result.worked, true, "shift " + shift + " should complete");
+    }
+    const beforeResign = await getMemberJob(prisma, "guild-b", userId);
+    assert.equal(beforeResign.careerShifts, 15);
+    assert.equal(beforeResign.promotions, 1);
+
+    const resigned = await resignFromJob(prisma, "guild-a", userId);
+    assert.equal(resigned.resigned, true);
+    assert.equal(await getMemberJob(prisma, "guild-a", userId), null);
+
+    const reapplied = await applyForJob(prisma, "guild-b", userId, "developer");
+    assert.equal(reapplied.applied, true);
+    assert.equal(reapplied.current.careerShifts, 15);
+    assert.equal(reapplied.current.shifts, 0);
+
+    const account = await prisma.currencyAccount.findUnique({
+      where: { guildId_userId: { guildId: globalGuildId, userId } }
+    });
+    const ledger = await prisma.currencyTransaction.findMany({
+      where: { guildId: globalGuildId, userId, type: "work_shift" }
+    });
+    assert.equal(account.balance, 10 * 70 + 5 * 81);
+    assert.equal(ledger.length, 15);
+
+    const concurrentUserId = userId + "-concurrent";
+    await applyForJob(prisma, "guild-a", concurrentUserId, "barista");
+    const concurrentNow = new Date("2026-12-29T12:00:00.000Z");
+    const concurrentResults = await Promise.all([
+      runJobShift(prisma, "guild-a", concurrentUserId, { now: concurrentNow }),
+      runJobShift(prisma, "guild-b", concurrentUserId, { now: concurrentNow })
+    ]);
+    assert.equal(concurrentResults.filter((result) => result.worked).length, 1);
+    assert.equal(concurrentResults.filter((result) => result.reason === "cooldown").length, 1);
+    const concurrentAccount = await prisma.currencyAccount.findUnique({
+      where: { guildId_userId: { guildId: globalGuildId, userId: concurrentUserId } }
+    });
+    const concurrentLedger = await prisma.currencyTransaction.findMany({
+      where: { guildId: globalGuildId, userId: concurrentUserId, type: "work_shift" }
+    });
+    assert.equal(concurrentAccount.balance, 70);
+    assert.equal(concurrentLedger.length, 1);
+    await prisma.currencyTransaction.deleteMany({ where: { guildId: globalGuildId, userId: concurrentUserId } });
+    await prisma.currencyAccount.deleteMany({ where: { guildId: globalGuildId, userId: concurrentUserId } });
+    await prisma.memberJob.deleteMany({ where: { guildId: globalGuildId, userId: concurrentUserId } });
+  } finally {
+    await prisma.currencyTransaction.deleteMany({ where: { guildId: globalGuildId, userId } });
+    await prisma.currencyAccount.deleteMany({ where: { guildId: globalGuildId, userId } });
+    await prisma.memberJob.deleteMany({ where: { guildId: globalGuildId, userId } });
+    await prisma.$disconnect();
+  }
+});
+
+test("work shifts retry transient SQLite write-lock conflicts without losing the reward", async () => {
+  const prisma = fakePrisma();
+  await applyForJob(prisma, "guild", "member", "barista");
+  const originalTransaction = prisma.$transaction.bind(prisma);
+  let attempts = 0;
+  prisma.$transaction = async (callback) => {
+    attempts++;
+    if (attempts === 1) {
+      const error = new Error("SQLITE_BUSY: database is locked");
+      error.code = "SQLITE_BUSY";
+      throw error;
+    }
+    return originalTransaction(callback);
+  };
+  const result = await runJobShift(prisma, "guild", "member", {
+    now: new Date("2026-12-28T18:00:00.000Z")
+  });
+  assert.equal(result.worked, true);
+  assert.equal(attempts, 2);
   assert.equal(prisma.ledger.length, 1);
   assert.equal(prisma.ledger[0].amount, 70);
 });
