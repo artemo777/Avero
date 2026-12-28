@@ -18,24 +18,64 @@ export async function applyForJob(prisma, guildId, userId, jobId) {
   const memberKey = key(guildId, userId);
   const job = WORK_JOBS.find((entry) => entry.id === jobId);
   if (!job) throw new RangeError("Choose a job from the Avero work list.");
-  const existing = await prisma.memberJob.findUnique({ where: { guildId_userId: memberKey } });
-  if (existing && existing.jobId !== "unemployed") return { applied: false, reason: existing.jobId === jobId ? "already_in_job" : "employed", current: existing, job };
-  const careerShifts = existing?.careerShifts ?? 0;
-  if (careerShifts < job.requiredShifts) return { applied: false, reason: "locked", requiredShifts: job.requiredShifts, careerShifts, job };
-  if (existing?.jobId === "unemployed") {
-    const updated = await prisma.memberJob.updateMany({
-      where: { ...memberKey, jobId: "unemployed" },
-      data: { jobId, shifts: 0, promotions: 0 }
+
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const existing = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
+      if (existing && existing.jobId !== "unemployed") {
+        return {
+          applied: false,
+          reason: existing.jobId === jobId ? "already_in_job" : "employed",
+          current: existing,
+          job
+        };
+      }
+
+      const careerShifts = existing?.careerShifts ?? 0;
+      if (careerShifts < job.requiredShifts) {
+        return { applied: false, reason: "locked", requiredShifts: job.requiredShifts, careerShifts, job };
+      }
+
+      if (!existing) {
+        const current = await tx.memberJob.create({ data: { ...memberKey, jobId } });
+        return { applied: true, current, job };
+      }
+
+      const updated = await tx.memberJob.updateMany({
+        where: { ...memberKey, jobId: "unemployed", careerShifts },
+        data: { jobId, shifts: 0, promotions: 0 }
+      });
+      if (updated.count === 1) {
+        return {
+          applied: true,
+          current: await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } }),
+          job
+        };
+      }
+
+      const latest = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
+      return {
+        applied: false,
+        reason: latest?.jobId === jobId ? "already_in_job" : latest?.jobId === "unemployed" ? "locked" : "employed",
+        current: latest,
+        job,
+        ...(latest?.jobId === "unemployed" ? { careerShifts: latest.careerShifts ?? 0, requiredShifts: job.requiredShifts } : {})
+      };
     });
-    if (updated.count === 1) {
-      return { applied: true, current: await prisma.memberJob.findUnique({ where: { guildId_userId: memberKey } }), job };
-    }
-    const latest = await prisma.memberJob.findUnique({ where: { guildId_userId: memberKey } });
-    return { applied: false, reason: latest?.jobId === jobId ? "already_in_job" : "employed", current: latest, job };
+  } catch (error) {
+    // Two first-time applications can race on the unique member/job key.
+    // Return the winner's current state instead of failing the interaction.
+    if (error?.code !== "P2002") throw error;
+    const current = await prisma.memberJob.findUnique({ where: { guildId_userId: memberKey } });
+    if (!current) throw error;
+    return {
+      applied: false,
+      reason: current.jobId === jobId ? "already_in_job" : current.jobId === "unemployed" ? "locked" : "employed",
+      current,
+      job,
+      ...(current.jobId === "unemployed" ? { careerShifts: current.careerShifts ?? 0, requiredShifts: job.requiredShifts } : {})
+    };
   }
-  if (existing) return { applied: false, reason: existing.jobId === jobId ? "already_in_job" : "employed", current: existing, job };
-  const current = await prisma.memberJob.create({ data: { ...memberKey, jobId } });
-  return { applied: true, current, job };
 }
 
 export async function resignFromJob(prisma, guildId, userId) {
@@ -65,6 +105,7 @@ export async function resignFromJob(prisma, guildId, userId) {
 export async function runJobShift(prisma, guildId, userId, { now = new Date(), cooldownMs = WORK_SHIFT_COOLDOWN_MS, bonusCoins = 0 } = {}) {
   const memberKey = key(guildId, userId);
   if (!(now instanceof Date) || Number.isNaN(now.getTime())) throw new TypeError("now must be a valid Date.");
+  if (!Number.isSafeInteger(cooldownMs) || cooldownMs <= 0) throw new TypeError("Work cooldown must be a positive safe integer.");
   if (!Number.isSafeInteger(bonusCoins) || bonusCoins < 0 || bonusCoins > 100) throw new TypeError("Work bonus must be an integer from 0 to 100.");
 
   // Re-read the job inside each transaction attempt. A concurrent shift,
