@@ -47,12 +47,31 @@ export function resolveSharedCustomEmoji(client, emojiId) {
   return null;
 }
 
-export function selectAutoReactionPerkEmojis(perks, memberRoles, mentionedUsers, authorId = null) {
+export function selectAutoReactionPerkEmojis(perks, memberRoles, explicitlyMentionedUsers, authorId = null) {
   const hasRole = (roleId) => Boolean(roleId && memberRoles?.has?.(roleId));
-  const mentionsUser = (userId) => Boolean(userId && mentionedUsers?.has?.(userId));
+  const explicitlyMentionsUser = (userId) => Boolean(userId && explicitlyMentionedUsers?.has?.(userId));
   return [...new Set((Array.isArray(perks) ? perks : [])
-    .filter((perk) => (perk.roleId && hasRole(perk.roleId)) || (perk.userId && (mentionsUser(perk.userId) || perk.userId === authorId)))
+    .filter((perk) => {
+      if (perk.roleId && hasRole(perk.roleId)) return true;
+      if (!perk.userId) return false;
+      const mentioned = explicitlyMentionsUser(perk.userId);
+      const authored = perk.userId === authorId;
+      const mode = ["mention", "every", "both"].includes(perk.triggerMode) ? perk.triggerMode : "both";
+      return mode === "mention" ? mentioned : mode === "every" ? authored : (mentioned || authored);
+    })
     .map((perk) => perk.emoji))];
+}
+
+export function getExplicitlyMentionedUserIds(content, perks) {
+  const text = typeof content === "string" ? content : "";
+  const ids = new Set();
+  for (const perk of Array.isArray(perks) ? perks : []) {
+    if (!perk.userId) continue;
+    if (text.includes("<@" + perk.userId + ">") || text.includes("<@!" + perk.userId + ">")) {
+      ids.add(perk.userId);
+    }
+  }
+  return ids;
 }
 
 export async function handleAutoReactionMessage(message, prisma) {
@@ -66,7 +85,8 @@ export async function handleAutoReactionMessage(message, prisma) {
 
   const perks = await getAutoReactionRolePerks(prisma, message.guildId);
   const memberRoles = message.member?.roles?.cache;
-  const emojis = selectAutoReactionPerkEmojis(perks, memberRoles, message.mentions?.users, message.author.id);
+  const explicitMentions = getExplicitlyMentionedUserIds(message.content, perks);
+  const emojis = selectAutoReactionPerkEmojis(perks, memberRoles, explicitMentions, message.author.id);
   if (!emojis.length) return false;
 
   if (!message.reactions?.cache || typeof message.channel?.permissionsFor !== "function") return false;

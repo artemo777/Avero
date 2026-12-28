@@ -105,14 +105,15 @@ export async function removeAutoReactionRolePerk(prisma, guildId, roleId) {
   return result.count;
 }
 
-export async function upsertAutoReactionUserPerk(prisma, guildId, userId, emoji) {
+export async function upsertAutoReactionUserPerk(prisma, guildId, userId, emoji, triggerMode = "both") {
   const key = requireGuildId(guildId);
   const user = requireTargetId(userId, "userId");
   if (typeof emoji !== "string" || !emoji.trim() || emoji.length > 100) throw new TypeError("emoji must be a non-empty string up to 100 characters.");
+  if (!["mention", "every", "both"].includes(triggerMode)) throw new TypeError("triggerMode must be mention, every, or both.");
   const perk = await prisma.autoReactionRolePerk.upsert({
     where: { guildId_userId: { guildId: key, userId: user } },
-    create: { guildId: key, userId: user, roleId: null, emoji: emoji.trim() },
-    update: { emoji: emoji.trim() }
+    create: { guildId: key, userId: user, roleId: null, emoji: emoji.trim(), triggerMode },
+    update: { emoji: emoji.trim(), triggerMode }
   });
   rolePerkCache.delete(key);
   return perk;
