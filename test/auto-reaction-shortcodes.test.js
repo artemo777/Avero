@@ -46,7 +46,7 @@ test("personal reaction perks trigger when the configured member is mentioned", 
   assert.deepEqual(selectAutoReactionPerkEmojis(perks, roles, mentioned), ["🌟", "💎"]);
 });
 
-test("a personal reaction perk does not trigger merely because its owner authored the message", () => {
+test("a personal reaction perk also triggers on its owner’s ordinary messages", () => {
   const perks = [{ userId: "11111111111111111", roleId: null, emoji: "🌟" }];
-  assert.deepEqual(selectAutoReactionPerkEmojis(perks, new Set(), new Set()), []);
+  assert.deepEqual(selectAutoReactionPerkEmojis(perks, new Set(), new Set(), "11111111111111111"), ["🌟"]);
 });
