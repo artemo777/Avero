@@ -233,3 +233,26 @@ test("work career lifecycle uses real SQLite transactions", { skip: !process.env
     await prisma.$disconnect();
   }
 });
+
+test("work shifts retry transient SQLite write-lock conflicts without losing the reward", async () => {
+  const prisma = fakePrisma();
+  await applyForJob(prisma, "guild", "member", "barista");
+  const originalTransaction = prisma.$transaction.bind(prisma);
+  let attempts = 0;
+  prisma.$transaction = async (callback) => {
+    attempts++;
+    if (attempts === 1) {
+      const error = new Error("SQLITE_BUSY: database is locked");
+      error.code = "SQLITE_BUSY";
+      throw error;
+    }
+    return originalTransaction(callback);
+  };
+  const result = await runJobShift(prisma, "guild", "member", {
+    now: new Date("2026-12-28T18:00:00.000Z")
+  });
+  assert.equal(result.worked, true);
+  assert.equal(attempts, 2);
+  assert.equal(prisma.ledger.length, 1);
+  assert.equal(prisma.ledger[0].amount, 70);
+});
