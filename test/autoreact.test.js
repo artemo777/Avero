@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { handleAutoReactionMessage, normalizeReactionEmoji } from "../src/bot/auto-reactions.js";
+import { getExplicitlyMentionedUserIds, handleAutoReactionMessage, normalizeReactionEmoji, selectAutoReactionPerkEmojis } from "../src/bot/auto-reactions.js";
 
 let nextGuildId = 10000000000000000n;
 function makePrisma({ enabled = true, ignoredChannelIds = [], perks = [] } = {}) {
@@ -29,7 +29,9 @@ function makeMessage({
   system = false,
   authorId = "30000000000000001",
   channelId = "20000000000000001",
-  parentId = null
+  parentId = null,
+  content = "",
+  repliedUserId = null
 } = {}) {
   nextGuildId += 1n;
   const added = [];
@@ -38,7 +40,7 @@ function makeMessage({
     message: {
       guildId: String(nextGuildId),
       guild: { members: { me: {} } },
-      author: { bot, id: authorId },
+      author: { bot, id: authorId },\n      content,\n      reference: repliedUserId ? { messageId: "reply-message" } : null,
       webhookId,
       system,
       channelId,
@@ -181,7 +183,7 @@ test("combines the author’s role and personal perks without duplicate reaction
   assert.deepEqual(added, ["⭐", "💜"]);
 });
 
-test("adds a personal reaction perk when another member mentions its owner", async () => {
+test("adds a personal reaction perk when another member explicitly mentions its owner", async () => {
   const { message, added } = makeMessage({
     roles: [],
     authorId: "30000000000000002",
@@ -200,4 +202,50 @@ test("role perks also react to ordinary messages without user mentions", async (
   const prisma = makePrisma({ perks: [{ roleId: "staff", emoji: "🛡️" }] });
   assert.equal(await handleAutoReactionMessage(message, prisma), true);
   assert.deepEqual(added, ["🛡️"]);
+});
+
+test("reply-derived Discord mentions do not trigger personal mention perks", async () => {
+  const ownerId = "30000000000000001";
+  const { message, added } = makeMessage({
+    authorId: "30000000000000002",
+    mentions: 1,
+    mentionedUserIds: [ownerId],
+    repliedUserId: ownerId,
+    content: "Thanks for the help!"
+  });
+  const prisma = makePrisma({ perks: [{ roleId: null, userId: ownerId, emoji: "🌟", triggerMode: "mention" }] });
+  assert.equal(await handleAutoReactionMessage(message, prisma), false);
+  assert.deepEqual(added, []);
+});
+
+test("personal mention mode requires a literal mention token in message content", () => {
+  const ownerId = "30000000000000001";
+  assert.deepEqual(getExplicitlyMentionedUserIds("reply text only", [{ userId: ownerId }]), new Set());
+  assert.deepEqual(getExplicitlyMentionedUserIds("hello <@!" + ownerId + ">", [{ userId: ownerId }]), new Set([ownerId]));
+});
+
+test("personal reaction modes independently select mention, every-message, and both", () => {
+  const ownerId = "30000000000000001";
+  const perks = [
+    { userId: ownerId, emoji: "1", triggerMode: "mention" },
+    { userId: ownerId, emoji: "2", triggerMode: "every" },
+    { userId: ownerId, emoji: "3", triggerMode: "both" }
+  ];
+  assert.deepEqual(selectAutoReactionPerkEmojis(perks, new Set(), new Set(), ownerId), ["2", "3"]);
+  assert.deepEqual(selectAutoReactionPerkEmojis(perks, new Set(), new Set([ownerId]), "other"), ["1", "3"]);
+  assert.deepEqual(selectAutoReactionPerkEmojis(perks, new Set(), new Set([ownerId]), ownerId), ["1", "2", "3"]);
+});
+
+test("legacy personal perks default to both without treating reply metadata as a mention", async () => {
+  const ownerId = "30000000000000001";
+  const { message, added } = makeMessage({
+    authorId: "30000000000000002",
+    mentions: 1,
+    mentionedUserIds: [ownerId],
+    repliedUserId: ownerId,
+    content: "reply only"
+  });
+  const prisma = makePrisma({ perks: [{ roleId: null, userId: ownerId, emoji: "🌟" }] });
+  assert.equal(await handleAutoReactionMessage(message, prisma), false);
+  assert.deepEqual(added, []);
 });
