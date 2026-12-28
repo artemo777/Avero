@@ -211,7 +211,7 @@ async function buildReactionPerksPanel(prisma, guildId, guildName) {
     getAutoReactionRolePerks(prisma, guildId)
   ]);
   const perkLines = perks.length
-    ? perks.map((perk) => (perk.roleId ? "<@&" + perk.roleId + ">" : "<@" + perk.userId + ">") + " · " + perk.emoji).join("\n")
+    ? perks.map((perk) => (perk.roleId ? "<@&" + perk.roleId + "> · every role-member message" : "<@" + perk.userId + "> · " + (perk.triggerMode || "both") + " · " + perk.emoji)).join("\n")
     : "No reaction perks configured yet.";
   const buttons = [
     { customId: "avero-config|reaction-add", label: "Add / edit role", style: ButtonStyle.Primary },
@@ -232,7 +232,7 @@ async function buildReactionPerksPanel(prisma, guildId, guildName) {
       "**STATUS** · " + (settings.enabled ? getFlaticonEmoji("shield-check", getServerEmoji("success", "✓")) + " Enabled" : getFlaticonEmoji("warning", getServerEmoji("staff-alert", "⚠️")) + " Paused"),
       "**" + getFlaticonEmoji("shield", getServerEmoji("moderator", "🛡️")) + " ROLE & USER REACTIONS**\n" + perkLines,
       "**IGNORED CHANNELS**\n" + (settings.ignoredChannelIds.length ? settings.ignoredChannelIds.map((id) => "<#" + id + ">").join(", ") : "All text channels are eligible."),
-      "**HOW IT WORKS**\nOnly messages that mention another user trigger reactions. Each matching role and individually selected member can have a different emoji. Duplicate emojis are added only once. You can pause the feature or exclude specific channels."
+      "**HOW IT WORKS**\nFor each personal perk, choose **mentions only**, **every message**, or **both**. A Discord reply notification alone is not an explicit mention. Role perks react to messages from members with the configured role. Duplicate emojis are added only once. You can pause the feature or exclude specific channels."
     ],
     buttons,
     footer: "ADMIN OR ASSIGNED /CONFIG STAFF • SERVER-SCOPED",
