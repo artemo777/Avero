@@ -1038,6 +1038,8 @@ export async function handleConfigModal(interaction, prisma) {
     const parts = interaction.customId.split("|");
     const isUser = parts[3] === "user";
     const targetId = isUser ? parts[4] : modalRoleId;
+    const triggerMode = isUser ? parts[5] : "both";
+    if (isUser && !["mention", "every", "both"].includes(triggerMode)) throw new Error("That reaction mode expired. Please start again.");
     if (!ROLE_ID_PATTERN.test(targetId || "")) throw new Error("That target selection expired. Please start again.");
     const role = isUser ? null : await interaction.guild.roles.fetch(targetId).catch(() => null);
     const member = isUser ? await interaction.guild.members.fetch(targetId).catch(() => null) : null;
@@ -1373,7 +1375,7 @@ export async function handleConfigSelect(interaction, prisma) {
       return true;
     }
     const input = new TextInputBuilder().setCustomId("reactionEmoji").setPlaceholder("🔥 or <:name:id>").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100);
-    const triggerMode = interaction.customId.split("|")[3];\n    if (!["mention", "every", "both"].includes(triggerMode)) { await interaction.reply({ content: "That reaction mode expired. Please start again.", flags: MessageFlags.Ephemeral }); return true; }\n    const modal = new ModalBuilder().setCustomId("avero-config-modal|reaction-emoji|user|" + extra + "|" + triggerMode).setTitle("Paste reaction emoji")
+    const modal = new ModalBuilder().setCustomId("avero-config-modal|reaction-emoji|user|" + extra + "|" + triggerMode).setTitle("Paste reaction emoji")
       .addLabelComponents(new LabelBuilder().setLabel("Paste one emoji").setTextInputComponent(input));
     await interaction.showModal(modal);
     return true;
@@ -1498,8 +1500,8 @@ export async function handleConfigSelect(interaction, prisma) {
       }
       emoji = selected.toString();
     }
-    await upsertAutoReactionUserPerk(prisma, interaction.guildId, userId, emoji);
-    await interaction.update({ content: "Saved personal reaction perk: " + member.toString() + " → " + emoji + ".", components: [] });
+    await upsertAutoReactionUserPerk(prisma, interaction.guildId, userId, emoji, triggerMode);
+    await interaction.update({ content: "Saved personal reaction perk: " + member.toString() + " → " + emoji + ". Trigger mode: " + triggerMode + ".", components: [] });
     return true;
   }
 
