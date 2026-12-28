@@ -169,7 +169,7 @@ function configModal(kind, settings) {
   } else if (kind === "reaction-add") {
     modal.addLabelComponents(
       textInput("reactionRoleId", "Discord role ID", "", { required: true, maxLength: 20 }),
-      textInput("reactionEmoji", "One emoji (Unicode or server custom)", "", { required: true, maxLength: 100 })
+      textInput("reactionEmoji", "Emoji (Unicode, custom markup, or custom ID)", "", { required: true, maxLength: 100 })
     );
   } else if (kind === "reaction-remove") {
     modal.addLabelComponents(
@@ -823,6 +823,7 @@ export async function handleConfigButton(interaction, prisma) {
     return true;
   }
   if (action === "intro") {
+    const settings = await getGuildSettings(prisma, interaction.guildId);
     const current = settings.introSettings ?? {};
     const buttonLines = (current.buttons ?? []).map((button) => button.label + " | " + button.url).join("\n");
     const modal = new ModalBuilder().setCustomId("avero-config-modal|intro").setTitle("Customize Avero intro");

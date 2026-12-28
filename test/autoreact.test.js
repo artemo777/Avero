@@ -20,6 +20,7 @@ function makePrisma({ enabled = true, ignoredChannelIds = [], perks = [] } = {})
 }
 function makeMessage({
   mentions = 1,
+  mentionedUserIds = [],
   roles = [],
   existingReactions = [],
   permission = true,
@@ -42,7 +43,7 @@ function makeMessage({
       system,
       channelId,
       member: { roles: { cache: new Set(roles) } },
-      mentions: { users: { size: mentions } },
+      mentions: { users: { size: mentions, has: (id) => mentionedUserIds.includes(id) } },
       reactions: { cache: existingReactions },
       channel: { parentId, permissionsFor: () => ({ has: () => permission }) },
       react: async (emoji) => { added.push(emoji); }
@@ -71,9 +72,9 @@ test("rejects text, multiple emoji and malformed custom emoji", () => {
   assert.throws(() => normalizeReactionEmoji("<:outside:123>"), /standard emoji/);
 });
 
-test("does nothing on messages without actual user mentions", async () => {
-  const { message, added } = makeMessage({ mentions: 0, roles: ["staff"] });
-  const prisma = makePrisma({ perks: [{ roleId: "staff", emoji: "🛡️" }] });
+test("does not react when a personal perk owner is neither the author nor mentioned", async () => {
+  const { message, added } = makeMessage({ mentions: 0, roles: [] });
+  const prisma = makePrisma({ perks: [{ roleId: null, userId: "30000000000000009", emoji: "🛡️" }] });
   const originalWarn = console.warn;
   const warnings = [];
   console.warn = (...args) => warnings.push(args.join(" "));
@@ -162,14 +163,14 @@ test("skips reaction attempts and reports missing Add Reactions permission", asy
   assert.match(warnings[0], /needs Add Reactions/);
 });
 
-test("adds a configured user emoji even when the message author has no configured role", async () => {
+test("adds a configured user emoji to that user’s ordinary messages", async () => {
   const { message, added } = makeMessage({ roles: [], authorId: "30000000000000001" });
   const prisma = makePrisma({ perks: [{ roleId: null, userId: "30000000000000001", emoji: "🌟" }] });
   assert.equal(await handleAutoReactionMessage(message, prisma), true);
   assert.deepEqual(added, ["🌟"]);
 });
 
-test("combines matching user and role perks without duplicate reactions", async () => {
+test("combines the author’s role and personal perks without duplicate reactions", async () => {
   const { message, added } = makeMessage({ roles: ["staff"], authorId: "30000000000000001" });
   const prisma = makePrisma({ perks: [
     { roleId: "staff", userId: null, emoji: "⭐" },
@@ -178,4 +179,25 @@ test("combines matching user and role perks without duplicate reactions", async 
   ] });
   assert.equal(await handleAutoReactionMessage(message, prisma), true);
   assert.deepEqual(added, ["⭐", "💜"]);
+});
+
+test("adds a personal reaction perk when another member mentions its owner", async () => {
+  const { message, added } = makeMessage({
+    roles: [],
+    authorId: "30000000000000002",
+    mentions: 1,
+    mentionedUserIds: ["30000000000000001"]
+  });
+  const prisma = makePrisma({
+    perks: [{ roleId: null, userId: "30000000000000001", emoji: "🌟" }]
+  });
+  assert.equal(await handleAutoReactionMessage(message, prisma), true);
+  assert.deepEqual(added, ["🌟"]);
+});
+
+test("role perks also react to ordinary messages without user mentions", async () => {
+  const { message, added } = makeMessage({ mentions: 0, roles: ["staff"] });
+  const prisma = makePrisma({ perks: [{ roleId: "staff", emoji: "🛡️" }] });
+  assert.equal(await handleAutoReactionMessage(message, prisma), true);
+  assert.deepEqual(added, ["🛡️"]);
 });
