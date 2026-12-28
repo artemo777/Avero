@@ -176,3 +176,60 @@ test("reapplying after resignation checks lifetime career shifts atomically", as
   assert.equal(result.requiredShifts, 15);
   assert.equal(result.careerShifts, 14);
 });
+
+test("work career lifecycle uses real SQLite transactions", { skip: !process.env.AVERO_SQLITE_TEST_URL }, async () => {
+  const { PrismaBetterSqlite3 } = await import("@prisma/adapter-better-sqlite3");
+  const { PrismaClient } = await import("../generated/sqlite-client/client.ts");
+  const prisma = new PrismaClient({
+    adapter: new PrismaBetterSqlite3({ url: process.env.AVERO_SQLITE_TEST_URL })
+  });
+  const userId = "work-sqlite-test-" + process.pid + "-" + Date.now();
+  const globalGuildId = "__avero_global__";
+  try {
+    await applyForJob(prisma, "guild-a", userId, "barista");
+    const start = new Date("2026-12-28T12:00:00.000Z");
+    const first = await runJobShift(prisma, "guild-a", userId, { now: start });
+    assert.equal(first.worked, true);
+    assert.equal(first.salary, 70);
+    assert.equal(first.account.balance, 70);
+
+    const blocked = await runJobShift(prisma, "guild-b", userId, {
+      now: new Date(start.getTime() + 1000)
+    });
+    assert.equal(blocked.worked, false);
+    assert.equal(blocked.reason, "cooldown");
+
+    for (let shift = 2; shift <= 15; shift++) {
+      const result = await runJobShift(prisma, "guild-a", userId, {
+        now: new Date(start.getTime() + (shift - 1) * 60 * 60 * 1000)
+      });
+      assert.equal(result.worked, true, "shift " + shift + " should complete");
+    }
+    const beforeResign = await getMemberJob(prisma, "guild-b", userId);
+    assert.equal(beforeResign.careerShifts, 15);
+    assert.equal(beforeResign.promotions, 1);
+
+    const resigned = await resignFromJob(prisma, "guild-a", userId);
+    assert.equal(resigned.resigned, true);
+    assert.equal(await getMemberJob(prisma, "guild-a", userId), null);
+
+    const reapplied = await applyForJob(prisma, "guild-b", userId, "developer");
+    assert.equal(reapplied.applied, true);
+    assert.equal(reapplied.current.careerShifts, 15);
+    assert.equal(reapplied.current.shifts, 0);
+
+    const account = await prisma.currencyAccount.findUnique({
+      where: { guildId_userId: { guildId: globalGuildId, userId } }
+    });
+    const ledger = await prisma.currencyTransaction.findMany({
+      where: { guildId: globalGuildId, userId, type: "work_shift" }
+    });
+    assert.equal(account.balance, 70 + 14 * 70 + 140);
+    assert.equal(ledger.length, 15);
+  } finally {
+    await prisma.currencyTransaction.deleteMany({ where: { guildId: globalGuildId, userId } });
+    await prisma.currencyAccount.deleteMany({ where: { guildId: globalGuildId, userId } });
+    await prisma.memberJob.deleteMany({ where: { guildId: globalGuildId, userId } });
+    await prisma.$disconnect();
+  }
+});
