@@ -45,6 +45,14 @@ export function resolveSharedCustomEmoji(client, emojiId) {
   return null;
 }
 
+export function selectAutoReactionPerkEmojis(perks, memberRoles, mentionedUsers) {
+  const hasRole = (roleId) => Boolean(roleId && memberRoles?.has?.(roleId));
+  const mentionsUser = (userId) => Boolean(userId && mentionedUsers?.has?.(userId));
+  return [...new Set((Array.isArray(perks) ? perks : [])
+    .filter((perk) => (perk.roleId && hasRole(perk.roleId)) || (perk.userId && mentionsUser(perk.userId)))
+    .map((perk) => perk.emoji))];
+}
+
 export async function handleAutoReactionMessage(message, prisma) {
   if (!message?.guildId || !message.guild || !message.author || message.author.bot ||
       message.webhookId || message.system || !message.channelId ||
@@ -56,10 +64,7 @@ export async function handleAutoReactionMessage(message, prisma) {
 
   const perks = await getAutoReactionRolePerks(prisma, message.guildId);
   const memberRoles = message.member?.roles?.cache;
-  const hasRole = (roleId) => Boolean(roleId && memberRoles?.has?.(roleId));
-  const emojis = [...new Set(perks
-    .filter((perk) => (perk.roleId && hasRole(perk.roleId)) || (perk.userId && perk.userId === message.author.id))
-    .map((perk) => perk.emoji))];
+  const emojis = selectAutoReactionPerkEmojis(perks, memberRoles, message.mentions.users);
   if (!emojis.length) return false;
 
   if (!message.reactions?.cache || typeof message.channel?.permissionsFor !== "function") return false;
