@@ -21,6 +21,7 @@ export function normalizeReactionEmoji(input) {
   }
   const custom = value.match(CUSTOM_EMOJI_PATTERN);
   if (custom) return { kind: "custom", id: custom[3], value };
+  if (CUSTOM_EMOJI_ID_PATTERN.test(value)) return { kind: "custom", id: value, value };
   const shortcode = value.match(/^:([a-zA-Z0-9_+-]+):$/u);
   if (shortcode) {
     const normalized = EMOJI_SHORTCODES[shortcode[1].toLowerCase()];
@@ -45,18 +46,18 @@ export function resolveSharedCustomEmoji(client, emojiId) {
   return null;
 }
 
-export function selectAutoReactionPerkEmojis(perks, memberRoles, mentionedUsers) {
+export function selectAutoReactionPerkEmojis(perks, memberRoles, mentionedUsers, authorId = null) {
   const hasRole = (roleId) => Boolean(roleId && memberRoles?.has?.(roleId));
   const mentionsUser = (userId) => Boolean(userId && mentionedUsers?.has?.(userId));
   return [...new Set((Array.isArray(perks) ? perks : [])
-    .filter((perk) => (perk.roleId && hasRole(perk.roleId)) || (perk.userId && mentionsUser(perk.userId)))
+    .filter((perk) => (perk.roleId && hasRole(perk.roleId)) || (perk.userId && (mentionsUser(perk.userId) || perk.userId === authorId)))
     .map((perk) => perk.emoji))];
 }
 
 export async function handleAutoReactionMessage(message, prisma) {
   if (!message?.guildId || !message.guild || !message.author || message.author.bot ||
       message.webhookId || message.system || !message.channelId ||
-      !message.mentions?.users?.size || typeof message.react !== "function") return false;
+      typeof message.react !== "function") return false;
 
   const settings = await getAutoReactionSettings(prisma, message.guildId);
   const channelScopeIds = new Set([message.channelId, message.channel?.parentId].filter(Boolean));
@@ -64,7 +65,7 @@ export async function handleAutoReactionMessage(message, prisma) {
 
   const perks = await getAutoReactionRolePerks(prisma, message.guildId);
   const memberRoles = message.member?.roles?.cache;
-  const emojis = selectAutoReactionPerkEmojis(perks, memberRoles, message.mentions.users);
+  const emojis = selectAutoReactionPerkEmojis(perks, memberRoles, message.mentions?.users, message.author.id);
   if (!emojis.length) return false;
 
   if (!message.reactions?.cache || typeof message.channel?.permissionsFor !== "function") return false;
