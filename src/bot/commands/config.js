@@ -1049,9 +1049,9 @@ export async function handleConfigModal(interaction, prisma) {
       if (!customEmoji || !customEmoji.available) throw new TypeError("Avero couldn't find that custom emoji in any server it shares. Paste its full Discord emoji markup and make sure its server is available to Avero.");
       emoji = customEmoji.toString();
     }
-    if (isUser) await upsertAutoReactionUserPerk(prisma, interaction.guildId, targetId, emoji);
+    if (isUser) await upsertAutoReactionUserPerk(prisma, interaction.guildId, targetId, emoji, triggerMode);
     else await upsertAutoReactionRolePerk(prisma, interaction.guildId, targetId, emoji);
-    await interaction.reply({ content: "Saved reaction perk: " + (isUser ? member.toString() : role.toString()) + " → " + emoji + ". Avero accepts one Unicode or shared custom emoji.", flags: MessageFlags.Ephemeral });
+    await interaction.reply({ content: "Saved reaction perk: " + (isUser ? member.toString() : role.toString()) + " → " + emoji + (isUser ? ". Trigger mode: " + triggerMode + "." : ".") + " Avero accepts one Unicode or shared custom emoji.", flags: MessageFlags.Ephemeral });
     return true;
   }
   if (kind === "reaction-add") {
@@ -1358,6 +1358,11 @@ export async function handleConfigSelect(interaction, prisma) {
   }
 
   if (action === "reaction-user-paste") {
+    const triggerMode = interaction.customId.split("|")[3];
+    if (!["mention", "every", "both"].includes(triggerMode)) {
+      await interaction.reply({ content: "That reaction mode expired. Please start again.", flags: MessageFlags.Ephemeral });
+      return true;
+    }
     if (!ROLE_ID_PATTERN.test(extra || "")) {
       await interaction.reply({ content: "That member selection was invalid.", flags: MessageFlags.Ephemeral });
       return true;
@@ -1368,7 +1373,7 @@ export async function handleConfigSelect(interaction, prisma) {
       return true;
     }
     const input = new TextInputBuilder().setCustomId("reactionEmoji").setPlaceholder("🔥 or <:name:id>").setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(100);
-    const modal = new ModalBuilder().setCustomId("avero-config-modal|reaction-emoji|user|" + extra).setTitle("Paste reaction emoji")
+    const triggerMode = interaction.customId.split("|")[3];\n    if (!["mention", "every", "both"].includes(triggerMode)) { await interaction.reply({ content: "That reaction mode expired. Please start again.", flags: MessageFlags.Ephemeral }); return true; }\n    const modal = new ModalBuilder().setCustomId("avero-config-modal|reaction-emoji|user|" + extra + "|" + triggerMode).setTitle("Paste reaction emoji")
       .addLabelComponents(new LabelBuilder().setLabel("Paste one emoji").setTextInputComponent(input));
     await interaction.showModal(modal);
     return true;
@@ -1467,6 +1472,11 @@ export async function handleConfigSelect(interaction, prisma) {
 
   if (action === "reaction-user-unicode" || action === "reaction-user-custom") {
     const userId = extra;
+    const triggerMode = interaction.customId.split("|")[3];
+    if (!["mention", "every", "both"].includes(triggerMode)) {
+      await interaction.update({ content: "That reaction mode expired. Please start again.", components: [] });
+      return true;
+    }
     const member = await interaction.guild.members.fetch(userId).catch(() => null);
     if (!member) {
       await interaction.update({ content: "That member is no longer available.", components: [] });
