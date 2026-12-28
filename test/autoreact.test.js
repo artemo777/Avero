@@ -190,7 +190,8 @@ test("adds a personal reaction perk when another member explicitly mentions its 
     roles: [],
     authorId: "30000000000000002",
     mentions: 1,
-    mentionedUserIds: ["30000000000000001"]
+    mentionedUserIds: ["30000000000000001"],
+    content: "hello <@30000000000000001>"
   });
   const prisma = makePrisma({
     perks: [{ roleId: null, userId: "30000000000000001", emoji: "🌟" }]
