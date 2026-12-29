@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
-import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } from "discord.js";
+import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, MessageFlags } from "discord.js";
+import { createEmbed } from "../../../averoui/index.js";
 import { createCanvas } from "@napi-rs/canvas";
 import { createGameSession, getActiveGameSession, completeGameSession } from "../../db/game-session-repository.js";
 
@@ -81,13 +82,14 @@ function response(userId, sessionId, state) {
   const image = new AttachmentBuilder(cardArt(state.player, state.dealer, !finished && state.dealer.length > 1, state.result), { name: "blackjack.png" });
   const playerTotal = blackjackValue(state.player);
   const dealerTotal = finished ? blackjackValue(state.dealer) : "?";
-  const embed = new EmbedBuilder()
-    .setColor(finished ? (state.outcome === "win" ? 0x36a879 : state.outcome === "loss" ? 0xc6535c : 0xd7b56d) : 0x526d82)
-    .setTitle(finished ? (state.result ?? "Round complete") : "Blackjack")
-    .setDescription("**You:** " + playerTotal + "  ·  **Dealer:** " + dealerTotal + "\n" +
-      (finished ? "Round recorded in your Avero game stats. No currency is wagered." : "Hit to draw a card, or stand to let the dealer play."))
-    .setImage("attachment://blackjack.png")
-    .setFooter({ text: "FREE PLAY  •  NO BETS  •  AVERO" });
+  const embed = createEmbed({
+    color: finished ? (state.outcome === "win" ? 0x36a879 : state.outcome === "loss" ? 0xc6535c : 0xd7b56d) : 0x526d82,
+    title: finished ? (state.result ?? "Round complete") : "Blackjack",
+    description: "**You:** " + playerTotal + "  ·  **Dealer:** " + dealerTotal + "\\n" +
+      (finished ? "Round recorded in your Avero game stats. No currency is wagered." : "Hit to draw a card, or stand to let the dealer play."),
+    image: "attachment://blackjack.png",
+    footer: "FREE PLAY  •  NO BETS  •  AVERO"
+  });
   return { embeds: [embed], files: [image], components: [makeButtons(userId, sessionId, !finished)], allowedMentions: { parse: [] } };
 }
 
