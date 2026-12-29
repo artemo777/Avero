@@ -14,6 +14,9 @@ test("promotion announcements use a compatible text follow-up instead of Compone
   assert.match(payload.content, /Promotion unlocked/);
   assert.match(payload.content, /Level II/);
   assert.match(payload.content, /Community Designer/);
+  assert.match(payload.content, /Promotion unlocked!\n<@12345678901234567> congratulations/);
+  assert.match(payload.content, /!\n\n-# Manager's note:/);
+  assert.doesNotMatch(payload.content, /\\\\n/);
   assert.deepEqual(payload.allowedMentions, { users: [userId] });
   assert.equal(payload.components, undefined);
   assert.equal(payload.flags, undefined);
