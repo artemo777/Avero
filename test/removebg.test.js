@@ -30,9 +30,9 @@ test("reports a useful error when Gemini returns no image", () => {
 });
 
 test("animation extraction is capped to four seconds, two frames per second and eight frames", () => {
-  const args = buildFrameExtractionArgs("/tmp/input.mp4", "/tmp/frame-%03d.png");
+  const args = buildFrameExtractionArgs("/tmp/input.mp4", "/tmp/frame-%03d.jpg");
   assert.ok(args.includes("4"));
   assert.ok(args.includes("fps=2,scale=768:-2:flags=lanczos"));
   assert.ok(args.includes("8"));
-  assert.ok(args.includes("/tmp/frame-%03d.png"));
+  assert.ok(args.includes("/tmp/frame-%03d.jpg"));
 });
