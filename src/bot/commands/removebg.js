@@ -123,13 +123,13 @@ async function removeBgFromAnimation(attachment, source, kind) {
       const frame = await readFile(path.join(dir, name));
       processed.push(await callGeminiRemoveBackground(frame, "image/png"));
     }
-    const output = path.join(dir, kind === "gif" ? "result.gif" : "result.mp4");
+    const output = path.join(dir, kind === "gif" ? "result.gif" : "result.webm");
     const sequence = path.join(dir, "out-%03d.png");
     for (let i = 0; i < processed.length; i += 1) await writeFile(sequence.replace("%03d", String(i + 1).padStart(3, "0")), processed[i]);
     if (kind === "gif") {
       await runFfmpeg(["-y", "-framerate", "2", "-i", sequence, "-vf", "split[s0][s1];[s0]palettegen=reserve_transparent=1[p];[s1][p]paletteuse", "-loop", "0", output]);
     } else {
-      await runFfmpeg(["-y", "-framerate", "2", "-i", sequence, "-i", input, "-map", "0:v:0", "-map", "1:a?", "-t", String(MAX_DURATION_SECONDS), "-c:v", "libx264", "-pix_fmt", "yuva420p", "-preset", "veryfast", "-crf", "23", "-c:a", "aac", "-shortest", "-movflags", "+faststart", output]);
+      await runFfmpeg(["-y", "-framerate", "2", "-i", sequence, "-i", input, "-map", "0:v:0", "-map", "1:a?", "-t", String(MAX_DURATION_SECONDS), "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-deadline", "realtime", "-cpu-used", "5", "-b:v", "0", "-crf", "34", "-c:a", "libopus", "-shortest", output]);
     }
     const size = (await stat(output)).size;
     if (!size || size > MAX_OUTPUT) throw new RangeError("The processed animation exceeds Discord's 8 MiB upload limit. Try a shorter or smaller source.");
@@ -150,7 +150,7 @@ async function removeBackground(attachment) {
   const isVideo = type.startsWith("video/") || /\.(mp4|mov|webm|mkv|m4v)$/.test(name);
   if (isGif || isVideo) {
     const output = await removeBgFromAnimation(attachment, source, isGif ? "gif" : "video");
-    return new AttachmentBuilder(output, { name: isGif ? "avero-transparent.gif" : "avero-transparent.mp4" });
+    return new AttachmentBuilder(output, { name: isGif ? "avero-transparent.gif" : "avero-transparent.webm" });
   }
   const mimeType = getMimeType(attachment, source);
   const output = await callGeminiRemoveBackground(source, mimeType);
