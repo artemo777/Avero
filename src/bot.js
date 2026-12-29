@@ -66,7 +66,7 @@ let stopLiveLeaderboards = null;
 let stopCommandReminders = null;
 let stopCreatorUploadMonitoring = null;
 let guildSettingsWarmup = Promise.resolve();
-const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
+const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault", "bj"]);
 const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks", "pet"]);
 async function refreshAveroServerEmojis(client) {
   const results = await Promise.all([...client.guilds.cache.values()].map(async (guild) => {
@@ -345,6 +345,11 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
       const action = interaction.customId.split("|")[2];
       if (action?.startsWith("bj_")) {
+        const settings = await getGuildSettings(getPrismaClient(), interaction.guildId);
+        if (!settings.gamesEnabled) {
+          await interaction.reply({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral });
+          return;
+        }
         await handleBlackjackComponent(interaction, getPrismaClient());
         return;
       }
