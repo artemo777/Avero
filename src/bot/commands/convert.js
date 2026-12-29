@@ -169,9 +169,13 @@ async function loadCaptionEmoji(token) {
   return captionEmojiCache.get(token.key);
 }
 
+export function getCaptionBarMetrics(width) {
+  const fontSize = Math.max(20, Math.min(52, Math.round(width / 18)));
+  return { fontSize, boxHeight: Math.max(120, Math.round(fontSize * 3.2)) };
+}
+
 async function renderCaptionBar(width, caption) {
-  const fontSize = Math.max(18, Math.min(44, Math.round(width / 22)));
-  const boxHeight = Math.max(90, fontSize * 2.8);
+  const { fontSize, boxHeight } = getCaptionBarMetrics(width);
   const canvas = createCanvas(width, boxHeight);
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#ffffff";

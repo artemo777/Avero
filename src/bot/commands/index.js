@@ -27,6 +27,7 @@ import { titlesCommand } from "./titles.js";
 import { reputationCommand } from "./reputation.js";
 import { leaderboardCommand } from "./leaderboard.js";
 import { convertCommand } from "./convert.js";
+import { removeBgCommand } from "./removebg.js";
 import { petCommand } from "./pet.js";
 import { remindersCommand } from "./reminders.js";
 import { creatorCommand } from "./creator.js";
@@ -62,6 +63,7 @@ export const commands = Object.freeze([
   reputationCommand,
   leaderboardCommand,
   convertCommand,
+  removeBgCommand,
   petCommand,
   remindersCommand,
   creatorCommand
