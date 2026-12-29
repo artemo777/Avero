@@ -1,0 +1,3 @@
+# Install once on the Avero host (CPU-only inference; no API key).
+Pillow>=10,<13
+rembg[cpu]>=2.0.67,<3
