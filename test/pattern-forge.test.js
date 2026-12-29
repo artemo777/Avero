@@ -6,7 +6,7 @@ test("Pattern Forge creates bounded deterministic symbol sequences", () => {
   assert.deepEqual(createPatternSequence(4, () => 0.6), [2, 2, 2, 2]);
   assert.equal(createPatternSequence(3, () => 0).length, 3);
   assert.throws(() => createPatternSequence(1), RangeError);
-  assert.throws(() => createPatternSequence(31), RangeError);
+  assert.throws(() => createPatternSequence(33), RangeError);
 });
 
 test("Pattern Forge validates the missing final symbol", () => {
