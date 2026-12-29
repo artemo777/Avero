@@ -50,7 +50,7 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --onnxruntime-node-install=skip --no-audit --no-fund
       - name: Upload generated lockfile for dependency lock update
         uses: actions/upload-artifact@v4
         with:
@@ -84,3 +84,31 @@ jobs:
         env:
           AVERO_SQLITE_TEST_URL: file:./ci-validation.sqlite
 
+
+  sync-lockfile:
+    name: Sync package lockfile after successful main tests
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Update lockfile without installing packages or running scripts
+        run: npm install --package-lock-only --ignore-scripts --onnxruntime-node-install=skip --no-audit --no-fund
+      - name: Commit lockfile when it changed
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json is already synchronized"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore: sync package lockfile"
+          git push
