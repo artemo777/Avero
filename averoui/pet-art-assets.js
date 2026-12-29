@@ -55,13 +55,22 @@ export function getPetArtwork(species) {
     return null;
   }
 
-  const image = new Image();
-  image.src = data;
-  if (!image.width || !image.height) {
-    throw new Error("Pet artwork is invalid for species: " + species);
+  try {
+    const image = new Image();
+    image.src = data;
+    if (!image.width || !image.height) {
+      // Optional artwork bundles may contain a corrupt or unsupported image.
+      // Keep the built-in Canvas illustration available instead of failing
+      // the entire /pet command.
+      imageCache.set(species, null);
+      return null;
+    }
+    imageCache.set(species, image);
+    return image;
+  } catch {
+    imageCache.set(species, null);
+    return null;
   }
-  imageCache.set(species, image);
-  return image;
 }
 
 export function clearPetArtworkCache() {
