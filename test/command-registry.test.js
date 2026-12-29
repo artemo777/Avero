@@ -13,6 +13,7 @@ test("all Avero slash commands have unique valid names and executable handlers",
   assert.equal(map.has("activity"), false, "the retired /activity command must not be registered");
   assert.ok(map.has("admin"), "the admin economy controls must be registered globally");
   assert.ok(map.has("ai"), "the Avero AI slash command must be registered globally");
+  assert.ok(map.has("removebg"), "the Gemini background-removal command must be registered globally");
   assert.equal(map.size, definitions.length);
   assert.equal(new Set(definitions.map((command) => command.name)).size, definitions.length);
 
