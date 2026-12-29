@@ -12,7 +12,7 @@ function fakePrisma() {
     memberJob: {
       async findUnique() { return job ? { ...job } : null; },
       async create({ data }) {
-        job = { ...data, id: "job-1", shifts: 0, promotions: 0, lastShiftAt: null };
+        job = { ...data, id: "job-1", shifts: 0, careerShifts: 0, promotions: 0, lastShiftAt: null };
         return { ...job };
       },
       async update({ data }) { job = { ...job, ...data }; return { ...job }; },
@@ -127,6 +127,30 @@ test("resignation cannot overwrite a career state that changed concurrently", as
   assert.equal(result.resigned, false);
   assert.equal(result.reason, "state_changed");
   assert.equal(result.current.jobId, "barista");
+});
+
+test("resignation retries when only shift counters changed during the request", async () => {
+  const prisma = fakePrisma();
+  await applyForJob(prisma, "guild", "member", "barista");
+  const originalUpdateMany = prisma.memberJob.updateMany.bind(prisma.memberJob);
+  let attempts = 0;
+  prisma.memberJob.updateMany = async (args) => {
+    attempts++;
+    if (attempts === 1) {
+      await prisma.memberJob.update({ data: {
+        shifts: 1,
+        careerShifts: 1,
+        promotions: 0,
+        lastShiftAt: new Date("2026-12-29T08:00:00.000Z")
+      } });
+      return { count: 0 };
+    }
+    return originalUpdateMany(args);
+  };
+  const result = await resignFromJob(prisma, "guild", "member");
+  assert.equal(result.resigned, true);
+  assert.equal(attempts, 2);
+  assert.equal((await getMemberJob(prisma, "guild", "member")), null);
 });
 
 test("a work shift retries once when its first state comparison loses a race", async () => {
