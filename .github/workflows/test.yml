@@ -50,7 +50,13 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
       - name: Install dependencies
-        run: npm install --no-audit --no-fund\n      - name: Upload generated lockfile for dependency lock update\n        uses: actions/upload-artifact@v4\n        with:\n          name: removebg-generated-lockfile\n          path: package-lock.json\n          retention-days: 1
+        run: npm install --no-audit --no-fund
+      - name: Upload generated lockfile for dependency lock update
+        uses: actions/upload-artifact@v4
+        with:
+          name: removebg-generated-lockfile
+          path: package-lock.json
+          retention-days: 1
       - name: Generate Prisma client
         run: npm run db:generate
       - name: Validate isolated SQLite schema
