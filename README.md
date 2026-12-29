@@ -38,7 +38,7 @@ npm install
 cp .env.example .env
 ```
 
-The optional `/removebg` command uses local CPU-only U²-NetP inference through ONNX Runtime. It supports PNG, JPG and WebP images with any salient subject; GIF and video input are not supported. The 4.6 MB model is downloaded into a temporary job folder for each request and deleted afterward. Jobs are serialized and inference is limited to one CPU thread. No Python, FFmpeg or Gemini image API key is required.
+The optional `/removebg` command uses local CPU-only U²-NetP inference through ONNX Runtime. It supports PNG, JPG and WebP images with any salient subject; GIF and video input are not supported. The 4.6 MB model is downloaded into a temporary job folder for each request and deleted afterward. Jobs are serialized and inference is limited to one CPU thread. No Python, FFmpeg or Gemini image API key is needed.
 
 Add your Discord application credentials and database connection to `.env`, then run:
 
