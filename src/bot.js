@@ -65,7 +65,7 @@ let stopLiveLeaderboards = null;
 let stopCommandReminders = null;
 let stopCreatorUploadMonitoring = null;
 let guildSettingsWarmup = Promise.resolve();
-const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault"]);
+const gameCommandNames = new Set(["games", "coinflip", "guess", "rps", "vault", "pattern"]);
 const currencyCommandNames = new Set(["ask", "balance", "daily", "work", "scavenge", "shop", "buy", "inventory", "contracts", "perks", "pet"]);
 async function refreshAveroServerEmojis(client) {
   const results = await Promise.all([...client.guilds.cache.values()].map(async (guild) => {
@@ -394,7 +394,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const prisma = getPrismaClient();
       await guildSettingsWarmup;
       const settings = await getGuildSettings(prisma, interaction.guildId);
-      const gameActions = new Set(["games", "guess", "coinflip", "rps", "vault", "pick3_start", "pick3", "mine_start", "mine_pick"]);
+      const gameActions = new Set(["games", "guess", "coinflip", "rps", "vault", "pick3_start", "pick3", "mine_start", "mine_pick", "pattern_pick", "pattern_restart"]);
       const currencyActions = new Set(["balance", "daily", "work", "scavenge", "shop", "shop_page", "shop_category", "buy", "inventory", "collections", "collections_page", "work_page", "collection_page", "collection_first", "collection_prev", "collection_next", "collection_last", "item", "equip_badge", "unequip_badge", "equip_frame", "unequip_frame", "equip_avatar_decoration", "unequip_avatar_decoration", "profile_accent", "profile_banner", "profile_avatar", "profile_frame", "profile_badges", "profile_accent_select", "profile_banner_select", "profile_style_select", "profile_badges_select", "cosmetic_accent_select"]);
       if (gameActions.has(action) && !settings.gamesEnabled) {
         await acknowledgedInteraction.followUp({ content: "Games are paused by this server's admins.", flags: MessageFlags.Ephemeral });
