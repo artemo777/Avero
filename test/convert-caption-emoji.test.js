@@ -46,3 +46,14 @@ import { buildCaptionGifInputArgs } from "../src/bot/commands/convert.js";
 test("caption processing reads one source GIF cycle while output remains looping", () => {
   assert.deepEqual(buildCaptionGifInputArgs("/tmp/source.gif"), ["-ignore_loop", "1", "-i", "/tmp/source.gif"]);
 });
+
+import { getCaptionBarMetrics } from "../src/bot/commands/convert.js";
+
+test("caption bar uses larger, more readable text and a taller white box", () => {
+  const oldFont = Math.max(18, Math.min(44, Math.round(800 / 22)));
+  const oldHeight = Math.max(90, oldFont * 2.8);
+  const metrics = getCaptionBarMetrics(800);
+  assert.ok(metrics.fontSize > oldFont);
+  assert.ok(metrics.boxHeight > oldHeight);
+  assert.equal(metrics.boxHeight, Math.max(120, Math.round(metrics.fontSize * 3.2)));
+});
