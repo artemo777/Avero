@@ -100,26 +100,40 @@ export async function applyForJob(prisma, guildId, userId, jobId) {
 
 export async function resignFromJob(prisma, guildId, userId) {
   const memberKey = key(guildId, userId);
-  return retryTransaction(prisma, async (tx) => {
-    const current = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
-    if (!current || current.jobId === "unemployed") return { resigned: false, reason: "not_employed" };
-    const resigned = await tx.memberJob.updateMany({
-      where: {
-        ...memberKey,
-        jobId: current.jobId,
-        shifts: current.shifts,
-        promotions: current.promotions,
-        lastShiftAt: current.lastShiftAt
-      },
-      data: { jobId: "unemployed", shifts: 0, promotions: 0 }
+
+  // A shift can update counters and lastShiftAt while resignation is being
+  // processed. Those fields do not identify a different career. Retry using
+  // the latest lifetime counter, and only refuse if the active job changed.
+  for (let attempt = 0; attempt < MAX_TRANSACTION_ATTEMPTS; attempt++) {
+    const result = await retryTransaction(prisma, async (tx) => {
+      const current = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
+      if (!current || current.jobId === "unemployed") return { resigned: false, reason: "not_employed" };
+
+      const resigned = await tx.memberJob.updateMany({
+        where: {
+          ...memberKey,
+          jobId: current.jobId,
+          careerShifts: current.careerShifts ?? 0
+        },
+        data: { jobId: "unemployed", shifts: 0, promotions: 0 }
+      });
+      if (resigned.count === 1) return { resigned: true, current };
+
+      const latest = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
+      if (!latest || latest.jobId === "unemployed") {
+        return { resigned: false, reason: "not_employed", current: latest };
+      }
+      if (latest.jobId !== current.jobId) {
+        return { resigned: false, reason: "state_changed", current: latest };
+      }
+      return { resigned: false, reason: "retry", current: latest };
     });
-    if (resigned.count === 1) return { resigned: true, current };
-    const latest = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
-    if (!latest || latest.jobId === "unemployed") {
-      return { resigned: false, reason: "not_employed", current: latest };
-    }
-    return { resigned: false, reason: "state_changed", current: latest };
-  });
+    if (result.reason !== "retry") return result;
+  }
+
+  const latest = await prisma.memberJob.findUnique({ where: { guildId_userId: memberKey } });
+  if (!latest || latest.jobId === "unemployed") return { resigned: false, reason: "not_employed", current: latest };
+  return { resigned: false, reason: "state_changed", current: latest };
 }
 
 export async function runJobShift(prisma, guildId, userId, { now = new Date(), cooldownMs = WORK_SHIFT_COOLDOWN_MS, bonusCoins = 0 } = {}) {
