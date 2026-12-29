@@ -4,7 +4,7 @@ import { renderLeaderboardPage, LEADERBOARD_CATEGORIES } from "../leaderboards.j
 export const leaderboardCommand = Object.freeze({
   data: Object.freeze({
     name: "leaderboard",
-    description: "See the top Avero members across five activity rankings.",
+    description: "See the top Avero members across six activity rankings.",
     options: [{
       type: 3,
       name: "category",
