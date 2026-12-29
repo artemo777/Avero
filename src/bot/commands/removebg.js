@@ -104,7 +104,7 @@ function getMimeType(attachment, buffer) {
   const name = String(attachment?.name ?? "").toLowerCase();
   const type = String(attachment?.contentType ?? "").toLowerCase().split(";")[0].trim();
   if (buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return "image/png";
-  if ((buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) || type === "image/jpeg" || /\\.jpe?g$/.test(name)) return "image/jpeg";
+  if ((buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) || type === "image/jpeg" || /\.jpe?g$/.test(name)) return "image/jpeg";
   if (type === "image/webp" || /\.webp$/.test(name)) return "image/webp";
   throw new TypeError("Use a PNG, JPG or WebP image, GIF, MP4, MOV or WebM video.");
 }
@@ -117,7 +117,7 @@ async function removeBgFromAnimation(attachment, source, kind) {
     const pattern = path.join(dir, "frame-%03d.jpg");
     await writeFile(input, source);
     await runFfmpeg(buildFrameExtractionArgs(input, pattern));
-    const frames = (await readdir(dir)).filter((name) => /^frame-\\d{3}\\.jpg$/.test(name)).sort();
+    const frames = (await readdir(dir)).filter((name) => /^frame-\d{3}\.jpg$/.test(name)).sort();
     if (!frames.length) throw new TypeError("Avero couldn't read any frames from that animation.");
     const processed = [];
     for (const name of frames) {
