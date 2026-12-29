@@ -31,6 +31,7 @@ import { removeBgCommand } from "./removebg.js";
 import { petCommand } from "./pet.js";
 import { remindersCommand } from "./reminders.js";
 import { creatorCommand } from "./creator.js";
+import { patternCommand } from "./pattern.js";
 
 export const commands = Object.freeze([
   pingCommand,
@@ -66,5 +67,6 @@ export const commands = Object.freeze([
   removeBgCommand,
   petCommand,
   remindersCommand,
-  creatorCommand
+  creatorCommand,
+  patternCommand
 ]);
