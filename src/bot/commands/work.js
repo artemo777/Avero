@@ -68,7 +68,9 @@ export const workCommand = Object.freeze({
       const result = await runJobShift(prisma, interaction.guildId, interaction.user.id, {
         cooldownMs: ownedTools.has("hourglass") ? 55 * 60 * 1000 : undefined,
         bonusCoins: ownedTools.has("repair_kit") ? 5 : 0,
-        now
+        // Work timestamps are written using the host clock; use that same clock
+        // for cooldown checks instead of Discord interaction creation time.
+        now: new Date()
       });
       const description = result.worked
         ? getFlaticonEmoji("coin-hand", "🪙") + " " + bold("+" + result.salary.toLocaleString("en-US") + " coins") + " · " + result.job.name + "\nWallet: **" + result.account.balance.toLocaleString("en-US") + "**\n" + result.current.shifts + " shifts · " + "★".repeat(result.current.promotions) + "☆".repeat(3 - result.current.promotions) +
