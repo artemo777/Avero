@@ -54,7 +54,12 @@ function runProcess(command, args, options = {}) {
 }
 
 function runFfmpeg(args) {
-  return runProcess("ffmpeg", args, { timeoutMs: 90000 });
+  return runProcess("ffmpeg", args, { timeoutMs: 90000 }).catch((error) => {
+    if (error?.code === "ENOENT") {
+      throw new TypeError("GIF and video background removal needs FFmpeg installed on the Avero server.");
+    }
+    throw error;
+  });
 }
 
 async function downloadAttachment(attachment) {
