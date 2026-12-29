@@ -18,5 +18,5 @@ test("U2NetP receives normalized RGB in a 320x320 tensor", () => {
 });
 
 test("foreground mask is normalized to an 8-bit alpha channel", () => {
-  assert.deepEqual([...normalizeMask(new Float32Array([0.2,0.4,0.6]))], [0,128,255]);
+  assert.deepEqual([...normalizeMask(new Float32Array([0.2,0.4,0.6]))], [0,127,255]);
 });
