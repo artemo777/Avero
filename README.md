@@ -12,7 +12,7 @@ Avero brings a virtual economy, interactive games, profile customisation and use
 | **Games** | Quick-play games, achievements, collections and leaderboards. |
 | **Pets & profiles** | Adoptable pets, outfits, profile cards, badges and titles. |
 | **Server tools** | Autoresponders, reaction perks, role-based command access and reminders. |
-| **Media tools** | GIF conversion, captions, resizing and image filters. |
+| **Media tools** | GIF conversion, captions, resizing, image filters and local background removal. |
 | **Custom interface** | Consistent Discord Components V2 panels and original artwork. |
 
 Use slash commands or the `avero` message prefix. Run `/help` in Discord to see what's available.
@@ -38,7 +38,7 @@ npm install
 cp .env.example .env
 ```
 
-Add your Discord application credentials and database connection to `.env`, then run:
+For the optional `/removebg` command, install its CPU-only Python dependencies once with `python3 -m pip install -r requirements-removebg.txt`. GIF and video support also needs FFmpeg installed on the host. Background removal runs locally with one CPU thread and a small U2NetP model; media, model downloads and temporary files are removed after each job, so the model is downloaded again on the next request. No Gemini image API key is used.\n\nAdd your Discord application credentials and database connection to `.env`, then run:
 
 ```bash
 npm run bot
