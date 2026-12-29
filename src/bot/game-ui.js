@@ -732,7 +732,7 @@ export function renderPromotionAnnouncement(result, userId) {
     3: "Manager's note: Outstanding work. You are now at the top rank."
   };
   return {
-    content: flaticonEmoji("trophy", "🏆") + " **Promotion unlocked!**\\n<@" + userId + "> congratulations on reaching **" + rank + "** as **" + result.job.name + "**!\\n\\n-# " + (comments[result.promotion] ?? "Manager's note: Well earned. Keep up the great work.") + "\\n\\n**PROMOTION AWARDED**",
+    content: flaticonEmoji("trophy", "🏆") + " **Promotion unlocked!**\n<@" + userId + "> congratulations on reaching **" + rank + "** as **" + result.job.name + "**!\n\n-# " + (comments[result.promotion] ?? "Manager's note: Well earned. Keep up the great work.") + "\n\n**PROMOTION AWARDED**",
     allowedMentions: { users: [userId] }
   };
 }
