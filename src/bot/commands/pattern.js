@@ -28,7 +28,7 @@ export const patternCommand = Object.freeze({
       sections: ["**Round 1** · Memorize the sequence, then pick what comes next."],
       sectionThumbnails: [filename],
       buttons,
-      footer: "FREE PLAY • PERSONAL BESTS • 2-MINUTE ROUND"
+      footer: "FREE PLAY • GLOBAL LEADERBOARD • 2-MINUTE ROUND"
     }), [new AttachmentBuilder(renderPatternCard(sequence, 1), { name: filename })]);
     await interaction.reply(payload);
   }
