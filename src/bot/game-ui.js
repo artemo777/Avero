@@ -354,7 +354,7 @@ export function renderGames(userId) {
   ];
   return gamePayload(createGamePanel({
     title: flaticonEmoji("grid", "🎮") + " Choose your game",
-    description: getAssetSymbol("coin") + " **Coinflip** · heads or tails\n" + uiEmoji("guess", "🎯") + " **Guess** · pick 1–5\n" + uiEmoji("rock", "✊") + " **RPS** · choose your move\n" + uiEmoji("vault", "🔐") + " **Vault** · solve the daily code\n⛏️ **Mine Tiles** · uncover a tile for a small reward\n\n-# Free games · no wagers · eligible wins earn coins with no shared reward cooldown.",
+    description: getAssetSymbol("coin") + " **Coinflip** · heads or tails\n" + uiEmoji("guess", "🎯") + " **Guess** · pick 1–5\n" + uiEmoji("rock", "✊") + " **RPS** · choose your move\n" + uiEmoji("vault", "🔐") + " **Vault** · solve the daily code\n⛏️ **Mine Tiles** · uncover a tile for a small reward\n🧩 **Pattern Forge** · remember the symbol sequence\n\n-# Free games · no wagers · eligible wins earn coins with no shared reward cooldown.",
     eyebrow: "GAMES",
     footer: "QUICK PLAY • FREE TO PLAY • COLLECTION ATLAS",
     buttons: gameButtons,
