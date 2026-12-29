@@ -6,6 +6,7 @@ import path from "node:path";
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 
 const MAX_INPUT = 32 * 1024 * 1024;
+const MAX_GEMINI_IMAGE_INPUT = 7 * 1024 * 1024;
 const MAX_OUTPUT = 8 * 1024 * 1024;
 const MAX_FRAMES = 8;
 const MAX_DURATION_SECONDS = 4;
@@ -26,7 +27,7 @@ export function buildGeminiRemoveBackgroundPrompt() {
 }
 
 export function buildFrameExtractionArgs(input, outputPattern) {
-  return ["-y", "-i", input, "-t", String(MAX_DURATION_SECONDS), "-vf", "fps=2,scale=768:-2:flags=lanczos", "-frames:v", String(MAX_FRAMES), outputPattern];
+  return ["-y", "-i", input, "-t", String(MAX_DURATION_SECONDS), "-vf", "fps=2,scale=768:-2:flags=lanczos", "-q:v", "4", "-frames:v", String(MAX_FRAMES), outputPattern];
 }
 
 function runFfmpeg(args) {
@@ -103,7 +104,7 @@ function getMimeType(attachment, buffer) {
   const name = String(attachment?.name ?? "").toLowerCase();
   const type = String(attachment?.contentType ?? "").toLowerCase().split(";")[0].trim();
   if (buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) return "image/png";
-  if (buffer.subarray(0, 3).toString("ascii") === "FFD" || type === "image/jpeg" || /\.jpe?g$/.test(name)) return "image/jpeg";
+  if ((buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) || type === "image/jpeg" || /\\.jpe?g$/.test(name)) return "image/jpeg";
   if (type === "image/webp" || /\.webp$/.test(name)) return "image/webp";
   throw new TypeError("Use a PNG, JPG or WebP image, GIF, MP4, MOV or WebM video.");
 }
@@ -113,15 +114,15 @@ async function removeBgFromAnimation(attachment, source, kind) {
   try {
     const inputExt = kind === "gif" ? ".gif" : (path.extname(attachment.name || "") || ".mp4");
     const input = path.join(dir, "source" + inputExt);
-    const pattern = path.join(dir, "frame-%03d.png");
+    const pattern = path.join(dir, "frame-%03d.jpg");
     await writeFile(input, source);
     await runFfmpeg(buildFrameExtractionArgs(input, pattern));
-    const frames = (await readdir(dir)).filter((name) => /^frame-\d{3}\.png$/.test(name)).sort();
+    const frames = (await readdir(dir)).filter((name) => /^frame-\\d{3}\\.jpg$/.test(name)).sort();
     if (!frames.length) throw new TypeError("Avero couldn't read any frames from that animation.");
     const processed = [];
     for (const name of frames) {
       const frame = await readFile(path.join(dir, name));
-      processed.push(await callGeminiRemoveBackground(frame, "image/png"));
+      processed.push(await callGeminiRemoveBackground(frame, "image/jpeg"));
     }
     const output = path.join(dir, kind === "gif" ? "result.gif" : "result.webm");
     const sequence = path.join(dir, "out-%03d.png");
@@ -129,7 +130,7 @@ async function removeBgFromAnimation(attachment, source, kind) {
     if (kind === "gif") {
       await runFfmpeg(["-y", "-framerate", "2", "-i", sequence, "-vf", "split[s0][s1];[s0]palettegen=reserve_transparent=1[p];[s1][p]paletteuse", "-loop", "0", output]);
     } else {
-      await runFfmpeg(["-y", "-framerate", "2", "-i", sequence, "-i", input, "-map", "0:v:0", "-map", "1:a?", "-t", String(MAX_DURATION_SECONDS), "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-deadline", "realtime", "-cpu-used", "5", "-b:v", "0", "-crf", "34", "-c:a", "libopus", "-shortest", output]);
+      await runFfmpeg(["-y", "-framerate", "2", "-i", sequence, "-i", input, "-map", "0:v:0", "-map", "1:a?", "-t", String(MAX_DURATION_SECONDS), "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0", "-deadline", "realtime", "-cpu-used", "5", "-b:v", "0", "-crf", "34", "-c:a", "libopus", "-shortest", output]);
     }
     const size = (await stat(output)).size;
     if (!size || size > MAX_OUTPUT) throw new RangeError("The processed animation exceeds Discord's 8 MiB upload limit. Try a shorter or smaller source.");
@@ -153,6 +154,7 @@ async function removeBackground(attachment) {
     return new AttachmentBuilder(output, { name: isGif ? "avero-transparent.gif" : "avero-transparent.webm" });
   }
   const mimeType = getMimeType(attachment, source);
+  if (source.length > MAX_GEMINI_IMAGE_INPUT) throw new RangeError("Gemini image uploads must be 7 MiB or smaller. Resize or compress this image and try again.");
   const output = await callGeminiRemoveBackground(source, mimeType);
   if (output.length > MAX_OUTPUT) throw new RangeError("The transparent PNG exceeds Discord's 8 MiB upload limit. Try a smaller source image.");
   return new AttachmentBuilder(output, { name: "avero-transparent.png" });
