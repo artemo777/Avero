@@ -30,6 +30,7 @@ import { startCommandReminders } from "./bot/reminders.js";
 import { installConsoleLogger, log } from "./bot/logger.js";
 import { isButtonLikeInteraction } from "./bot/component-interactions.js";
 import { hasExplicitAveroMention } from "./bot/mention-trigger.js";
+import { handleBlackjackComponent } from "./bot/commands/blackjack.js";
 
 // eCloudserv may launch this file directly via MAIN_FILE.
 // Keep the bot offline during the database cutover, regardless of entrypoint.
@@ -343,6 +344,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
         return;
       }
       const action = interaction.customId.split("|")[2];
+      if (action?.startsWith("bj_")) {
+        await handleBlackjackComponent(interaction, getPrismaClient());
+        return;
+      }
       if (action?.startsWith("pet_")) {
         await handlePetComponent(interaction, getPrismaClient());
         return;
