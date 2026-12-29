@@ -3,14 +3,14 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const MAX_INPUT = 32 * 1024 * 1024;
 const MAX_OUTPUT = 8 * 1024 * 1024;
 const MAX_FRAMES = 4;
 const MAX_DURATION_SECONDS = 4;
-const MAX_IMAGE_SIDE = 1024;
 const DISCORD_HOSTS = new Set(["cdn.discordapp.com", "media.discordapp.net"]);
-const WORKER_PATH = path.resolve("scripts/remove-background.py");
+const WORKER_PATH = fileURLToPath(new URL("../../../scripts/remove-background.py", import.meta.url));
 
 let processingQueue = Promise.resolve();
 
@@ -38,7 +38,8 @@ function runProcess(command, args, options = {}) {
   return new Promise((resolve, reject) => {
     const child = spawn(command, args, {
       stdio: ["ignore", "ignore", "pipe"],
-      ...options
+      timeout: options.timeoutMs ?? 120000,
+      ...Object.fromEntries(Object.entries(options).filter(([key]) => key !== "timeoutMs"))
     });
     let stderr = "";
     const timer = setTimeout(() => child.kill("SIGKILL"), options.timeoutMs ?? 120000);
@@ -121,18 +122,18 @@ async function removeBgFromAnimation(attachment, source, kind) {
     if (!frames.length) throw new TypeError("Avero couldn't read any frames from that animation.");
     const inputPaths = frames.map((name) => path.join(dir, name));
     const outputPaths = frames.map((_, index) => path.join(dir, "transparent-" + String(index + 1).padStart(3, "0") + ".png"));
-    const processed = await runLocalBackgroundRemoval(inputPaths, outputPaths);
+    await runLocalBackgroundRemoval(inputPaths, outputPaths);
     const output = path.join(dir, kind === "gif" ? "result.gif" : "result.webm");
     const sequence = path.join(dir, "transparent-%03d.png");
     if (kind === "gif") {
       await runFfmpeg([
-        "-y", "-threads", "1", "-framerate", "1", "-i", sequence,
+        "-y", "-threads", "1", "-framerate", "1", "-start_number", "1", "-i", sequence,
         "-vf", "split[s0][s1];[s0]palettegen=reserve_transparent=1[p];[s1][p]paletteuse",
         "-loop", "0", output
       ]);
     } else {
       await runFfmpeg([
-        "-y", "-threads", "1", "-framerate", "1", "-i", sequence, "-i", input,
+        "-y", "-threads", "1", "-framerate", "1", "-start_number", "1", "-i", sequence, "-i", input,
         "-map", "0:v:0", "-map", "1:a?", "-t", String(MAX_DURATION_SECONDS),
         "-c:v", "libvpx-vp9", "-pix_fmt", "yuva420p", "-auto-alt-ref", "0",
         "-deadline", "realtime", "-cpu-used", "5", "-b:v", "0", "-crf", "36",
