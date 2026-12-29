@@ -129,7 +129,7 @@ export const removeBgCommand = Object.freeze({
     queue = task.then(() => undefined, () => undefined);
     try {
       const file = await task;
-      await interaction.editReply({ content: "Background removed locally. Jobs run one at a time using one CPU thread. The model and media are kept in a temporary job folder and deleted after processing.", files: [file] });
+      await interaction.editReply({ content: "Background removed.", files: [file] });
     } catch (error) {
       const expected = error instanceof TypeError || error instanceof RangeError;
       (expected ? console.warn : console.error)("[Avero removebg] " + (expected ? error.message : (error?.stack ?? error)));
