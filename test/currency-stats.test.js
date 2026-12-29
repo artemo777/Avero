@@ -35,6 +35,9 @@ test("currency statistics summarize wins, earnings, spending, and activity globa
     lifetimeEarned: 965,
     lifetimeSpent: 450,
     gameWins: 12,
+    blackjackWins: 0,
+    blackjackLosses: 0,
+    blackjackTies: 0,
     guessWins: 8,
     guessLosses: 2,
     rpsWins: 4,
@@ -54,4 +57,20 @@ test("currency statistics summarize wins, earnings, spending, and activity globa
   });
   assert.deepEqual(query.where, { guildId: "__avero_global__", userId: "user-1", currency: "coins" });
   assert.deepEqual(query.by, ["type"]);
+});
+
+test("blackjack outcomes are included in lifetime game statistics", async () => {
+  const prisma = { currencyTransaction: { groupBy: async () => [
+    { type: "blackjack_win", _count: { _all: 3 }, _sum: { amount: 0 } },
+    { type: "blackjack_loss", _count: { _all: 2 }, _sum: { amount: 0 } },
+    { type: "blackjack_tie", _count: { _all: 1 }, _sum: { amount: 0 } }
+  ] } };
+  const stats = await getCurrencyStats(prisma, "guild-1", "user-1");
+  assert.equal(stats.blackjackWins, 3);
+  assert.equal(stats.blackjackLosses, 2);
+  assert.equal(stats.blackjackTies, 1);
+  assert.equal(stats.gameWins, 3);
+  assert.equal(stats.gameLosses, 2);
+  assert.equal(stats.gameTies, 1);
+  assert.equal(stats.gamesPlayed, 6);
 });
