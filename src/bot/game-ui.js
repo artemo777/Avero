@@ -324,7 +324,7 @@ function patternForgeRoundPayload(userId, session) {
     sections: ["**Round " + session.payload.round + "** · What comes next?"],
     sectionThumbnails: [filename],
     buttons: PATTERN_SYMBOLS.map((symbol, choice) => button(userId, "pattern_pick", symbol, session.id + ":" + choice, ButtonStyle.Primary)),
-    footer: "FREE PLAY • NO CURRENCY • 2-MINUTE ROUND"
+    footer: "FREE PLAY • NO CURRENCY • GLOBAL LEADERBOARD"
   }), [new AttachmentBuilder(renderPatternCard(session.payload.sequence, session.payload.round), { name: filename })]);
 }
 function navButtons(userId, includeDaily = false) {
@@ -1327,7 +1327,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
         }));
         break;
       }
-      if (session.payload.sequence.length >= 30) {
+      if (session.payload.sequence.length >= 32) {
         payload = gamePayload(createGamePanel({
           title: "Pattern mastered!",
           eyebrow: "PATTERN FORGE",
