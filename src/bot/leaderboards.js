@@ -100,7 +100,8 @@ export async function getLeaderboardEntries(prisma, category) {
     if (row.type === "work" || row.type === "work_shift") stats.workShifts += count;
     if (row.type === "scavenge") stats.scavenges += count;
     if (GAME_TYPES.includes(row.type)) stats.gamesPlayed += count;
-    if (WIN_TYPES.includes(row.type)) stats.gameWins += count;\n    if (row.type === "blackjack_win") stats.blackjackWins += count;
+    if (WIN_TYPES.includes(row.type)) stats.gameWins += count;
+    if (row.type === "blackjack_win") stats.blackjackWins += count;
   }
 
   if (category === "played" || category === "wins" || category === "blackjack") {
