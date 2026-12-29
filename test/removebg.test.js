@@ -1,38 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {
-  buildFrameExtractionArgs,
-  buildGeminiRemoveBackgroundPrompt,
-  parseGeminiImageResponse
-} from "../src/bot/commands/removebg.js";
+import { buildSessionOptions, buildInputTensor, normalizeMask } from "../src/bot/commands/removebg.js";
 
-test("Gemini remove-background request asks for a real transparent PNG without redrawing the subject", () => {
-  const prompt = buildGeminiRemoveBackgroundPrompt();
-  assert.match(prompt, /transparent alpha background/);
-  assert.match(prompt, /Do not redraw/);
-});
-
-test("extracts Gemini inline PNG output", () => {
-  const result = parseGeminiImageResponse({
-    candidates: [{ content: { parts: [
-      { text: "Done." },
-      { inlineData: { mimeType: "image/png", data: Buffer.from("png-data").toString("base64") } }
-    ] } }]
+test("background removal uses sequential single-thread CPU inference", () => {
+  assert.deepEqual(buildSessionOptions(), {
+    executionProviders: ["cpu"], graphOptimizationLevel: "basic",
+    executionMode: "sequential", intraOpNumThreads: 1, interOpNumThreads: 1
   });
-  assert.equal(result.mimeType, "image/png");
-  assert.deepEqual(result.buffer, Buffer.from("png-data"));
 });
 
-test("reports a useful error when Gemini returns no image", () => {
-  assert.throws(() => parseGeminiImageResponse({
-    candidates: [{ finishReason: "IMAGE_SAFETY", content: { parts: [] } }]
-  }), /Gemini did not return an edited image/);
+test("U2NetP receives normalized RGB in a 320x320 tensor", () => {
+  const data = new Uint8ClampedArray(320 * 320 * 4);
+  data[0] = 255; data[1] = 128; data[2] = 0;
+  const tensor = buildInputTensor(data);
+  assert.deepEqual(tensor.dims, [1, 3, 320, 320]);
+  assert.ok(Math.abs(tensor.data[0] - ((1 - 0.485) / 0.229)) < 1e-5);
 });
 
-test("animation extraction is capped to four seconds, two frames per second and eight frames", () => {
-  const args = buildFrameExtractionArgs("/tmp/input.mp4", "/tmp/frame-%03d.jpg");
-  assert.ok(args.includes("4"));
-  assert.ok(args.includes("fps=2,scale=768:-2:flags=lanczos"));
-  assert.ok(args.includes("8"));
-  assert.ok(args.includes("/tmp/frame-%03d.jpg"));
+test("foreground mask is normalized to an 8-bit alpha channel", () => {
+  assert.deepEqual([...normalizeMask(new Float32Array([0.2,0.4,0.6]))], [0,127,255]);
 });

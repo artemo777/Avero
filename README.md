@@ -12,7 +12,7 @@ Avero brings a virtual economy, interactive games, profile customisation and use
 | **Games** | Quick-play games, achievements, collections and leaderboards. |
 | **Pets & profiles** | Adoptable pets, outfits, profile cards, badges and titles. |
 | **Server tools** | Autoresponders, reaction perks, role-based command access and reminders. |
-| **Media tools** | GIF conversion, captions, resizing and image filters. |
+| **Media tools** | GIF conversion, captions, resizing, image filters and local background removal. |
 | **Custom interface** | Consistent Discord Components V2 panels and original artwork. |
 
 Use slash commands or the `avero` message prefix. Run `/help` in Discord to see what's available.
@@ -37,6 +37,8 @@ cd Avero
 npm install
 cp .env.example .env
 ```
+
+The optional `/removebg` command uses local CPU-only U²-NetP inference through ONNX Runtime. It supports PNG, JPG and WebP images with any salient subject; GIF and video input are not supported. The 4.6 MB model is downloaded into a temporary job folder for each request and deleted afterward. Jobs are serialized and inference is limited to one CPU thread. No Python, FFmpeg or Gemini image API key is needed.
 
 Add your Discord application credentials and database connection to `.env`, then run:
 
