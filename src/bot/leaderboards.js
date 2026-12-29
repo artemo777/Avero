@@ -13,7 +13,7 @@ const GAME_TYPES = [
   "guess_win_play", "guess_win", "guess_loss",
   "rps_win", "rps_loss", "rps_tie",
   "vault_win", "vault_loss", "coinflip_win", "coinflip_loss",
-  "mine_play", "pick3_play"
+  "mine_play", "pick3_play", "pattern_forge_play", "pattern_forge_round"
 ];
 const WIN_TYPES = ["guess_win_play", "guess_win", "rps_win", "vault_win", "coinflip_win"];
 
@@ -22,7 +22,8 @@ export const LEADERBOARD_CATEGORIES = Object.freeze({
   shifts: Object.freeze({ label: "Most Shifts", emoji: "work", metric: "lifetime shifts" }),
   played: Object.freeze({ label: "Games Played", emoji: "game", metric: "games played" }),
   wins: Object.freeze({ label: "Most Game Wins", emoji: "win", metric: "wins" }),
-  achievements: Object.freeze({ label: "Achievements Earned", emoji: "badge", metric: "achievements" })
+  achievements: Object.freeze({ label: "Achievements Earned", emoji: "badge", metric: "achievements" }),
+  pattern: Object.freeze({ label: "Pattern Forge Rounds", emoji: "game", metric: "correct pattern rounds" })
 });
 
 function achievementCount(stats, ownedIds) {
@@ -89,7 +90,7 @@ export async function getLeaderboardEntries(prisma, category) {
     const userId = row.userId;
     if (!statsByUser.has(userId)) statsByUser.set(userId, {
       lifetimeEarned: 0, lifetimeSpent: 0, workShifts: 0, scavenges: 0,
-      gamesPlayed: 0, gameWins: 0
+      gamesPlayed: 0, gameWins: 0, patternRounds: 0
     });
     const stats = statsByUser.get(userId);
     const count = row._count?._all ?? 0;
@@ -100,6 +101,14 @@ export async function getLeaderboardEntries(prisma, category) {
     if (row.type === "scavenge") stats.scavenges += count;
     if (GAME_TYPES.includes(row.type)) stats.gamesPlayed += count;
     if (WIN_TYPES.includes(row.type)) stats.gameWins += count;
+    if (row.type === "pattern_forge_round") stats.patternRounds += count;
+  }
+
+  if (category === "pattern") {
+    return [...statsByUser.entries()]
+      .map(([userId, stats]) => ({ userId, score: stats.patternRounds }))
+      .filter((entry) => entry.score > 0)
+      .sort((a, b) => b.score - a.score || a.userId.localeCompare(b.userId));
   }
 
   if (category === "played" || category === "wins") {
@@ -132,6 +141,7 @@ function formatScore(score, category) {
   if (category === "shifts") return score.toLocaleString("en-US") + " shifts";
   if (category === "played") return score.toLocaleString("en-US") + " games";
   if (category === "wins") return score.toLocaleString("en-US") + " wins";
+  if (category === "pattern") return score.toLocaleString("en-US") + " rounds";
   return score.toLocaleString("en-US") + " / 12";
 }
 
