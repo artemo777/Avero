@@ -38,7 +38,7 @@ npm install
 cp .env.example .env
 ```
 
-For the optional `/removebg` command, install its CPU-only Python dependencies once with `python3 -m pip install -r requirements-removebg.txt`. GIF and video support also needs FFmpeg installed on the host. Background removal runs locally with one CPU thread and a small U2NetP model; media, model downloads and temporary files are removed after each job, so the model is downloaded again on the next request. No Gemini image API key is used.\n\nAdd your Discord application credentials and database connection to `.env`, then run:
+For the optional `/removebg` command, install its CPU-only Python dependencies once with `python3 -m pip install -r requirements-removebg.txt`. GIF and video support also needs FFmpeg installed on the host. Background removal runs locally with one CPU thread and a small U2NetP model; media, model downloads and temporary files are removed after each job, so the model is downloaded again on the next request. No Gemini image API key is used.\n\nThe optional `/removebg` command uses local CPU-only U²-NetP inference through ONNX Runtime. It supports PNG, JPG and WebP images with any salient subject; GIF and video input are not supported. The 4.6 MB model is downloaded into a temporary job folder for each request and deleted afterward. Jobs are serialized and inference is limited to one CPU thread. No Python, FFmpeg or Gemini image API key is required.\n\nAdd your Discord application credentials and database connection to `.env`, then run:
 
 ```bash
 npm run bot
