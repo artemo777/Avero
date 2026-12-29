@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { getLeaderboardEntries, renderLeaderboardPage, nextLeaderboardCategory } from "../src/bot/leaderboards.js";
 import { leaderboardCommand } from "../src/bot/commands/leaderboard.js";
 
-test("leaderboard command is registered with five supported categories", () => {
+test("leaderboard command is registered with six supported categories", () => {
   assert.equal(leaderboardCommand.data.name, "leaderboard");
   assert.deepEqual(leaderboardCommand.data.options[0].choices.map((choice) => choice.value), [
-    "money", "shifts", "played", "wins", "achievements"
+    "money", "shifts", "played", "wins", "achievements", "pattern"
   ]);
 });
 
@@ -37,13 +37,27 @@ test("game leaderboards count recorded rounds and wins from the activity ledger"
     { userId: "member-1", type: "guess_win", _count: { _all: 4 }, _sum: { amount: 100 } },
     { userId: "member-1", type: "rps_loss", _count: { _all: 3 }, _sum: { amount: 0 } },
     { userId: "member-2", type: "vault_win", _count: { _all: 2 }, _sum: { amount: 50 } },
-    { userId: "member-2", type: "coinflip_loss", _count: { _all: 5 }, _sum: { amount: 0 } }
+    { userId: "member-2", type: "coinflip_loss", _count: { _all: 5 }, _sum: { amount: 0 } },
+    { userId: "member-1", type: "pattern_forge_round", _count: { _all: 6 }, _sum: { amount: 0 } },
+    { userId: "member-2", type: "pattern_forge_play", _count: { _all: 2 }, _sum: { amount: 0 } }
   ] } };
   assert.deepEqual(await getLeaderboardEntries(prisma, "played"), [
-    { userId: "member-1", score: 7 }, { userId: "member-2", score: 7 }
+    { userId: "member-1", score: 13 }, { userId: "member-2", score: 9 }
   ].sort((a, b) => a.userId.localeCompare(b.userId)));
   assert.deepEqual(await getLeaderboardEntries(prisma, "wins"), [
-    { userId: "member-1", score: 4 }, { userId: "member-2", score: 2 }
+    { userId: "member-1", score: 10 }, { userId: "member-2", score: 2 }
+  ]);
+});
+
+
+test("Pattern Forge leaderboard ranks correct rounds from the activity ledger", async () => {
+  const prisma = { currencyTransaction: { groupBy: async () => [
+    { userId: "member-1", type: "pattern_forge_round", _count: { _all: 8 }, _sum: { amount: 0 } },
+    { userId: "member-2", type: "pattern_forge_round", _count: { _all: 3 }, _sum: { amount: 0 } },
+    { userId: "member-2", type: "pattern_forge_play", _count: { _all: 4 }, _sum: { amount: 0 } }
+  ] } };
+  assert.deepEqual(await getLeaderboardEntries(prisma, "pattern"), [
+    { userId: "member-1", score: 8 }, { userId: "member-2", score: 3 }
   ]);
 });
 
