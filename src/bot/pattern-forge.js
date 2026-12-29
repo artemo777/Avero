@@ -4,7 +4,7 @@ export const PATTERN_SYMBOLS = Object.freeze(["◆", "●", "▲", "★"]);
 const COLORS = Object.freeze(["#8b7cff", "#42c7a5", "#5aa9ff", "#ffb454"]);
 
 export function createPatternSequence(length, random = Math.random) {
-  if (!Number.isInteger(length) || length < 2 || length > 30) throw new RangeError("Pattern length must be from 2 to 30.");
+  if (!Number.isInteger(length) || length < 2 || length > 32) throw new RangeError("Pattern length must be from 2 to 30.");
   return Array.from({ length }, () => Math.min(PATTERN_SYMBOLS.length - 1, Math.floor(random() * PATTERN_SYMBOLS.length)));
 }
 
@@ -15,7 +15,7 @@ export function checkPatternChoice(sequence, choice) {
 }
 
 export function renderPatternCard(sequence, round) {
-  if (!Array.isArray(sequence) || sequence.length < 2 || sequence.length > 30) throw new RangeError("Invalid pattern sequence.");
+  if (!Array.isArray(sequence) || sequence.length < 2 || sequence.length > 32) throw new RangeError("Invalid pattern sequence.");
   const width = Math.min(1100, Math.max(520, sequence.length * 112 + 80));
   const canvas = createCanvas(width, 250);
   const ctx = canvas.getContext("2d");
