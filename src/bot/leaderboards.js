@@ -15,7 +15,7 @@ const GAME_TYPES = [
   "vault_win", "vault_loss", "coinflip_win", "coinflip_loss",
   "mine_play", "pick3_play", "pattern_forge_play", "pattern_forge_round"
 ];
-const WIN_TYPES = ["guess_win_play", "guess_win", "rps_win", "vault_win", "coinflip_win"];
+const WIN_TYPES = ["guess_win_play", "guess_win", "rps_win", "vault_win", "coinflip_win", "pattern_forge_round"];
 
 export const LEADERBOARD_CATEGORIES = Object.freeze({
   money: Object.freeze({ label: "Richest Members", emoji: "coin", metric: "coins" }),
