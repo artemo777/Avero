@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { getLeaderboardEntries, renderLeaderboardPage, nextLeaderboardCategory } from "../src/bot/leaderboards.js";
 import { leaderboardCommand } from "../src/bot/commands/leaderboard.js";
 
-test("leaderboard command is registered with five supported categories", () => {
+test("leaderboard command is registered with six supported categories", () => {
   assert.equal(leaderboardCommand.data.name, "leaderboard");
   assert.deepEqual(leaderboardCommand.data.options[0].choices.map((choice) => choice.value), [
-    "money", "shifts", "played", "wins", "achievements"
+    "money", "shifts", "played", "wins", "achievements", "blackjack"
   ]);
 });
 
@@ -47,7 +47,7 @@ test("game leaderboards count recorded rounds and wins from the activity ledger"
   ]);
 });
 
-test("achievement leaderboard counts unlocked lifetime milestones", async () => {
+test("blackjack leaderboard ranks recorded wins from the activity ledger", async () => {\n  const prisma = { currencyTransaction: { groupBy: async () => [\n    { userId: "member-2", type: "blackjack_win", _count: { _all: 5 }, _sum: { amount: 0 } },\n    { userId: "member-1", type: "blackjack_loss", _count: { _all: 3 }, _sum: { amount: 0 } },\n    { userId: "member-1", type: "blackjack_win", _count: { _all: 2 }, _sum: { amount: 0 } }\n  ] } };\n  assert.deepEqual(await getLeaderboardEntries(prisma, "blackjack"), [\n    { userId: "member-2", score: 5 }, { userId: "member-1", score: 2 }\n  ]);\n});\n\ntest("achievement leaderboard counts unlocked lifetime milestones", async () => {
   const prisma = {
     currencyTransaction: { groupBy: async () => [
       { userId: "member-1", type: "work_shift", _count: { _all: 1 }, _sum: { amount: 80 } },
@@ -88,7 +88,7 @@ test("leaderboard panel matches compact reference layout and keeps four controls
 
 test("leaderboard category control cycles through all supported rankings", () => {
   assert.equal(nextLeaderboardCategory("money"), "shifts");
-  assert.equal(nextLeaderboardCategory("achievements"), "money");
+  assert.equal(nextLeaderboardCategory("achievements"), "blackjack");\n  assert.equal(nextLeaderboardCategory("blackjack"), "money");
 });
 
 test("invalid leaderboard category is rejected", async () => {
