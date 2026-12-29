@@ -2,7 +2,6 @@ import { randomInt } from "node:crypto";
 import { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, MessageFlags } from "discord.js";
 import { createCanvas } from "@napi-rs/canvas";
 import { createGameSession, getActiveGameSession, completeGameSession } from "../../db/game-session-repository.js";
-import { recordGameResult } from "../../db/currency-repository.js";
 
 const SUITS = Object.freeze(["♠", "♥", "♦", "♣"]);
 const RANKS = Object.freeze(["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]);
@@ -108,7 +107,6 @@ async function finish(prisma, interaction, session, state, outcome, result, now)
   state.result = result;
   const completed = await completeGameSession(prisma, interaction.guildId, interaction.user.id, session.id, { now, activityType: "blackjack_" + outcome });
   if (completed.count !== 1) return null;
-  await recordGameResult(prisma, interaction.guildId, interaction.user.id, "blackjack", outcome, { now });
   return state;
 }
 
