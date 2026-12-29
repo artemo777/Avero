@@ -349,6 +349,7 @@ export function renderGames(userId) {
     button(userId, "vault", "Daily Vault", "", ButtonStyle.Secondary, uiEmoji("vault", "🔐")),
     button(userId, "pick3_start", "Pick the Star", "", ButtonStyle.Success, "⭐"),
     button(userId, "mine_start", "Mine Tiles", "", ButtonStyle.Success, "⛏️"),
+    button(userId, "pattern_start", "Pattern Forge", "", ButtonStyle.Primary, "🧩"),
     button(userId, "collections", "Collection Atlas", "", ButtonStyle.Secondary, uiEmoji("collections", "🗺️"))
   ];
   return gamePayload(createGamePanel({
@@ -1292,6 +1293,7 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
       }));
       break;
     }
+    case "pattern_start":
     case "pattern_restart": {
       const sequence = createPatternSequence(3);
       const session = await createGameSession(prisma, interaction.guildId, interaction.user.id, "pattern_forge", { sequence, round: 1 }, { expiresInMs: 120_000 });
