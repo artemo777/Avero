@@ -63,30 +63,28 @@ test("retired badge detail is archived and cannot be purchased", async () => {
   assert.equal(buttons(json).some((entry) => entry.custom_id === "avero|user-1|buy|vault_badge"), false);
 });
 
-test("shop stays within Discord container limits across paginated item cards", async () => {
+test("shop uses a visual item grid with category and detail controls", async () => {
   const response = await renderShop(fakePrisma(["neon_badge"]), "guild-1", "user-1");
   const json = panel(response);
   const componentIds = buttons(json).map((entry) => entry.custom_id);
-  assert.equal(componentIds.filter((id) => id.startsWith("avero|user-1|item|")).length, 3);
+  assert.equal(componentIds.filter((id) => id.startsWith("avero|user-1|item|")).length, 6);
   assert.equal(componentIds.filter((id) => id.startsWith("avero|user-1|buy|")).length, 0, "shop listings must open a preview instead of purchasing immediately");
-  assert.equal(json.components.filter((component) => component.type === 9).length, 3);
-  assert.equal(response.files.length, 3);
+  assert.equal(json.components.filter((component) => component.type === 12).length, 1, "shop displays a single composite item grid");
+  assert.equal(response.files.length, 1);
+  assert.equal(response.files[0].name, "avero-shop-grid.png");
   const categoryRow = json.components.find((component) => component.type === 1 && component.components.some((child) => child.type === 3));
   assert.ok(categoryRow, "shop must show a category selection menu");
   assert.equal(categoryRow.components[0].placeholder, "Browse shop categories");
   assert.deepEqual(categoryRow.components[0].options.map((option) => option.value), ["all", "featured", "cosmetics", "tools", "coins", "gems"]);
-  assert.ok(response.files.every((file) => file.name.startsWith("avero-collectible-") && file.name.endsWith(".gif")));
-  assert.equal(buttons(json).some((entry) => entry.custom_id.includes("vault_badge")), false);
-  assert.equal(buttons(json).some((entry) => entry.custom_id.includes("neon_badge")), false);
+  assert.equal(componentIds.some((id) => id.includes("vault_badge")), false);
+  assert.equal(componentIds.some((id) => id.includes("neon_badge")), false);
   assert.equal(new Set(componentIds).size, componentIds.length, "shop must never send duplicate component custom IDs");
-  assert.ok(json.components.every((component) => component.type !== 12));
   assert.ok(json.components.length <= 10, "shop panel must stay within Discord container component limits");
-  assert.match(allText(json), /VIRTUAL ITEMS ONLY/);
+  assert.match(allText(json), /Weekly picks rotate every week/);
   assert.ok(buttons(json).some((entry) => entry.custom_id === "avero|user-1|shop_page|all:1"));
 
   const secondPage = panel(await renderShop(fakePrisma(["neon_badge"]), "guild-1", "user-1", 1));
-  assert.equal(secondPage.components.filter((component) => component.type === 9).length, 3);
-  assert.equal(buttons(secondPage).filter((entry) => entry.custom_id.startsWith("avero|user-1|buy|")).length, 0);
+  assert.equal(secondPage.components.filter((component) => component.type === 12).length, 1);
   assert.ok(buttons(secondPage).some((entry) => entry.custom_id === "avero|user-1|item|cloud_specs:1:shop"));
   assert.ok(secondPage.components.length <= 10);
 
@@ -94,7 +92,6 @@ test("shop stays within Discord container limits across paginated item cards", a
   assert.ok(buttons(detail).some((entry) => entry.custom_id === "avero|user-1|shop"));
   assert.ok(!detail.components.some((component) => component.type === 12));
 });
-
 test("inventory displays catalog values and compact separators", async () => {
   const response = await renderInventory(fakePrisma(["archive_key", "library_card"]), "guild-1", "user-1");
   const json = panel(response);
@@ -118,10 +115,10 @@ test("balance uses the same compact V2 container style", async () => {
   assert.equal(json.components.filter((component) => component.type === 14).length, 2);
 });
 
-test("cosmetics shop category serves animated GIF previews before purchase", async () => {
+test("cosmetics shop category uses the same visual grid before purchase", async () => {
   const response = await renderShop(fakePrisma([]), "guild-1", "user-1", 0, "cosmetics");
-  assert.equal(response.files.length, 3);
-  assert.ok(response.files.every((file) => file.name.endsWith(".gif")));
+  assert.equal(response.files.length, 1);
+  assert.equal(response.files[0].name, "avero-shop-grid.png");
   const detail = await renderItemDetails(fakePrisma([]), "guild-1", "user-1", "prism_crown", 0, "shop");
   assert.equal(detail.files.length, 1);
   assert.equal(detail.files[0].name, "avero-item-preview.gif");
