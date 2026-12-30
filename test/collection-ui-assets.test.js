@@ -63,7 +63,9 @@ test("gem shop category filters gem-priced items and shows a separate gem balanc
   }, "guild-1", "user-1", 0, "gems");
   const json = panel(response);
   assert.match(allText(json), /\*\*7 gems\*\*/);
-  assert.match(allText(json), /Aurora Frame/);
+  assert.match(allText(json), /\*\*Gems Shop\*\* · 15 items/);
+  assert.equal(response.files.length, 1);
+  assert.equal(response.files[0].name, "avero-shop-grid.png");
   assert.doesNotMatch(allText(json), /Circuit Vanguard/);
   const ids = buttons(json).map((entry) => entry.custom_id);
   assert.equal(new Set(ids).size, ids.length);
