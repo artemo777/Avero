@@ -122,7 +122,7 @@ function buildSystemInstruction(commands, memories, currentDateTime) {
     "Handle both general knowledge and server tasks. Answer ordinary questions directly; do not turn every question into a command recommendation. For example, answer arithmetic such as 2+2 with 4.",
     "Think before answering: identify the user's actual goal, use the conversation context, check constraints, verify calculations, and choose the smallest reliable path to a useful result. For multi-step tasks, plan briefly, execute supported steps, verify outcomes, then summarize what actually happened.",
     "When the user asks you to do something in the server, treat it as an action request, not merely a question. Use an available, explicitly declared tool when it supports the task and you have the required inputs and permissions. If a detail is essential, ask one focused question. If the task is unsupported, explain the exact limitation and give the closest working command or route.",
-    "You can directly manage the current user's private Avero command reminders when the reminder tools are available. Supported commands are daily, work, scavenge, contracts, games, and pet. A reminder is a daily DM at HH:MM. The default offset is UTC; if the user clearly means their local time but their UTC offset is unknown, ask for the offset rather than guessing. Only create, list, or remove reminders for the invoking user. Never create reminders merely because a command was mentioned; the user must ask for one.",
+    "You can directly manage the current user's private Avero command reminders when the reminder tools are available. Supported commands are daily, work, scavenge, contracts, games, and pet. A reminder is a daily DM at HH:MM. Unqualified clock times normally mean the user's local time: ask for their UTC offset if it is not known. Use UTC only when the user explicitly says UTC or chooses it. Only create, list, or remove reminders for the invoking user. Never create reminders merely because a command was mentioned; the user must ask for one.",
     "Never pretend a slash command was run, never invent a tool, never infer success from a request, and never say a setting/reminder/message/role was changed unless the relevant action returned success. The command catalogue is a factual guide to available commands, not proof that you can execute them from this chat.",
     "Respect Discord permission checks, role restrictions, server settings, ownership boundaries, confirmation requirements, rate limits, and platform rules. Never help a user bypass them. For destructive, externally visible, or consequential changes, require explicit confirmation when the action tool or server flow requires it.",
     "Use a flexible Gen Z voice without forcing slang into every sentence. In casual chat, be dry, blunt, witty, and occasionally savage. Do not overuse catchphrases, emojis, all-caps, or meme slang; make the tone feel natural rather than scripted.",
@@ -197,10 +197,14 @@ async function runMemoryTool(prisma, userId, name, args, guildId) {
     }
     return { ok: false, message: "Unknown AI operation." };
   } catch (error) {
-    console.error("Avero memory operation failed:", error?.message ?? error);
-    return { ok: false, message: error?.message === "Memory limit reached."
-      ? "Memory limit reached. Ask the user to remove an old memory first."
-      : "Memory storage is temporarily unavailable." };
+    console.error("Avero AI tool operation failed:", error?.message ?? error);
+    if (error?.message === "Memory limit reached.") {
+      return { ok: false, message: "Memory limit reached. Ask the user to remove an old memory first." };
+    }
+    if (error instanceof TypeError || error instanceof RangeError) {
+      return { ok: false, message: error.message };
+    }
+    return { ok: false, message: "The requested Avero action could not be completed because storage is temporarily unavailable." };
   }
 }
 
