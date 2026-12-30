@@ -8,7 +8,7 @@ import { getGuildSettings, updateGuildSettings } from "../db/guild-settings-repo
 export const AVERO_PERMISSION_COMMANDS = Object.freeze([
   "achievements","admin","ai","ask","autoresponder","balance","buy","collections","coinflip","config",
   "contracts","creator","daily","games","guess","help","inventory","leaderboard","perks","ping","profile",
-  "profile-edit","removebg","rep","rps","scavenge","setup","shop","titles","vault","work","convert","pet","reminders"
+  "profile-edit","removebg","rep","rps","scavenge","setup","shop","titles","vault","work","convert","pet","reminders","pattern"
 ]);
 const PAGE_SIZE = 25;
 export async function updatePanel(interaction, payload) {
