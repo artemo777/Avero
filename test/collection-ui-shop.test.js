@@ -85,7 +85,7 @@ test("shop uses a visual item grid with category and detail controls", async () 
 
   const secondPage = panel(await renderShop(fakePrisma(["neon_badge"]), "guild-1", "user-1", 1));
   assert.equal(secondPage.components.filter((component) => component.type === 12).length, 1);
-  assert.ok(buttons(secondPage).some((entry) => entry.custom_id === "avero|user-1|item|cloud_specs:1:shop"));
+  assert.ok(buttons(secondPage).some((entry) => entry.custom_id === "avero|user-1|item|comet_trail:1:shop"));
   assert.ok(secondPage.components.length <= 10);
 
   const detail = panel(await renderItemDetails(fakePrisma([]), "guild-1", "user-1", "vault_badge", 0, "shop"));
