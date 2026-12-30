@@ -195,7 +195,7 @@ async function runMemoryTool(prisma, userId, name, args, guildId) {
       const removed = await removeCommandReminder(prisma, guildId, userId, command);
       return { ok: true, command, removed: removed.count > 0 };
     }
-    return { ok: false, message: "Unknown AI operation."
+    return { ok: false, message: "Unknown AI operation." };
   } catch (error) {
     console.error("Avero memory operation failed:", error?.message ?? error);
     return { ok: false, message: error?.message === "Memory limit reached."
