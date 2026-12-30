@@ -90,6 +90,11 @@ test("AI answers ordinary questions with the current UTC date and time anchor", 
   assert.match(instruction, /Current date and time reference \(UTC\): 2026-12-21T08:30:00\.000Z/);
   assert.match(instruction, /Do not claim an earlier year is the current year/i);
   assert.doesNotMatch(instruction, /Only answer questions about the command catalogue/i);
+  assert.match(instruction, /default voice is cool, concise, confident/i);
+  assert.match(instruction, /Roast calibration/i);
+  assert.match(instruction, /Serious-mode override/i);
+  assert.match(instruction, /Never pretend a slash command was run/i);
+  assert.match(instruction, /Use an available, explicitly declared tool/i);
   assert.equal(requestBody.tools, undefined);
 });
 
