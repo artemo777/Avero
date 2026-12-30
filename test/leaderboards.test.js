@@ -102,7 +102,8 @@ test("leaderboard panel matches compact reference layout and keeps four controls
 
 test("leaderboard category control cycles through all supported rankings", () => {
   assert.equal(nextLeaderboardCategory("money"), "shifts");
-  assert.equal(nextLeaderboardCategory("achievements"), "money");
+  assert.equal(nextLeaderboardCategory("achievements"), "pattern");
+  assert.equal(nextLeaderboardCategory("pattern"), "money");
 });
 
 test("invalid leaderboard category is rejected", async () => {
