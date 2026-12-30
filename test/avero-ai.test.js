@@ -223,6 +223,50 @@ test("Avero AI reminder actions reject invalid offsets", async () => {
   assert.equal(result, "That UTC offset is invalid.");
 });
 
+
+test("Avero AI can list and remove only the invoking user's command reminders", async () => {
+  resetAveroAiCooldownsForTests();
+  const calls = [];
+  let requestCount = 0;
+  const prisma = {
+    aiMemory: { findMany: async () => [] },
+    commandReminder: {
+      findMany: async (args) => { calls.push({ kind: "list", args }); return [{ commandName: "daily", minuteOfDay: 540, utcOffsetMinutes: 60 }]; },
+      deleteMany: async (args) => { calls.push({ kind: "remove", args }); return { count: 1 }; }
+    }
+  };
+  const prompts = ["What reminders do I have?", "Remove my daily reminder."];
+  const toolCalls = [
+    { name: "list_command_reminders", args: {} },
+    { name: "remove_command_reminder", args: { command: "daily" } }
+  ];
+  for (let i = 0; i < prompts.length; i += 1) {
+    requestCount = 0;
+    const result = await answerAveroQuestion({
+      prompt: prompts[i],
+      userId: "reminder-user-list-remove",
+      guildId: "reminder-guild-list-remove",
+      prisma,
+      env: { GEMINI_API_KEY: "test-key" },
+      now: () => 200000 + i * 10000,
+      fetchImpl: async () => {
+        requestCount += 1;
+        if (requestCount === 1) return { ok: true, json: async () => ({ candidates: [{ content: {
+          role: "model",
+          parts: [{ functionCall: { name: toolCalls[i].name, args: toolCalls[i].args } }]
+        } }] }) };
+        return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "Done." }] } }] }) };
+      }
+    });
+    assert.equal(result, "Done.");
+  }
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].kind, "list");
+  assert.deepEqual(calls[0].args.where, { guildId: "__avero_global__", userId: "reminder-user-list-remove" });
+  assert.equal(calls[1].kind, "remove");
+  assert.deepEqual(calls[1].args.where, { guildId: "__avero_global__", userId: "reminder-user-list-remove", commandName: "daily" });
+});
+
 test("Avero recognizes natural image-generation phrases without swallowing ordinary prompts", () => {
   assert.equal(parseAveroImageRequest("generate picture of a cat with a red shirt"), "a cat with a red shirt");
   assert.equal(parseAveroImageRequest("create an image of a tiny space station"), "a tiny space station");
