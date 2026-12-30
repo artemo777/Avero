@@ -9,7 +9,7 @@ const helpItems = [
     "**/balance** · View your wallet\n**/daily** · Claim daily coins\n**/work** · Earn coins\n**/contracts** · Daily goals\n**/collections** · Explore themed sets\n**/shop** · Browse collectibles\n**/buy** · Unlock an item\n**/inventory** · View your collection\n**/scavenge** · Explore a route\n**/perks** · View role perks\n**/ask** · Send a coin request"
   )] },
   { label: "Games", description: "Avero's free mini-games", components: [text(
-    "**/games** · Open the game directory\n**/pattern** · Pattern Forge sequence memory\\n**/coinflip** · Heads or tails\n**/guess** · Guess 1–5\n**/rps** · Rock, paper, scissors\n**/vault** · Daily puzzle\n**Pick the Star** · Find the hidden star\n**Mine Tiles** · Explore a small grid\n-# Avero mini-games are free to play; no wagers."
+    "**/games** · Open the game directory\n**/pattern** · Pattern Forge sequence memory\n**/coinflip** · Heads or tails\n**/guess** · Guess 1–5\n**/rps** · Rock, paper, scissors\n**/vault** · Daily puzzle\n**Pick the Star** · Find the hidden star\n**Mine Tiles** · Explore a small grid\n-# Avero mini-games are free to play; no wagers."
   )] },
   { label: "Profiles, pets & reminders", description: "Customize your identity and companion", components: [text(
     "**/profile** · View your profile card\n**/profile-edit** · Update your bio or banner\n**/achievements** · View milestones\n**/titles** · Unlock and equip titles\n**/leaderboard** · Browse global rankings\n**/rep** · View or give reputation\n**/pet** · Adopt and care for a companion\n**/reminders** · Manage opt-in reminders"
