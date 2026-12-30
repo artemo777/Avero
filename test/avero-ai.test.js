@@ -156,6 +156,73 @@ test("AI helper accepts a slash-command prompt without a Message object", async 
   assert.match(requestBody.systemInstruction.parts[0].text, /Current date and time reference \(UTC\):/);
 });
 
+
+test("Avero AI can create a private reminder for the invoking user and server", async () => {
+  resetAveroAiCooldownsForTests();
+  let upsertArgs;
+  let requestCount = 0;
+  const prisma = {
+    aiMemory: { findMany: async () => [] },
+    commandReminder: {
+      upsert: async (args) => {
+        upsertArgs = args;
+        return { commandName: args.create.commandName, minuteOfDay: args.create.minuteOfDay, utcOffsetMinutes: args.create.utcOffsetMinutes };
+      }
+    }
+  };
+  const result = await answerAveroQuestion({
+    prompt: "Remind me to do daily at 09:30 UTC+2",
+    userId: "reminder-user-1",
+    guildId: "reminder-guild-1",
+    prisma,
+    env: { GEMINI_API_KEY: "test-key" },
+    fetchImpl: async (_url, options) => {
+      requestCount += 1;
+      const body = JSON.parse(options.body);
+      const declarations = body.tools[0].functionDeclarations;
+      assert.ok(declarations.some((entry) => entry.name === "set_command_reminder"));
+      if (requestCount === 1) {
+        return { ok: true, json: async () => ({ candidates: [{ content: {
+          role: "model",
+          parts: [{ functionCall: { name: "set_command_reminder", args: { command: "daily", time: "09:30", utc_offset_minutes: 120 } } }]
+        } }] }) };
+      }
+      return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "Your daily reminder is set for 09:30 (UTC+2)." }] } }] }) };
+    }
+  });
+  assert.equal(result, "Your daily reminder is set for 09:30 (UTC+2).");
+  assert.equal(upsertArgs.create.userId, "reminder-user-1");
+  assert.equal(upsertArgs.create.guildId, "__avero_global__");
+  assert.equal(upsertArgs.create.commandName, "daily");
+  assert.equal(upsertArgs.create.minuteOfDay, 570);
+  assert.equal(upsertArgs.create.utcOffsetMinutes, 120);
+});
+
+test("Avero AI reminder actions reject invalid offsets", async () => {
+  resetAveroAiCooldownsForTests();
+  let requestCount = 0;
+  const prisma = {
+    aiMemory: { findMany: async () => [] },
+    commandReminder: { upsert: async () => { throw new Error("Should not write invalid reminder"); } }
+  };
+  const result = await answerAveroQuestion({
+    prompt: "Set a reminder",
+    userId: "reminder-user-2",
+    guildId: "reminder-guild-2",
+    prisma,
+    env: { GEMINI_API_KEY: "test-key" },
+    fetchImpl: async () => {
+      requestCount += 1;
+      if (requestCount === 1) return { ok: true, json: async () => ({ candidates: [{ content: {
+        role: "model",
+        parts: [{ functionCall: { name: "set_command_reminder", args: { command: "daily", time: "09:30", utc_offset_minutes: 9999 } } }]
+      } }] }) };
+      return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "That UTC offset is invalid." }] } }] }) };
+    }
+  });
+  assert.equal(result, "That UTC offset is invalid.");
+});
+
 test("Avero recognizes natural image-generation phrases without swallowing ordinary prompts", () => {
   assert.equal(parseAveroImageRequest("generate picture of a cat with a red shirt"), "a cat with a red shirt");
   assert.equal(parseAveroImageRequest("create an image of a tiny space station"), "a tiny space station");
