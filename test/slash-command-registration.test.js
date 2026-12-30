@@ -30,11 +30,11 @@ test("the complete command catalogue registers globally at startup", async () =>
     routes
   });
 
-  assert.equal(commands.length, 34);
-  assert.equal(result.registeredCount, 34);
+  assert.equal(commands.length, 35);
+  assert.equal(result.registeredCount, 35);
   assert.equal(result.legacyDuplicatesRemoved, 0);
   assert.equal(calls[0].method, "PUT");
-  assert.equal(calls[0].body.length, 34);
+  assert.equal(calls[0].body.length, 35);
   const admin = calls[0].body.find((command) => command.name === "admin");
   assert.ok(admin, "the /admin root command is included");
   assert.ok(admin.options.some((option) => option.type === 1 && option.name === "emojis"),

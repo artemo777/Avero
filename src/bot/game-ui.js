@@ -3,6 +3,7 @@ import {
   SectionBuilder, SeparatorBuilder, SeparatorSpacingSize, StringSelectMenuBuilder, TextDisplayBuilder, ThumbnailBuilder
 } from "discord.js";
 import { randomInt } from "node:crypto";
+import { checkPatternChoice, createPatternSequence, PATTERN_SYMBOLS, renderPatternCard } from "./pattern-forge.js";
 import { resolveMineTurn, MINE_SIZE, ORE_VALUES } from "./mine-core.js";
 import { createGameSession, getActiveGameSession, completeGameSession, settleGameSessionReward } from "../db/game-session-repository.js";
 import { THEME } from "../../averoui/theme.js";
@@ -314,6 +315,18 @@ function safeComponentEmoji(value) {
 function button(userId, action, label, arg = "", style = ButtonStyle.Secondary, emoji) {
   return { label, customId: componentId(userId, action, arg), style, emoji };
 }
+function patternForgeRoundPayload(userId, session) {
+  const filename = "pattern-forge.png";
+  return gamePayload(createGamePanel({
+    title: "Pattern Forge",
+    eyebrow: "MEMORY CHALLENGE",
+    description: "Memorize the sequence, then choose the missing final symbol. Each correct answer adds another step.",
+    sections: ["**Round " + session.payload.round + "** · What comes next?"],
+    sectionThumbnails: [filename],
+    buttons: PATTERN_SYMBOLS.map((symbol, choice) => button(userId, "pattern_pick", symbol, session.id + ":" + choice, ButtonStyle.Primary)),
+    footer: "FREE PLAY • NO CURRENCY • GLOBAL LEADERBOARD"
+  }), [new AttachmentBuilder(renderPatternCard(session.payload.sequence, session.payload.round), { name: filename })]);
+}
 function navButtons(userId, includeDaily = false) {
   const buttons = [
     button(userId, "shop", "Shop", "", ButtonStyle.Primary, uiEmoji("shop", "🛍️")),
@@ -336,11 +349,12 @@ export function renderGames(userId) {
     button(userId, "vault", "Daily Vault", "", ButtonStyle.Secondary, uiEmoji("vault", "🔐")),
     button(userId, "pick3_start", "Pick the Star", "", ButtonStyle.Success, "⭐"),
     button(userId, "mine_start", "Mine Tiles", "", ButtonStyle.Success, "⛏️"),
+    button(userId, "pattern_start", "Pattern Forge", "", ButtonStyle.Primary, "🧩"),
     button(userId, "collections", "Collection Atlas", "", ButtonStyle.Secondary, uiEmoji("collections", "🗺️"))
   ];
   return gamePayload(createGamePanel({
     title: flaticonEmoji("grid", "🎮") + " Choose your game",
-    description: getAssetSymbol("coin") + " **Coinflip** · heads or tails\n" + uiEmoji("guess", "🎯") + " **Guess** · pick 1–5\n" + uiEmoji("rock", "✊") + " **RPS** · choose your move\n" + uiEmoji("vault", "🔐") + " **Vault** · solve the daily code\n⛏️ **Mine Tiles** · uncover a tile for a small reward\n\n-# Free games · no wagers · eligible wins earn coins with no shared reward cooldown.",
+    description: getAssetSymbol("coin") + " **Coinflip** · heads or tails\n" + uiEmoji("guess", "🎯") + " **Guess** · pick 1–5\n" + uiEmoji("rock", "✊") + " **RPS** · choose your move\n" + uiEmoji("vault", "🔐") + " **Vault** · solve the daily code\n⛏️ **Mine Tiles** · uncover a tile for a small reward\n🧩 **Pattern Forge** · remember the symbol sequence\n\n-# Free games · no wagers · eligible wins earn coins with no shared reward cooldown.",
     eyebrow: "GAMES",
     footer: "QUICK PLAY • FREE TO PLAY • COLLECTION ATLAS",
     buttons: gameButtons,
@@ -1277,6 +1291,58 @@ export async function handleGameComponent(interaction, { prisma, settings } = {}
         footer: "FREE PLAY • NO WAGERS",
         buttons: [button(interaction.user.id, "mine_start", "Mine again", "", ButtonStyle.Primary), ...navButtons(interaction.user.id, true).slice(0, 2)]
       }));
+      break;
+    }
+    case "pattern_start":
+    case "pattern_restart": {
+      const sequence = createPatternSequence(3);
+      const session = await createGameSession(prisma, interaction.guildId, interaction.user.id, "pattern_forge", { sequence, round: 1 }, { expiresInMs: 120_000 });
+      payload = patternForgeRoundPayload(interaction.user.id, session);
+      break;
+    }
+    case "pattern_pick": {
+      const [sessionId, choiceText] = String(parsed.arg ?? "").split(":");
+      const choice = Number(choiceText);
+      if (!sessionId || !Number.isInteger(choice) || choice < 0 || choice >= PATTERN_SYMBOLS.length) return unavailable();
+      const session = await getActiveGameSession(prisma, interaction.guildId, interaction.user.id, sessionId);
+      if (!session || session.gameId !== "pattern_forge" || !Array.isArray(session.payload?.sequence)) {
+        await interaction.reply({ content: "That Pattern Forge round expired or was already answered. Run /pattern for a fresh challenge.", flags: MessageFlags.Ephemeral });
+        return true;
+      }
+      const correct = checkPatternChoice(session.payload.sequence, choice);
+      const completion = await completeGameSession(prisma, interaction.guildId, interaction.user.id, sessionId, {
+        activityType: correct ? "pattern_forge_round" : "pattern_forge_play"
+      });
+      if (completion.count !== 1) {
+        await interaction.reply({ content: "That round was already answered. Run /pattern to start again.", flags: MessageFlags.Ephemeral });
+        return true;
+      }
+      if (!correct) {
+        payload = gamePayload(createGamePanel({
+          title: "Pattern ended",
+          eyebrow: "PATTERN FORGE",
+          description: "The next symbol was **" + PATTERN_SYMBOLS[session.payload.sequence.at(-1)] + "**. You reached round **" + session.payload.round + "** and completed **" + Math.max(0, session.payload.round - 1) + "** rounds correctly.",
+          buttons: [button(interaction.user.id, "pattern_restart", "Try again", "", ButtonStyle.Primary)],
+          footer: "YOUR CORRECT ROUNDS COUNT TOWARD THE EXISTING LEADERBOARD"
+        }));
+        break;
+      }
+      if (session.payload.sequence.length >= 32) {
+        payload = gamePayload(createGamePanel({
+          title: "Pattern mastered!",
+          eyebrow: "PATTERN FORGE",
+          description: "You completed all 30 rounds. Outstanding sequence memory.",
+          buttons: [button(interaction.user.id, "pattern_restart", "Play again", "", ButtonStyle.Primary)],
+          footer: "YOUR CORRECT ROUNDS COUNT TOWARD THE EXISTING LEADERBOARD"
+        }));
+        break;
+      }
+      const nextSequence = [...session.payload.sequence, randomInt(0, PATTERN_SYMBOLS.length)];
+      const nextSession = await createGameSession(prisma, interaction.guildId, interaction.user.id, "pattern_forge", {
+        sequence: nextSequence,
+        round: session.payload.round + 1
+      }, { expiresInMs: 120_000 });
+      payload = patternForgeRoundPayload(interaction.user.id, nextSession);
       break;
     }
     case "pick3_start": {
