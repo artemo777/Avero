@@ -36,6 +36,7 @@ export const aiCommand = Object.freeze({
     const answer = await aiAnswer({
       prompt: question,
       userId: interaction.user.id,
+      guildId: interaction.guildId,
       commands,
       prisma
     });
