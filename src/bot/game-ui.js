@@ -1,7 +1,8 @@
 import {
-  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MessageFlags,
+  ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, ContainerBuilder, MediaGalleryBuilder, MediaGalleryItemBuilder, MessageFlags,
   SectionBuilder, SeparatorBuilder, SeparatorSpacingSize, StringSelectMenuBuilder, TextDisplayBuilder, ThumbnailBuilder
 } from "discord.js";
+import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { randomInt } from "node:crypto";
 import { checkPatternChoice, createPatternSequence, PATTERN_SYMBOLS, renderPatternCard } from "./pattern-forge.js";
 import { resolveMineTurn, MINE_SIZE, ORE_VALUES } from "./mine-core.js";
@@ -383,6 +384,77 @@ export async function renderBalance(prisma, guildId, userId) {
     separators: true
   }));
 }
+async function renderShopGridImage(items, owned, page, pageCount) {
+  const width = 1200;
+  const height = 900;
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+  const background = ctx.createLinearGradient(0, 0, width, height);
+  background.addColorStop(0, "#071b17");
+  background.addColorStop(0.55, "#102a20");
+  background.addColorStop(1, "#07130f");
+  ctx.fillStyle = background;
+  ctx.fillRect(0, 0, width, height);
+  const columns = 3;
+  const cardWidth = 360;
+  const cardHeight = 390;
+  const gap = 24;
+  const left = 24;
+  const top = 24;
+  for (const [index, item] of items.entries()) {
+    const x = left + (index % columns) * (cardWidth + gap);
+    const y = top + Math.floor(index / columns) * (cardHeight + gap);
+    ctx.fillStyle = "#14271e";
+    ctx.strokeStyle = "#31513a";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(x, y, cardWidth, cardHeight, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#d5c9a6";
+    ctx.font = "600 25px sans-serif";
+    ctx.textAlign = "center";
+    const title = item.name.length > 23 ? item.name.slice(0, 21) + "…" : item.name;
+    ctx.fillText(title, x + cardWidth / 2, y + 42);
+    ctx.fillStyle = "#65ad78";
+    ctx.fillRect(x + 24, y + 58, cardWidth - 48, 5);
+    ctx.fillStyle = "#20382a";
+    ctx.beginPath();
+    ctx.roundRect(x + 24, y + 82, cardWidth - 48, 205, 14);
+    ctx.fill();
+    try {
+      const bytes = await renderRegisteredAsset(getCollectibleAssetId(item.id, item.category), 176);
+      const artwork = await loadImage(Buffer.from(bytes));
+      const scale = Math.min(160 / artwork.width, 160 / artwork.height);
+      const drawWidth = artwork.width * scale;
+      const drawHeight = artwork.height * scale;
+      ctx.drawImage(artwork, x + (cardWidth - drawWidth) / 2, y + 104 + (160 - drawHeight) / 2, drawWidth, drawHeight);
+    } catch {
+      ctx.font = "100px sans-serif";
+      ctx.fillStyle = "#f4e8c5";
+      ctx.fillText(item.icon || "✦", x + cardWidth / 2, y + 220);
+    }
+    const currency = item.currency === "gems" ? "gems" : "coins";
+    const isOwned = owned.has(item.id);
+    ctx.fillStyle = "#6dbb75";
+    ctx.beginPath();
+    ctx.roundRect(x + 24, y + 306, cardWidth - 48, 54, 10);
+    ctx.fill();
+    ctx.fillStyle = "#102218";
+    ctx.font = "700 24px sans-serif";
+    ctx.fillText((item.price).toLocaleString("en-US") + " " + currency, x + cardWidth / 2, y + 341);
+    if (isOwned) {
+      ctx.fillStyle = "#c5e8ca";
+      ctx.font = "600 18px sans-serif";
+      ctx.fillText("OWNED", x + cardWidth / 2, y + 382);
+    }
+  }
+  ctx.fillStyle = "#d4e4d7";
+  ctx.font = "600 20px sans-serif";
+  ctx.textAlign = "right";
+  ctx.fillText("PAGE " + (page + 1) + " OF " + pageCount, width - 28, height - 14);
+  return canvas.toBuffer("image/png");
+}
 export async function renderShop(prisma, guildId, userId, page = 0, category = "all") {
   const [purchases, account] = await Promise.all([
     getCurrencyPurchases(prisma, guildId, userId),
@@ -398,49 +470,51 @@ export async function renderShop(prisma, guildId, userId, page = 0, category = "
       activeCategory === "gems" ? item.currency === "gems" : item.category === activeCategory
     );
   const owned = new Set(purchases.map((purchase) => purchase.itemId));
-  const pageSize = 3;
+  const pageSize = 6;
   const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
   const currentPage = Math.min(Math.max(Number.isInteger(page) ? page : 0, 0), pageCount - 1);
   const pageItems = filteredItems.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
-  const artwork = await collectibleArtwork(pageItems, 88, true);
-  const sections = pageItems.map((item) => {
-    const status = owned.has(item.id) ? "✓ Owned" : "Available";
-    const unit = item.currency === "gems" ? "gems" : "coins";
-    const currencyIcon = item.currency === "gems" ? uiEmoji("gem-currency", "◆") : getAssetSymbol("coin");
-    const rarityIcon = getServerEmoji(getRarityAssetId(item.rarity), getAssetSymbol(getRarityAssetId(item.rarity)));
-    const weeklyLabel = activeCategory === "featured" ? " · WEEKLY PICK" : "";
-    return "**" + collectibleButtonEmoji(item.id) + " " + item.name + "** · " + rarityIcon + " " + item.rarity + weeklyLabel + "\n" +
-      currencyIcon + " **" + item.price.toLocaleString("en-US") + " " + unit + "** · " + status + "\n" + item.description;
-  });
-  const sectionButtons = pageItems.map((item) => {
-    const ownedItem = owned.has(item.id);
-    return [
-      button(userId, "item", ownedItem ? "Details" : "Preview", item.id + ":" + currentPage + ":shop", ButtonStyle.Secondary)
-    ];
-  });
-  const selectMenu = new ActionRowBuilder().addComponents(
-    new StringSelectMenuBuilder()
-      .setCustomId(componentId(userId, "shop_category"))
-      .setPlaceholder("Browse shop categories")
-      .addOptions(SHOP_CATEGORIES.map((entry) => ({
-        label: entry.label, value: entry.id, description: entry.description, default: entry.id === activeCategory
-      })))
-  );
-  return gamePayload(createGamePanel({
-    title: flaticonEmoji("shopping-cart", "🛍️") + " Avero shop",
-    description: uiEmoji("coin", getAssetSymbol("coin")) + " **" + (account?.balance ?? 0).toLocaleString("en-US") + "** coins  ·  " + uiEmoji("gem-currency", "◆") + " **" +
-      (account?.gemBalance ?? 0).toLocaleString("en-US") + "** gems  ·  " + filteredItems.length + " items",
-    sections,
-    sectionButtons,
-    sectionThumbnails: artwork.filenames,
-    selectMenus: [selectMenu],
-    eyebrow: uiEmoji("shop", "SHOP") + " / " + (SHOP_CATEGORIES.find((entry) => entry.id === activeCategory)?.label.toUpperCase() ?? "ALL"),
-    footer: activeCategory === "featured" ? "WEEKLY PICKS • ROTATES EVERY WEEK • VIRTUAL ITEMS ONLY" : "VIRTUAL ITEMS ONLY",
-    buttons: pageCount > 1 ? [
-      { ...button(userId, "shop_page", "‹", activeCategory + ":" + Math.max(0, currentPage - 1)), disabled: currentPage === 0 },
-      { ...button(userId, "shop_page", "›", activeCategory + ":" + Math.min(pageCount - 1, currentPage + 1)), disabled: currentPage === pageCount - 1 }
-    ] : []
-  }), artwork.files);
+  const grid = await renderShopGridImage(pageItems, owned, currentPage, pageCount);
+  const files = [new AttachmentBuilder(grid, { name: "avero-shop-grid.png" })];
+  const balance = (account?.balance ?? 0).toLocaleString("en-US");
+  const gems = (account?.gemBalance ?? 0).toLocaleString("en-US");
+  const categoryName = SHOP_CATEGORIES.find((entry) => entry.id === activeCategory)?.label ?? "All items";
+  const container = new ContainerBuilder().setAccentColor(THEME.colors.primary);
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(
+    subtext("AVERO / SHOP") + "\n" + heading("Avero Shop", 2) + "\n\n" +
+    getAssetSymbol("coin") + " **" + balance + " coins**  ·  ◆ **" + gems + " gems**\n" +
+    "**" + categoryName + "** · " + filteredItems.length + " items\n" +
+    "-# Weekly picks rotate every week · virtual collectibles only"
+  ));
+  container.addSeparatorComponents(new SeparatorBuilder().setDivider(true).setSpacing(SeparatorSpacingSize.Small));
+  container.addMediaGalleryComponents(new MediaGalleryBuilder().addItems(
+    new MediaGalleryItemBuilder().setURL("attachment://avero-shop-grid.png").setDescription("Avero shop item grid, page " + (currentPage + 1))
+  ));
+  const categoryMenu = new StringSelectMenuBuilder()
+    .setCustomId(componentId(userId, "shop_category"))
+    .setPlaceholder("Browse shop categories")
+    .addOptions(SHOP_CATEGORIES.map((entry) => ({
+      label: entry.label, value: entry.id, description: entry.description, default: entry.id === activeCategory
+    })));
+  container.addActionRowComponents(new ActionRowBuilder().addComponents(categoryMenu));
+  for (let index = 0; index < pageItems.length; index += 5) {
+    const row = new ActionRowBuilder().addComponents(pageItems.slice(index, index + 5).map((item) =>
+      new ButtonBuilder()
+        .setCustomId(componentId(userId, "item", item.id + ":" + currentPage + ":shop"))
+        .setLabel(item.name.length > 18 ? item.name.slice(0, 16) + "…" : item.name)
+        .setStyle(ButtonStyle.Secondary)
+    ));
+    container.addActionRowComponents(row);
+  }
+  if (pageCount > 1) {
+    container.addActionRowComponents(new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId(componentId(userId, "shop_page", activeCategory + ":" + Math.max(0, currentPage - 1))).setLabel("Previous").setStyle(ButtonStyle.Secondary).setDisabled(currentPage === 0),
+      new ButtonBuilder().setCustomId(componentId(userId, "shop_page", activeCategory + ":" + Math.min(pageCount - 1, currentPage + 1))).setLabel("Next").setStyle(ButtonStyle.Primary).setDisabled(currentPage === pageCount - 1)
+    ));
+  }
+  container.addTextDisplayComponents(new TextDisplayBuilder().setContent(subtext("PAGE " + (currentPage + 1) + " OF " + pageCount + " · SELECT AN ITEM TO VIEW DETAILS")));
+  validateGamePanelPayload({ components: [container.toJSON()] });
+  return { flags: MessageFlags.IsComponentsV2, components: [container], files };
 }
 export async function renderWorkJobsPage(userId, page = 0) {
   const pageSize = 5;

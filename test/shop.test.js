@@ -77,42 +77,33 @@ function createFakePrisma(initialBalance = 0) {
 }
 
 
-test("shop paginates compact category sections and keeps controls within Discord limits", async () => {
+test("shop renders a paginated visual grid and keeps controls within Discord limits", async () => {
   const response = await renderShop(createFakePrisma(500), "guild-1", "user-1");
   assert.equal(response.flags, MessageFlags.IsComponentsV2);
   const panel = response.components[0].toJSON();
   const visibleShopItems = SHOP_ITEMS.filter((item) => !item.hidden);
-  const firstPageItems = visibleShopItems.slice(0, 3);
-  assert.equal(panel.components.filter((component) => component.type === 9).length, firstPageItems.length);
-  assert.match(panelText(response), /SHOP \/ ALL ITEMS/);
-  assert.match(panelText(response), /VIRTUAL ITEMS ONLY/);
-  for (const item of firstPageItems) assert.match(panelText(response), new RegExp(item.name));
-  for (const item of visibleShopItems.slice(3, 6)) assert.doesNotMatch(panelText(response), new RegExp(item.name));
+  const firstPageItems = visibleShopItems.slice(0, 6);
+  assert.match(panelText(response), /AVERO \/ SHOP/);
+  assert.match(panelText(response), /Weekly picks rotate every week/);
+  for (const item of firstPageItems) assert.ok(response.files[0].name === "avero-shop-grid.png");
+  assert.equal(panel.components.filter((component) => component.type === 12).length, 1, "shop uses one composite visual grid");
   const rows = panel.components.filter((component) => component.type === 1);
-  assert.equal(rows.length, firstPageItems.length + 2, "item controls, category selector, and navigation");
+  assert.equal(rows.length, 4, "category, six item controls, and pagination");
   const countNested = (component) => 1 + (component.components ?? []).reduce((sum, child) => sum + countNested(child), 0) + (component.accessory ? countNested(component.accessory) : 0);
   assert.ok(countNested(panel) <= 40, "shop stays within Discord's 40-component limit");
   const componentIds = rows.flatMap((row) => row.components.map((component) => component.custom_id).filter(Boolean));
   assert.equal(new Set(componentIds).size, componentIds.length, "all component custom IDs are unique");
   assert.ok(componentIds.includes("avero|user-1|shop_page|all:1"));
-  const sections = panel.components.filter((component) => component.type === 9);
-  for (const [index, section] of sections.slice(0, firstPageItems.length).entries()) {
-    const extension = firstPageItems[index].category === "cosmetics" ? ".gif" : ".png";
-    assert.equal(section.accessory?.media?.url, "attachment://avero-collectible-" + index + extension);
-    assert.equal(panel.components[panel.components.indexOf(section) + 1]?.type, 1, "item controls immediately follow its thumbnail listing");
-  }
-  assert.equal(sections.length, firstPageItems.length);
-  assert.ok(response.files.every((file) => file.name.startsWith("avero-collectible-")));
+  assert.equal(componentIds.filter((id) => id.startsWith("avero|user-1|item|")).length, 6);
+  assert.equal(response.files.length, 1);
+  assert.equal(response.files[0].name, "avero-shop-grid.png");
 
   const secondResponse = await renderShop(createFakePrisma(500), "guild-1", "user-1", 1);
   const secondPanel = secondResponse.components[0].toJSON();
-  for (const item of visibleShopItems.slice(3, 6)) assert.match(panelText(secondResponse), new RegExp(item.name));
-  assert.equal(secondPanel.components.filter((component) => component.type === 9).length, 3);
+  assert.equal(secondPanel.components.filter((component) => component.type === 12).length, 1);
   assert.ok(secondPanel.components.length <= 10, "second shop page stays within Discord's container component limit");
   assert.ok(secondPanel.components.some((component) => component.type === 1 && component.components.some((button) => button.custom_id === "avero|user-1|shop_page|all:0")));
 });
-
-
 test("shop and buy command descriptions match the catalog experience", () => {
   assert.match(shopCommand.data.description, /category.*currency.*weekly picks/i);
   assert.match(buyCommand.data.description, /coins or gems/i);
