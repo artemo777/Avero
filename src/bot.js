@@ -8,7 +8,7 @@ import { getPrismaClient, initializeDatabase, disconnectPrismaClient } from "./d
 import { createGamePanel, gamePayload, handleGameComponent } from "./bot/game-ui.js";
 import { renderLeaderboardPage, nextLeaderboardCategory, LEADERBOARD_CATEGORIES } from "./bot/leaderboards.js";
 import { getGuildSettings, warmGuildSettingsCache } from "./db/guild-settings-repository.js";
-import { acknowledgeComponentUpdate, acknowledgeProfileCommand } from "./bot/interaction-ack.js";
+import { acknowledgeComponentUpdate, acknowledgeProfileCommand, isExpiredInteractionError } from "./bot/interaction-ack.js";
 import { handleConfigButton, handleConfigModal, handleConfigSelect, AVERO_SUPPORT_URL } from "./bot/commands/config.js";
 import { handleMoneyRequestButton } from "./bot/ask-ui.js";
 import { handleAutoReactionMessage } from "./bot/auto-reactions.js";
@@ -406,6 +406,10 @@ client.on(Events.InteractionCreate, async (interaction) => {
       }
       await handleGameComponent(acknowledgedInteraction, { prisma, settings });
     } catch (error) {
+      if (isExpiredInteractionError(error)) {
+        console.warn("[Avero] Ignored an expired game component interaction:", interaction.customId);
+        return;
+      }
       console.error("Game component failed:", error);
       const payload = { content: "Avero could not complete that action. Please try again.", flags: MessageFlags.Ephemeral };
       if (interaction.replied || interaction.deferred) await interaction.followUp(payload).catch(() => {});
