@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { MessageFlags } from "discord.js";
-import { acknowledgeComponentUpdate, acknowledgeProfileCommand } from "../src/bot/interaction-ack.js";
+import { acknowledgeComponentUpdate, acknowledgeProfileCommand, isExpiredInteractionError } from "../src/bot/interaction-ack.js";
 
 test("component interactions are acknowledged before work and map updates to edits", async () => {
   const calls = [];
@@ -138,4 +138,11 @@ test("user select menu IDs are read from the selected users collection", () => {
     users: { first: () => ({ id: "123456789012345678" }) }
   };
   assert.equal(interaction.users.first().id, "123456789012345678");
+});
+
+test("expired Discord interactions are identified", () => {
+  assert.equal(isExpiredInteractionError({ code: 10062 }), true);
+  assert.equal(isExpiredInteractionError({ rawError: { code: 10062 } }), true);
+  assert.equal(isExpiredInteractionError({ code: 50013 }), false);
+  assert.equal(isExpiredInteractionError(new Error("network failure")), false);
 });

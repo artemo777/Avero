@@ -5,7 +5,10 @@ import { listCommandReminders, parseReminderTime, removeCommandReminder, setComm
 const GEMINI_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.1-flash-lite";
 const USER_COOLDOWN_MS = 8_000;
 const MAX_TOOL_ROUNDS = 2;
-const REQUEST_TIMEOUT_MS = 15_000;
+const configuredRequestTimeout = Number.parseInt(process.env.AVERO_AI_TIMEOUT_MS ?? "", 10);
+const REQUEST_TIMEOUT_MS = Number.isFinite(configuredRequestTimeout)
+  ? Math.min(60_000, Math.max(5_000, configuredRequestTimeout))
+  : 30_000;
 const RETRYABLE_STATUS = new Set([502, 503, 504]);
 const userCooldowns = new Map();
 const imageCooldowns = new Map();
@@ -325,6 +328,10 @@ export async function answerAveroQuestion({ message, prompt: suppliedPrompt, use
     }
     return "I couldn't finish that memory operation. Please try again.";
   } catch (error) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      console.warn("[Avero AI] Gemini request timed out after " + REQUEST_TIMEOUT_MS + "ms.");
+      return "The AI provider took too long to respond. Please try again shortly.";
+    }
     console.error("Avero AI assistant failed:", error?.message ?? error);
     return "I couldn't answer that right now. Please try again shortly.";
   }

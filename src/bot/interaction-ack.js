@@ -80,3 +80,9 @@ export async function acknowledgeProfileCommand(interaction, flags) {
     }
   });
 }
+
+
+/** Discord returns code 10062 when an interaction token has expired. */
+export function isExpiredInteractionError(error) {
+  return Number(error?.code ?? error?.rawError?.code) === 10062;
+}
