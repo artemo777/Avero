@@ -250,3 +250,28 @@ test("PostgreSQL shares profiles, titles, and careers across guild contexts", { 
   assert.equal(shift.worked, true);
   assert.equal((await getMemberJob(prisma, "guild-a", userId)).shifts, 1);
 });
+
+
+test("PostgreSQL awards only one concurrent work shift and reports cooldown to the other request", { skip: !enabled }, async (t) => {
+  const { guildId, userId } = await createAccount();
+  t.after(async () => {
+    await prisma.memberJob.deleteMany({ where: { guildId, userId } });
+    await cleanGuild(guildId, userId);
+  });
+  await prisma.memberJob.create({ data: { guildId, userId, jobId: "barista" } });
+  const now = new Date("2026-12-31T12:00:00.000Z");
+
+  const results = await Promise.all([
+    runJobShift(prisma, guildId, userId, { now }),
+    runJobShift(prisma, guildId, userId, { now })
+  ]);
+
+  assert.equal(results.filter((result) => result.worked).length, 1);
+  assert.equal(results.filter((result) => result.reason === "cooldown").length, 1);
+  const current = await getMemberJob(prisma, guildId, userId);
+  assert.equal(current.shifts, 1);
+  assert.equal(current.careerShifts, 1);
+  assert.equal(await prisma.currencyTransaction.count({ where: { guildId, userId, type: "work_shift" } }), 1);
+  const account = await prisma.currencyAccount.findUnique({ where: { guildId_userId: { guildId, userId } } });
+  assert.equal(account.balance, results.find((result) => result.worked).salary);
+});

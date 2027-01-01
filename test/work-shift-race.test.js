@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { runJobShift } from "../src/db/work-repository.js";
 
 test("a stale career snapshot cannot award a salary after a job-state change", async () => {
-  const current = { guildId: "__avero_global__", userId: "user-1", jobId: "barista", shifts: 2, promotions: 0, lastShiftAt: null };
+  const current = { guildId: "__avero_global__", userId: "user-1", jobId: "barista", shifts: 2, careerShifts: 4, promotions: 0, lastShiftAt: null };
   let salaryWrites = 0;
   let ledgerWrites = 0;
   const tx = {
@@ -17,8 +17,9 @@ test("a stale career snapshot cannot award a salary after a job-state change", a
       async updateMany(args) {
         assert.equal(args.where.jobId, current.jobId);
         assert.equal(args.where.shifts, current.shifts);
+        assert.equal(args.where.careerShifts, current.careerShifts);
         assert.equal(args.where.promotions, current.promotions);
-        assert.equal(args.where.lastShiftAt, current.lastShiftAt);
+        assert.equal(Object.hasOwn(args.where, "lastShiftAt"), false);
         // Simulate resignation or another state change winning the race.
         return { count: 0 };
       },
