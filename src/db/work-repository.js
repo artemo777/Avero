@@ -145,7 +145,7 @@ export async function runJobShift(prisma, guildId, userId, { now = new Date(), c
   // Re-read the job inside each transaction attempt. A concurrent shift,
   // resignation, or career change must not leave this command working from
   // a stale snapshot.
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     const result = await retryTransaction(prisma, async (tx) => {
       const current = await tx.memberJob.findUnique({ where: { guildId_userId: memberKey } });
       if (!current || current.jobId === "unemployed") return { worked: false, reason: "not_employed" };
@@ -163,8 +163,8 @@ export async function runJobShift(prisma, guildId, userId, { now = new Date(), c
           ...memberKey,
           jobId: current.jobId,
           shifts: current.shifts,
-          promotions: current.promotions,
-          lastShiftAt: current.lastShiftAt
+          careerShifts: current.careerShifts,
+          promotions: current.promotions
         },
         data: { shifts: nextShifts, careerShifts: { increment: 1 }, promotions: nextPromotions, lastShiftAt: now }
       });
@@ -193,6 +193,10 @@ export async function runJobShift(prisma, guildId, userId, { now = new Date(), c
       };
     });
     if (result.reason !== "retry") return result;
+    // A competing shift may win the compare-and-set between our read and
+    // update. Give its transaction time to commit, then re-read and classify
+    // the latest state instead of reporting a false career-state change.
+    await new Promise((resolve) => setTimeout(resolve, 30 * (attempt + 1)));
   }
   const latest = await prisma.memberJob.findUnique({ where: { guildId_userId: memberKey } });
   return { worked: false, reason: "state_changed", current: latest };
